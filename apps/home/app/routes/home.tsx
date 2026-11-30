@@ -45,22 +45,22 @@ const packages = [
 	},
 	{
 		name: "authority",
-		description: "Run a Trust Anchor or Intermediate, manage subordinates, and issue statements.",
+		description: "Host a Trust Anchor or Intermediate, manage subordinates, and issue statements.",
 	},
 	{
 		name: "leaf",
 		description:
-			"Publish an Entity Configuration and attach protocol roles to a federation participant.",
+			"Host a Leaf and publish its signed Entity Configuration.",
 	},
 	{
 		name: "oidc",
 		description:
-			"Connect OpenID Providers and Relying Parties, OAuth clients, authorization servers, and protected resources.",
+			"Attach OpenID Connect and OAuth roles to a federation host.",
 	},
 	{
 		name: "wallet",
 		description:
-			"Add trust discovery and attestation checks for Wallet Providers, Credential Issuers, and Credential Verifiers.",
+			"Attach Wallet Provider, Credential Issuer, and Credential Verifier roles to a federation host.",
 	},
 ];
 
@@ -76,7 +76,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 						</span>
 					</>
 				}
-				description="Resolve trust chains, apply metadata policy, and verify Trust Marks with one library. Works for OIDC, OAuth, and wallet ecosystems, and uses your own keys and protocol stack."
+				description="Run a Trust Anchor, Intermediate Authority, or Leaf. Attach the OIDC, OAuth, or wallet roles your application needs, using your own keys and protocol stack."
 				variant="home"
 			>
 				<div className="mt-8 flex flex-wrap items-center justify-center gap-3">
@@ -102,7 +102,6 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 							The OidFed packages
 						</h2>
 						<p className="mt-3 leading-relaxed text-muted-foreground">
-							Construct a host with create(), add the roles it serves, and mount its HTTP handler.
 							Use Core on its own for trust-chain discovery, metadata policy, and Trust Mark checks.
 						</p>
 					</div>

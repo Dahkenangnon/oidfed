@@ -134,7 +134,12 @@ test("the documentation entry stays short and links to each starting point", () 
 	assert.ok(page);
 	assert.deepEqual(page.headings, []);
 	assert.ok(page.description.length >= 70 && page.description.length <= 160, page.description);
-	for (const href of ["/docs/features", "/docs/api", "/docs/api/migration-v3"]) {
+	for (const href of [
+		"/docs/features/1.1.entity-roles",
+		"/docs/features",
+		"/docs/api",
+		"/docs/api/migration-v3",
+	]) {
 		assert.match(page.html, new RegExp(`href="${href}"`));
 	}
 	const words = page.html.replace(/<[^>]+>/g, " ").split(/\s+/).filter(Boolean);

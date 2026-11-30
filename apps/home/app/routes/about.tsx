@@ -33,13 +33,13 @@ const architecture = [
 		title: "Libraries",
 		kind: "packages",
 		description:
-			"Federation primitives, authority and leaf hosts, OIDC registration, and wallet trust operations. The libraries use standard Web APIs.",
+			"Authority and Leaf provide federation hosts. Attach roles from OIDC or Wallet to the host. The libraries share core contracts and use standard Web APIs.",
 		items: [
 			{ name: "@oidfed/crypto", note: "engines · signers · keyrings" },
 			{ name: "@oidfed/core", note: "primitives · chain · policy" },
-			{ name: "@oidfed/authority", note: "TA · intermediate" },
-			{ name: "@oidfed/leaf", note: "RP · OP (leaf)" },
-			{ name: "@oidfed/oidc", note: "auto · explicit registration" },
+			{ name: "@oidfed/authority", note: "Trust Anchor and Intermediate hosts" },
+			{ name: "@oidfed/leaf", note: "Leaf host" },
+			{ name: "@oidfed/oidc", note: "OIDC and OAuth roles" },
 			{ name: "@oidfed/wallet", note: "provider · issuer · verifier roles" },
 		],
 	},
