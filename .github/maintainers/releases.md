@@ -1,6 +1,7 @@
 # Releasing packages
 
 Run release commands with the supported Node and pinned pnpm versions.
+For `--publish` and `--resume`, sign in to [GitHub CLI](https://cli.github.com/) with an account that can run the Release workflow in the upstream repository.
 Use a package name for one package or `all` for a batch. Each package has
 its own version, changelog, and scoped tag, such as `core/v<version>`.
 

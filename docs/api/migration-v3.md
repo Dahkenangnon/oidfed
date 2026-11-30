@@ -8,7 +8,7 @@
 | [Authenticated requests](#authenticated-federation-posts) | Put endpoint parameters and credentials in the POST form. |
 | [Storage](#federation-storage) | Each host uses one storage handle with repositories for the features it serves. |
 
-For additional breaking changes, see the v3 entries when published in the package changelogs. [Core](../../packages/core/CHANGELOG.md) · [Authority](../../packages/authority/CHANGELOG.md) · [Leaf](../../packages/leaf/CHANGELOG.md) · [OIDC](../../packages/oidc/CHANGELOG.md) · [Wallet](../../packages/wallet/CHANGELOG.md) · [CLI](../../tools/cli/CHANGELOG.md)
+For additional breaking changes, see the 3.0.0 entries in the package changelogs. [Core](../../packages/core/CHANGELOG.md#300---2026-11-26) · [Authority](../../packages/authority/CHANGELOG.md#300---2026-11-26) · [Leaf](../../packages/leaf/CHANGELOG.md#300---2026-11-26) · [OIDC](../../packages/oidc/CHANGELOG.md#300---2026-11-26) · [Wallet](../../packages/wallet/CHANGELOG.md#300---2026-11-26) · [CLI](../../tools/cli/CHANGELOG.md#300---2026-11-26)
 
 ## Dependencies and imports
 
