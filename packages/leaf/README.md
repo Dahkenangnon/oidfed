@@ -21,7 +21,7 @@
   <a href="https://www.npmjs.com/package/@oidfed/cli">@oidfed/cli</a>
 </p>
 
-Leaf Entity toolkit — Entity Configuration serving, authority discovery, and trust chain participation for any entity at the edge of an OpenID Federation.
+`Leaf` hosts an entity that participates in a federation and publishes its signed Entity Configuration. Attach [OIDC, OAuth, or wallet roles](https://oidfed.com/docs/features/1.1.entity-roles) in `roles` to publish the corresponding protocol metadata under the Leaf's Entity Identifier.
 
 Targets the final [OpenID Federation 1.0](https://openid.net/specs/openid-federation-1_0.html) specification and its successor specifications:
 * [OpenID Federation 1.1](https://openid.net/specs/openid-federation-1_1-final.html) (protocol-independent layer)
@@ -85,9 +85,9 @@ export async function createRelyingParty(federationSigner: Signer, protocolSigne
 
 The application supplies stable signers and chooses its engine. The host derives managed protocol JWKS from the configured purpose snapshots. `SoftwareSigner` from `@oidfed/crypto/web` is available for software custody; custom signers can retain native or remote key handles. See the [crypto adapter guide](https://oidfed.com/docs/api/crypto/adapters).
 
-Leaves can compose [wallet roles](https://oidfed.com/docs/api/wallet) for Wallet Providers, Credential Issuers, and Credential Verifiers.
-
 ## Entity Collection
+
+> **Warning.** Support for Entity Collection Draft 01 is experimental. Adopting a newer draft may require integration changes and affect interoperability.
 
 Leaves can serve Draft 01 collections through the shared core service. It supports explicit snapshot refresh, filters, informational metadata, language selection, and pagination. See the [Entity Collection guide](https://oidfed.com/docs/features/14.2.collection-operations) for configuration and endpoint integration.
 

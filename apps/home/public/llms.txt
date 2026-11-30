@@ -58,7 +58,7 @@ Running a federation involves responsibilities beyond what this library enforces
 
 ## Security
 
-Report vulnerabilities to <dah.kenangnon@gmail.com> — see [SECURITY.md](https://github.com/Dahkenangnon/oidfed/blob/main/SECURITY.md) for the full disclosure policy. Do not open public GitHub issues for security reports.
+Use [Report a vulnerability](https://github.com/Dahkenangnon/oidfed/security/advisories/new) to submit a private report. If you cannot use GitHub, email <dah.kenangnon@gmail.com>. See the [security policy](https://github.com/Dahkenangnon/oidfed/blob/main/SECURITY.md).
 
 ## Project Metadata
 

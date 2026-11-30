@@ -7,7 +7,7 @@ import { SpecRef } from "~/components/spec-ref";
 import { getLesson } from "~/data/lessons";
 
 import { lessonMetaForSlug } from "~/lib/seo";
-export const handle = { lastUpdated: "2026-06-05" };
+export const handle = { lastUpdated: "2026-11-30" };
 
 export function meta() {
 	return lessonMetaForSlug("entities-and-roles");
@@ -36,10 +36,9 @@ const roles = [
 		title: "OpenID Provider",
 		tag: "openid_provider",
 		badge: "success" as const,
-		description:
-			"A login server where users authenticate. As a Leaf Entity, it MUST NOT publish federation_fetch_endpoint or federation_list_endpoint.",
+		description: "A login server where users authenticate. The OP in this example is a Leaf.",
 		details:
-			"Entity type: openid_provider. Publishes metadata about supported scopes, grant types, endpoints.",
+			"Entity type: openid_provider. Publishes metadata about supported scopes, grant types, and endpoints. An OP that is a Leaf must omit federation_fetch_endpoint and federation_list_endpoint.",
 		section: "Section 5.1.3",
 	},
 	{
@@ -183,17 +182,21 @@ export default function Lesson02() {
 		>
 			<h2 id="the-hierarchy">The Hierarchy — Click Any Node</h2>
 			<p>
-				Every federation is organized as a hierarchy (
-				<SpecRef sec="1.2" title="Terminology" />
-				). At the top sits the <strong>Trust Anchor</strong>, which may delegate authority to{" "}
-				<strong>Intermediate Entities</strong>, who in turn manage <strong>Leaf Entities</strong> —
-				the OpenID Providers, Relying Parties, and other services that participate in the
-				federation.
+				In this example, a <strong>Trust Anchor</strong> delegates authority to two{" "}
+				<strong>Intermediate Entities</strong>, which enroll the <strong>Leaf Entities</strong>{" "}
+				below them. These names describe positions in the federation. Names such as OpenID
+				Provider and Relying Party describe what an entity does in a protocol.
+			</p>
+			<p>
+				One entity can act as both an <strong>Intermediate</strong> and an{" "}
+				<strong>OpenID Provider</strong>, issuing Subordinate Statements for its subordinates and
+				authenticating users as an OP (
+				<SpecRef sec="4.1" title="Beginning and Ending Trust Chains" />).
 			</p>
 
 			<Figure
 				number="Fig. 2"
-				caption="A minimal federation: one Trust Anchor, two Intermediates, and four Leaf Entities of different types. Click a node to inspect its role."
+				caption="Two Intermediates under one Trust Anchor enroll four Leaf Entities. Each Leaf label shows its protocol function in this example. Click a node to inspect it."
 			>
 				<HierarchySvg onSelect={setSelected} />
 			</Figure>
@@ -230,7 +233,7 @@ export default function Lesson02() {
 				consortium federation, each with its own Trust Anchor.
 			</p>
 
-			<h2 id="entity-types">Entity Types at a Glance</h2>
+			<h2 id="entity-types">Federation positions and entity types</h2>
 			<div className="grid gap-3 not-prose sm:grid-cols-2">
 				{roles.map((role) => (
 					<Card key={role.title}>

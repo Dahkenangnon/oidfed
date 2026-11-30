@@ -1,10 +1,10 @@
 # oidfed
 
-OpenID Federation's protocol-independent trust framework for JavaScript and TypeScript. Build Trust Anchors, Intermediate Authorities, and Leaf Entities that publish signed Entity Statements, discover and validate trust chains, apply metadata policies, and issue or verify Trust Marks.
+Build OpenID Federation trust infrastructure in JavaScript and TypeScript. Choose a federation host for each Entity Identifier. A Trust Anchor, an Intermediate Authority, or a Leaf takes on the entity's federation responsibilities and publishes its signed Entity Configuration.
+
+Attach the protocol roles your application needs to that host. Roles contribute metadata and can provide handlers. `@oidfed/oidc` supplies OpenID Connect and OAuth roles. `@oidfed/wallet` supplies Wallet Provider, Credential Issuer, and Credential Verifier roles. Use `@oidfed/core` on its own for operations such as trust-chain validation, metadata policy, and Trust Mark verification.
 
 The libraries use standard transport APIs such as `Request` and `Response`. Applications supply crypto operations and signing custody through explicit contracts, using Web Crypto or their chosen backend. The same package test suite runs on Node.js, Deno, Bun, workerd (the Cloudflare Workers runtime), Electron, and Chromium.
-
-Protocol-specific roles add metadata and handlers to those entities. `@oidfed/oidc` supplies OpenID Connect and OAuth integrations; `@oidfed/wallet` supplies Wallet Provider, Credential Issuer, and Credential Verifier roles.
 
 ## Implemented specifications and features
 
@@ -14,9 +14,11 @@ Protocol-specific roles add metadata and handlers to those entities. `@oidfed/oi
 | [OpenID Federation for OpenID Connect 1.1](https://openid.net/specs/openid-federation-connect-1_1-final.html) | OIDC and OAuth entity metadata, with automatic and explicit OIDC client registration. |
 | [OpenID Federation 1.0](https://openid.net/specs/openid-federation-1_0.html) | The combined trust framework and OIDC/OAuth functionality from which the two 1.1 specifications were separated. |
 | [Extended Subordinate Listing 1.0, Draft 03](https://openid.net/specs/openid-federation-extended-listing-1_0-03.html) | Opaque `from` / `next` pagination, repeated Trust Mark type filters, audit timestamps, and selected Subordinate Statement claims. |
-| [Subordinate Events Endpoint 1.0, Draft 01](https://openid.net/specs/openid-federation-subordinate-events-1_0.html) | Signed subordinate event history, transactional lifecycle recording, and verified event retrieval. |
+| [Subordinate Events Endpoint 1.0, Draft 01](https://openid.net/specs/openid-federation-subordinate-events-1_0-01.html) | Signed subordinate event history, transactional lifecycle recording, and verified event retrieval. |
 | [Entity Collection Endpoint 1.0, Draft 01](https://openid.net/specs/openid-federation-entity-collection-1_0-01.html) | Discovery of direct and indirect subordinates, with filters, informational metadata, language selection, and opaque pagination. Federation Entities and independent applications can serve the endpoint. |
 | [Wallet Architectures 1.0, Draft 05](https://openid.net/specs/openid-federation-wallet-1_0-05.html) | Provider, issuer, and verifier roles, federation-backed request checks, Wallet Attestations, and credential-verification integrations. |
+
+> **Warning.** Support for the draft extensions listed above is experimental and targets the revisions shown. Adopting a newer draft may require changes to application code or configuration and may affect interoperability with other implementations.
 
 The two Federation 1.1 specifications separate the functionality defined in 1.0 and introduce no new functionality. Optional endpoints and registration features require the corresponding metadata and configuration; see the package documentation below.
 
@@ -65,6 +67,43 @@ export async function createAnchor(crypto: CryptoContext) {
 ```
 
 Create the anchor once at startup with `const anchor = await createAnchor(crypto)`, then serve each request through `await anchor.handleRequest(request)` over HTTPS. Configure [durable storage](https://oidfed.com/docs/features/11.6.storage-adapters) for deployment.
+
+### Attach a protocol role
+
+This Leaf publishes OIDC Relying Party metadata under its own Entity Identifier. Supply independently trusted anchors and a keyring with the federation signing purpose and the `request_object` and `client_assertion` protocol signing purposes.
+
+```sh
+pnpm add @oidfed/leaf @oidfed/oidc @oidfed/core
+```
+
+```ts
+import type { CryptoContext, TrustAnchorSet } from "@oidfed/core";
+import { Leaf } from "@oidfed/leaf";
+import { OidcRelyingPartyRole } from "@oidfed/oidc";
+
+export async function createRelyingParty(crypto: CryptoContext, trustAnchors: TrustAnchorSet) {
+  const entityId = "https://rp.example";
+  const rp = new OidcRelyingPartyRole({
+    signing: { requestObject: "request_object", clientAssertion: "client_assertion" },
+    metadata: {
+      redirect_uris: [`${entityId}/callback`],
+      response_types: ["code"],
+      client_registration_types_supported: ["automatic", "explicit"],
+    },
+  });
+  const leaf = await Leaf.create({
+    entityId,
+    authorityHints: ["https://anchor.example"],
+    crypto,
+    trustAnchors,
+    metadata: { federation_entity: { organization_name: "Example RP" } },
+    roles: [rp],
+  });
+  return { leaf, rp };
+}
+```
+
+Use the Leaf's `handleRequest()` to serve federation requests, and call the role from your OIDC application. The [host and role guide](https://oidfed.com/docs/features/1.1.entity-roles) explains how to choose an appropriate host. The [quickstart](https://oidfed.com/#quickstart) attaches both an OIDC Relying Party and a Credential Verifier to one Leaf.
 
 ## Resources
 

@@ -2,20 +2,21 @@
 
 ## Supported Versions
 
-When version 3 is published, security fixes will target the release lines below. Use the latest patch in the supported line for your package.
+Use the latest patch in the supported release line for your package.
 
-| Packages | Supported versions after the v3 release |
+| Packages | Supported versions |
 | --- | --- |
 | `@oidfed/core`, `@oidfed/authority`, `@oidfed/leaf`, `@oidfed/oidc`, `@oidfed/wallet`, and `@oidfed/cli` | `3.x` |
 | `@oidfed/crypto` | `1.x` |
 
-Earlier release lines of those packages and prereleases will stop receiving security fixes when v3 is published.
+Earlier release lines and prereleases are outside security support.
 
 ## Reporting a Vulnerability
 
-Please **do not** open a public GitHub issue for security vulnerabilities.
+Use [Report a vulnerability](https://github.com/Dahkenangnon/oidfed/security/advisories/new) to submit a private report. If you cannot use GitHub, email **dah.kenangnon@gmail.com**.
 
-GitHub Private Vulnerability Reporting will be enabled via the repository Security tab; check there for the current status. In the meantime, report vulnerabilities by email to **dah.kenangnon@gmail.com**. Include:
+Include the following details.
+
 - A description of the vulnerability
 - Steps to reproduce
 - Affected package(s) and version(s)

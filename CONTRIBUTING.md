@@ -11,7 +11,7 @@ git clone https://github.com/Dahkenangnon/oidfed.git
 cd oidfed
 pnpm install
 pnpm build
-pnpm test
+pnpm quick:test
 ```
 
 ## Development workflow
@@ -45,9 +45,9 @@ pnpm test:apps       # required when apps/* changes
 pnpm build:apps      # required when apps/* changes
 ```
 
-Run `pnpm setup:e2e` before your first E2E test run to prepare the local certificates. Commit your changes using the conventions below, then open a pull request against `main`.
+See the [test setup](#testing) before running the full suite or E2E tests. Commit your changes using the conventions below, then open a pull request against `main`.
 
-For documentation-only changes, check links, examples, and formatting. Runtime tests are needed only if the change affects executable examples or configuration.
+For documentation changes, run `pnpm check:docs` to check local links and heading anchors in the documentation site, root README, and Explorer guide. Run `pnpm check:snippets` after building the packages to compile examples from the root and library READMEs and the home page quickstart. See [local development](.github/maintainers/development.md) for the check that compiles marked TypeScript examples in the API and feature guides against the packed packages.
 
 ### Security reports and automation
 
@@ -181,6 +181,10 @@ layout and make sure the comments describe the code accurately.
 `pnpm test` and `pnpm build` cover the published packages and tools. Their `:apps` variants cover the applications and their internal UI dependencies.
 
 `pnpm typecheck` also checks TAP, E2E, storage contract and conformance tests, and scripts. Use `pnpm typecheck:contracts` to check the storage contract project by itself. `pnpm lint` uses the root Biome configuration. `pnpm test:e2e` runs the HTTPS federation scenarios.
+
+For the full TAP suite, install Bun and Deno and run `pnpm exec playwright install chromium`. On Linux, use `pnpm exec playwright install --with-deps chromium` to install system dependencies too. Electron needs a display. On a headless Linux host, install Xvfb and run `xvfb-run --auto-servernum pnpm test`.
+
+For E2E tests, install [mkcert](https://github.com/FiloSottile/mkcert#installation) and run `pnpm setup:e2e` to create the local HTTPS certificates before running `pnpm test:e2e`.
 
 See the [OpenID Federation conformance guide](.github/maintainers/testing/conformance.md) for
 the pinned test plans, local Docker setup, CI profiles, and coverage limits.

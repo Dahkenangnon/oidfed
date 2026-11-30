@@ -21,7 +21,7 @@
   <a href="https://www.npmjs.com/package/@oidfed/cli">@oidfed/cli</a>
 </p>
 
-OpenID Connect and OAuth 2.0 federation flows — automatic and explicit client registration, Request Object validation, and RP/OP metadata processing as defined in OpenID Federation 1.0.
+OpenID Connect and OAuth 2.0 protocol roles for automatic and explicit client registration, Request Object validation, and federation metadata processing. Attach the required roles to a `Leaf`, `TrustAnchor`, or `Intermediate` in its `roles` option. Connect your application's protocol engine to the role methods it uses.
 
 Targets the final [OpenID Federation 1.0](https://openid.net/specs/openid-federation-1_0.html) specification and its successor specifications:
 * [OpenID Federation 1.1](https://openid.net/specs/openid-federation-1_1-final.html) (protocol-independent layer)
@@ -49,8 +49,6 @@ deno add npm:@oidfed/oidc
 ```
 
 ## Quick Start
-
-This package provides role classes that compose directly with `Leaf`, `TrustAnchor`, or `Intermediate` instances.
 
 Configure federation and protocol keys under separate keyring purposes. RP roles derive their public `jwks` from the purposes used to sign Request Objects and client assertions. For an external OP protocol engine, its key metadata remains application owned. Hosts receive explicit engine and keyring contracts; historical-key features use an optional history source.
 

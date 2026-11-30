@@ -522,4 +522,4 @@ Signatures preserve optional and read-only declarations. An optional property is
 | [`WELL_KNOWN_OPENID_FEDERATION`](constants.md#well_known_openid_federation) | Value |
 
 
-The shared [crypto service and contracts](../migration-v3.md#host-provided-crypto) cover `JwsService`, `CryptoContext`, `BoundFederationOptions`, `SigningPurposes`, `historicalKeysFromKeyring`, and portable data helpers.
+See [`CryptoContext`](contracts.md#cryptocontext), [`BoundFederationOptions`](contracts.md#boundfederationoptions), and [`SigningPurposes`](contracts.md#signingpurposes) for host configuration, [`JwsService`](contracts.md#jwsservice) for signing and verification, and [`historicalKeysFromKeyring`](keys.md#historicalkeysfromkeyring) for key history.

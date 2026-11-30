@@ -1,6 +1,8 @@
 # Changelog
 
-Repository-wide changes (tooling, licensing, docs, release automation, cross-cutting spec updates) are tracked here. Per-package changes are tracked in each package's own `CHANGELOG.md`.
+This changelog covers repository-wide changes. See each package changelog for published versions and release notes.
+
+[Core](packages/core/CHANGELOG.md) · [Crypto](packages/crypto/CHANGELOG.md) · [Authority](packages/authority/CHANGELOG.md) · [Leaf](packages/leaf/CHANGELOG.md) · [OIDC](packages/oidc/CHANGELOG.md) · [Wallet](packages/wallet/CHANGELOG.md) · [CLI](tools/cli/CHANGELOG.md)
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 

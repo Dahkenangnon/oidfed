@@ -1139,7 +1139,13 @@ waitForOperation<T>(pending: Promise<T>, signals: readonly (AbortSignal | undefi
 
 Pass `engine` and `keyring` to a signing host. Use `algorithmRegistry` for custom algorithm definitions, `federationPurpose` to select the keyring purpose for Federation Entity Keys, and `history` when serving the historical keys endpoint.
 
-`BoundFederationOptions<Options>` excludes `engine`, `algorithmRegistry`, and `storage`. The host supplies these dependencies to attached roles. Standalone operations take them through `FederationOptions`. See the [crypto migration guide](../migration-v3.md#verify-tokens-and-bind-policy) and the [source contract](../../../packages/core/src/types.ts).
+## `BoundFederationOptions`
+
+[`BoundFederationOptions<Options>`](../../../packages/core/src/types.ts) excludes `engine`, `algorithmRegistry`, and `storage`. The host supplies these dependencies to attached roles. Standalone operations take them through [`FederationOptions`](#federationoptions).
+
+## `SigningPurposes`
+
+[`SigningPurposes`](../../../packages/core/src/signing-purposes.ts) maps role signing operations to keyring purposes. Each role defines its operation names and defaults. Configure the map on the role to select a different keyring purpose for an operation.
 
 ## `JwsService`
 

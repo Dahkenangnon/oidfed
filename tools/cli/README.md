@@ -22,9 +22,11 @@
 
 Command-line interface for inspecting, validating, and debugging OpenID Federation deployments — resolve trust chains, decode entity statements, verify signatures, and more.
 
-Implements command-line inspection and debugging utilities for the final [OpenID Federation 1.0](https://openid.net/specs/openid-federation-1_0.html) / [1.1](https://openid.net/specs/openid-federation-1_1-final.html) specifications, and [Extended Subordinate Listing 1.0](https://openid.net/specs/openid-federation-extended-listing-1_0.html) (tracks draft-03).
+Implements command-line inspection and debugging utilities for [OpenID Federation 1.0](https://openid.net/specs/openid-federation-1_0.html), [OpenID Federation 1.1](https://openid.net/specs/openid-federation-1_1-final.html), and [Extended Subordinate Listing 1.0, Draft 03](https://openid.net/specs/openid-federation-extended-listing-1_0-03.html).
 
 The CLI also retrieves [Subordinate Events](https://openid.net/specs/openid-federation-subordinate-events-1_0-01.html) (Draft 01) and [Entity Collections](https://openid.net/specs/openid-federation-entity-collection-1_0-01.html) (Draft 01). See the [command reference](https://github.com/Dahkenangnon/oidfed/blob/main/tools/cli/docs/readme.md) for their parameters and verification requirements.
+
+> **Warning.** Support for these draft extensions is experimental. Adopting a newer draft may require integration changes and affect interoperability.
 
 ## Install
 
@@ -56,14 +58,14 @@ Installs two equivalent binaries: `oidfed` and `openidfed`.
 
 `oidfed validate` reports chain validity in `valid` and individual Trust Mark outcomes in `trust_marks`, for both entity-ID and JWT input. Each outcome is `verified`, `invalid`, or `unevaluated`. A valid chain can contain an expired or unverifiable mark; application accreditation requirements are a separate decision. The [core guide](../../docs/features/6.4.trust-mark-validation.md#trust-marks-in-a-validated-chain) describes the checks.
 
-You can try the following commands immediately against `@oidfed`'s live reference deployment ([fed.oidfed.com](https://fed.oidfed.com/)):
+Try these commands against the [live demo](https://fed.oidfed.com/). To resolve a chain, expand a topology and copy the complete command under **Try with the CLI**. To choose a different entity in that topology, prefix its hostname from **Entities** with `https://` and select the corresponding full URL under **Trust anchors**.
 
 ```bash
 # Fetch an entity configuration
 oidfed entity https://ta.single.fed.oidfed.com
 
 # Resolve and validate a trust chain
-oidfed chain https://rp1.single.fed.oidfed.com
+oidfed chain <entity-id> --trust-anchor <trust-anchor-entity-id>
 
 # Verify a JWT signature
 oidfed verify eyJ... --entity-id https://rp1.single.fed.oidfed.com

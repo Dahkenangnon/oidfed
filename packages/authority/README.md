@@ -21,7 +21,7 @@
   <a href="https://www.npmjs.com/package/@oidfed/cli">@oidfed/cli</a>
 </p>
 
-Trust Anchor and Intermediate Authority operations — subordinate management, statement issuance, federation endpoint serving, and policy enforcement for OpenID Federation 1.0 deployments.
+`TrustAnchor` and `Intermediate` host federation authorities. Use them to manage subordinates, issue statements, serve federation endpoints, and enforce policy. If the same entity also acts as an OP, an OAuth authorization server, or a wallet participant, attach the corresponding protocol role in the host's `roles` option. See the [host and role guide](https://oidfed.com/docs/features/1.1.entity-roles).
 
 Targets the final [OpenID Federation 1.0](https://openid.net/specs/openid-federation-1_0.html) specification and its successor specifications:
 * [OpenID Federation 1.1](https://openid.net/specs/openid-federation-1_1-final.html) (protocol-independent layer)
@@ -29,6 +29,8 @@ Targets the final [OpenID Federation 1.0](https://openid.net/specs/openid-federa
 * [Extended Subordinate Listing, Draft 03](https://openid.net/specs/openid-federation-extended-listing-1_0-03.html)
 * [Subordinate Events, Draft 01](https://openid.net/specs/openid-federation-subordinate-events-1_0-01.html)
 * [Entity Collection, Draft 01](https://openid.net/specs/openid-federation-entity-collection-1_0-01.html)
+
+> **Warning.** Support for these draft extensions is experimental. Adopting a newer draft may require integration changes and affect interoperability.
 
 ## Install
 
@@ -91,8 +93,6 @@ authority must share replay state.
 
 Authorities can publish signed subordinate histories through the optional
 [Subordinate Events endpoint](https://oidfed.com/docs/features/13.1.subordinate-events#lifecycle-recording-and-endpoint-responses).
-Compose [wallet roles](https://oidfed.com/docs/api/wallet)
-when an authority also acts as a Wallet Provider, Credential Issuer, or Verifier.
 
 HTTP routes follow the URLs advertised in `metadata.federation_entity`. The
 Entity Configuration route is derived from the configured Entity Identifier path,
