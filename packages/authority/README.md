@@ -30,6 +30,8 @@ Targets the final [OpenID Federation 1.0](https://openid.net/specs/openid-federa
 * [Subordinate Events, Draft 01](https://openid.net/specs/openid-federation-subordinate-events-1_0-01.html)
 * [Entity Collection, Draft 01](https://openid.net/specs/openid-federation-entity-collection-1_0-01.html)
 
+> **Warning.** Support for these draft extensions is experimental. Adopting a newer draft may require integration changes and affect interoperability.
+
 ## Install
 
 Choose the command for your preferred JavaScript package manager or runtime:

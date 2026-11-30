@@ -26,6 +26,8 @@ Implements command-line inspection and debugging utilities for [OpenID Federatio
 
 The CLI also retrieves [Subordinate Events](https://openid.net/specs/openid-federation-subordinate-events-1_0-01.html) (Draft 01) and [Entity Collections](https://openid.net/specs/openid-federation-entity-collection-1_0-01.html) (Draft 01). See the [command reference](https://github.com/Dahkenangnon/oidfed/blob/main/tools/cli/docs/readme.md) for their parameters and verification requirements.
 
+> **Warning.** Support for these draft extensions is experimental. Adopting a newer draft may require integration changes and affect interoperability.
+
 ## Install
 
 Requires Node.js `>=22.12.0`. The CLI is tested on Node.js. The runtime coverage for the federation libraries does not extend to the CLI.

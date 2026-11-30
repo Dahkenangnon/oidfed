@@ -89,6 +89,8 @@ Leaves can compose [wallet roles](https://oidfed.com/docs/api/wallet) for Wallet
 
 ## Entity Collection
 
+> **Warning.** Support for Entity Collection Draft 01 is experimental. Adopting a newer draft may require integration changes and affect interoperability.
+
 Leaves can serve Draft 01 collections through the shared core service. It supports explicit snapshot refresh, filters, informational metadata, language selection, and pagination. See the [Entity Collection guide](https://oidfed.com/docs/features/14.2.collection-operations) for configuration and endpoint integration.
 
 ## Documentation
