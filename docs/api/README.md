@@ -2,6 +2,8 @@
 
 Use the package indexes to find documented public APIs. Reference pages describe callable signatures, configuration contracts, and public class members, with short usage examples where helpful. Shared types, errors, and helpers are imported from `@oidfed/core`. See the [v3 API migration](migration-v3.md).
 
+Authority provides the `TrustAnchor` and `Intermediate` hosts. Leaf provides the `Leaf` host. OIDC and Wallet provide protocol roles that attach to those hosts. See [how to choose a host and compose its roles](../features/1.1.entity-roles.md).
+
 - [Crypto](crypto/README.md): portable crypto engines, signing custody and keyring snapshots.
 - [Core](core/README.md): shared federation primitives and services.
 - [Authority](authority/README.md): Trust Anchors, Intermediates, and authoritative storage.
