@@ -5711,12 +5711,13 @@ export default (QUnit: QUnit) => {
 					signingKey,
 				} = await createTestContext();
 				await subordinates.register(makeXListRecord(XLIST_SUB_A));
+				const issuedAt = Math.floor(Date.now() / 1000);
 				const jwt = await signEntityStatement(
 					{
 						iss: ENTITY_ID,
 						sub: XLIST_SUB_A,
 						trust_mark_type: "https://trust.example.com/mark",
-						iat: Math.floor(Date.now() / 1000),
+						iat: issuedAt,
 					},
 					new SigningEntryFixture(signingKey),
 					{ typ: JwtTyp.TrustMark },
@@ -5725,7 +5726,7 @@ export default (QUnit: QUnit) => {
 					trustMarkType: "https://trust.example.com/mark",
 					subject: XLIST_SUB_A,
 					jwt,
-					issuedAt: Math.floor(Date.now() / 1000),
+					issuedAt,
 					active: true,
 				});
 				const handler = createExtendedListHandler(ctx);
