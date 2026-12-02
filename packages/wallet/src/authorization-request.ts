@@ -265,12 +265,9 @@ export async function prepareRequest(
 			headerChain = supplied as string[];
 		}
 	}
-	const chains = await prepareVerifierCandidates(
-		id,
-		anchors,
-		options,
-		ignoreEmbeddedHint ? undefined : headerChain,
-	);
+	const chains = await prepareVerifierCandidates(id, anchors, options, {
+		chain: ignoreEmbeddedHint ? undefined : headerChain,
+	});
 	if (!chains.ok) return chains;
 	const eligible: PreparedAuthorizationRequest[] = [];
 	let rejected: Result<PreparedAuthorizationRequest> = failure("No eligible verifier chain");

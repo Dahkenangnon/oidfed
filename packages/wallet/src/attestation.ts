@@ -67,7 +67,7 @@ function providerTrust(anchors: TrustAnchorSet, options: WalletAttestationVerifi
 			issuer,
 			anchors,
 			{ ...options, signal },
-			header.trust_chain as readonly string[] | undefined,
+			{ chain: header.trust_chain as readonly string[] | undefined },
 		);
 		if (!resolved.ok) return resolved;
 		provider = resolved.value;

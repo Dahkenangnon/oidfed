@@ -18,6 +18,7 @@ export default async (QUnit: QUnit, done: (stats: QUnit.DoneDetails) => void) =>
 		import("./packages/jws-service.js"),
 		import("./packages/storage.js"),
 		import("./packages/wallet.js"),
+		import("./packages/wallet-status.js"),
 		import("./integration/subordinate-events.js"),
 		import("./integration/entity-collection.js"),
 		import("./integration/wallet.js"),

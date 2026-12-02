@@ -8,6 +8,17 @@ Import [client attestation helpers and types](../core/authentication.md) from `@
 
 | API | Kind |
 |---|---|
+| [`AttestationStatusCache`](wallet.md#attestation-status-lists) | Interface |
+| [`AttestationStatusCacheEntry`](wallet.md#attestation-status-lists) | Type |
+| [`AttestationStatusCheck`](wallet.md#attestation-status-lists) | Interface |
+| [`AttestationStatusClaim`](wallet.md#attestation-status-lists) | Type |
+| [`AttestationStatusClaimSchema`](wallet.md#attestation-status-lists) | Schema |
+| [`AttestationStatusInvalidReason`](wallet.md#attestation-status-lists) | Type |
+| [`AttestationStatusResult`](wallet.md#attestation-status-lists) | Type |
+| [`AttestationStatusValidator`](wallet.md#attestation-status-lists) | Interface |
+| [`AttestationStatusValidatorOptions`](wallet.md#attestation-status-lists) | Type |
+| [`createAttestationStatusValidator`](wallet.md#attestation-status-lists) | Function |
+| [`StatusListSignerContext`](wallet.md#attestation-status-lists) | Interface |
 | [`AttestationVerificationOptions`](wallet.md#attestationverificationoptions) | Interface |
 | [`AuthenticateWalletOptions`](wallet.md#authenticatewalletoptions) | Interface |
 | [`AuthorizationRequestContext`](wallet.md#authorizationrequestcontext) | Interface |

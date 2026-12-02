@@ -3,6 +3,19 @@ export type {
 	VerifiedWalletAttestation,
 	WalletAttestationVerificationOptions,
 } from "./attestation.js";
+export {
+	type AttestationStatusCache,
+	type AttestationStatusCacheEntry,
+	type AttestationStatusCheck,
+	type AttestationStatusClaim,
+	AttestationStatusClaimSchema,
+	type AttestationStatusInvalidReason,
+	type AttestationStatusResult,
+	type AttestationStatusValidator,
+	type AttestationStatusValidatorOptions,
+	createAttestationStatusValidator,
+	type StatusListSignerContext,
+} from "./attestation-status.js";
 export type {
 	AuthorizationRequestContext,
 	AuthorizationRequestCreationOptions,

@@ -1917,3 +1917,99 @@ Fields (including inherited fields):
 | `customPolicyOperators?` | `readonly PolicyOperatorDefinition[]` | Federation-defined policy operators in addition to the seven standard ones. Forwarded to `resolveMetadataPolicy` and `applyMetadataPolicy` during trust-chain validation. |
 | `customConstraintChecks?` | `readonly ConstraintCheckDefinition[]` | Federation-defined constraints checked against authenticated chains. Unknown names are ignored. |
 
+
+## Attestation status lists
+
+`createAttestationStatusValidator(options)` checks signed JWT Token Status Lists
+for Wallet and Verifier Attestations after authenticating the attestation. It
+uses the JWT representation in [Token Status List draft 21](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-status-list-21#section-5.1).
+Use `AttestationStatusClaimSchema` to validate the optional claim before issuance
+or to narrow an incoming value to `AttestationStatusClaim`.
+
+The factory accepts `AttestationStatusValidatorOptions` and returns an
+`AttestationStatusValidator`. Supply an engine and a `resolveSignerKeys` callback.
+Use the authenticated attester ID and list URI in `StatusListSignerContext` to
+authorize the list signer. A list JWT may omit `iss`. When present, the callback
+receives the unverified issuer claim as a key selection hint. Return a public JWK
+Set for the authorized signer or `undefined` to decline trust.
+
+```ts
+import { createAttestationStatusValidator } from "@oidfed/wallet";
+
+const validator = createAttestationStatusValidator({
+  engine,
+  httpClient: protectedHttpClient,
+  allowedHosts: ["status.example.org"],
+  cache: { store: atomicStatusCache, scope: "production:wallet-status" },
+  resolveSignerKeys: ({ attesterId, listUri }) =>
+    trustFramework.statusSignerKeysFor(attesterId, listUri),
+});
+
+// These values come from an authenticated attestation that carries status.
+const result = await validator.check({
+  status: verifiedAttestation.status,
+  attesterId: verifiedAttestation.providerId,
+  signal,
+});
+
+if (result.kind === "checked" && result.accepted) {
+  // The authenticated status allows the remaining acceptance checks.
+}
+```
+
+`AttestationStatusCheck` carries the claim, attester ID, optional cancellation
+signal, and optional `offline` flag. A `checked` result includes the authenticated
+numeric value, the `accepted` decision, and its source. Reject the attestation if
+`accepted` is false. The validator accepts VALID and always rejects INVALID and
+SUSPENDED. A Trust Framework can supply `acceptApplicationStatus` for the values
+reserved for applications. An unknown or unconfigured value is rejected.
+
+An `invalid` result includes a reason such as `unsupported_format`,
+`verification_timeout`, or `index`. Reject the attestation if verification fails.
+Apply the Trust Framework's policy for unavailable evidence only to
+`unavailable` results, such as a failed fetch or an offline cache miss.
+Cancellation produces `cancelled`.
+
+Online operation requires a transport that enforces network and DNS policy and
+exposes redirects for validation. The validator issues a credential-free GET,
+checks HTTPS and configured host or IP restrictions, and follows at most three
+visible redirects. It binds the list subject to the original reference URI. A
+list with an audience must identify the configured `expectedAudience`. Expiry
+is strict. The inherited clock skew applies to future issuance and not-before
+checks. Set `maxListAgeSeconds` to also limit time since issuance.
+The `httpTimeoutMs` deadline covers cache lookup, retrieval, and verification.
+
+For offline checks, set `offline: true` and have the signer resolver obtain keys
+locally. Use `mode: "cache-only"` when the validator has no network transport.
+The optional cache serves previously retrieved JWTs. CWT, MAC authentication,
+and direct submission of lists distributed outside this transport are outside
+this validator's profile.
+
+Use an `AttestationStatusCache` when validators need shared ordering or reuse.
+Use one stable cache scope per trust policy. The store holds trusted ordering
+records. Protect its writes and share it only among workers using the same
+policy. Implement `transact` with a serializable transaction or a
+compare-and-set retry, including when the selector makes no write. Return
+the selector's result after commit. Enforce its abort signal and absolute
+commit deadline. The optional snapshot expires at `usableUntil` and the
+ordering record expires at `retainUntil`.
+
+With a shared store configured, each status decision requires an ordering
+transaction. The validator can begin a network fetch after a slow cache read.
+If it cannot confirm ordering by the deadline, it returns
+`invalid` with reason `ordering_unavailable`. A validator configured without
+a shared store verifies online without cross-worker ordering.
+
+A newly authenticated list establishes its ordering before the caller's index
+is evaluated. The ordering record survives signer rotation and the end of JWT
+reuse. Conflicting payloads with the same signed issuance time are quarantined
+until a newer version arrives or the ordering record expires. Cache hits still
+verify the JWT with currently authorized keys.
+
+The default reuse cap is 300 seconds, also bounded by signed `ttl` and `exp`.
+If both signed bounds are absent, HTTP freshness headers can shorten reuse.
+For `Cache-Control: no-store`, the validator retains only the bounded ordering
+record, containing the issuance time and payload fingerprint plus its expiry
+and conflict state. It discards the JWT and response headers. The default
+response and compact JWT size limits are 512 KiB each. The decompressed limit
+is 1 MiB.

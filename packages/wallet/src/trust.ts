@@ -108,7 +108,29 @@ interface ChainCandidate {
 interface ChainCandidates {
 	readonly chains: readonly ChainCandidate[];
 	readonly incomplete: boolean;
-	readonly source: "supplied" | "hint" | "discovery";
+	readonly source: "supplied" | "hint" | "embedded" | "discovery";
+}
+
+/** Internal policy for evidence carried by the artifact being verified. */
+type EmbeddedChainPolicy = "hint" | "required-when-present";
+
+interface EmbeddedChainEvidence {
+	readonly chain?: readonly string[] | undefined;
+	readonly policy?: EmbeddedChainPolicy | undefined;
+}
+
+function chainLimitFailure(chain: readonly string[], options: WalletTrustOptions) {
+	const maxLength = options.maxChainLength ?? DEFAULT_MAX_CHAIN_LENGTH;
+	if (!Number.isSafeInteger(maxLength) || maxLength <= 0 || chain.length > maxLength)
+		return "Invalid or exceeded maxChainLength";
+	if (
+		!chain.length ||
+		chain.length > (options.maxChainDepth ?? 8) + 2 ||
+		chain.reduce((total, jwt) => total + jwt.length, 0) >
+			(options.maxResponseBytes ?? DEFAULT_MAX_RESPONSE_BYTES)
+	)
+		return "chain exceeds configured limits";
+	return undefined;
 }
 
 /** Collect supplied or discovered target chains without treating them as validated evidence. */
@@ -126,16 +148,9 @@ export async function candidates(
 	if (options.signal?.aborted) return failure("Operation cancelled");
 	const supplied = options.trustChain ?? options.entityChains?.get(id);
 	if (supplied) {
-		const maxLength = options.maxChainLength ?? DEFAULT_MAX_CHAIN_LENGTH;
-		if (!Number.isSafeInteger(maxLength) || maxLength <= 0 || supplied.length > maxLength)
-			return failure("Invalid or exceeded maxChainLength");
-		const bytes = supplied.reduce((total, jwt) => total + jwt.length, 0);
-		if (
-			!supplied.length ||
-			supplied.length > (options.maxChainDepth ?? 8) + 2 ||
-			bytes > (options.maxResponseBytes ?? DEFAULT_MAX_RESPONSE_BYTES)
-		)
-			return failure("Supplied chain exceeds configured limits");
+		const limit = chainLimitFailure(supplied, options);
+		if (limit)
+			return failure(limit === "chain exceeds configured limits" ? `Supplied ${limit}` : limit);
 		return ok({
 			chains: [{ statements: supplied, entityConfigurations: options.entityConfigurations }],
 			incomplete: false,
@@ -222,29 +237,25 @@ export function roleMetadata(
 }
 
 /**
- * Wallet §9 defines embedded chains as hints. Explicit caller evidence stays
- * authoritative; an unusable hint can be replaced through bounded online discovery.
- * Discovery starts only after the consumer has tried the hinted chain.
+ * In hint mode, prefer caller evidence and try discovery after an unusable hint.
+ * Wallet draft 06 §8.4 requires checking a present chain. Strict mode uses that
+ * evidence exclusively when present. The offline option controls network access.
  */
 async function* candidateAttempts(
 	id: string,
 	anchors: TrustAnchorSet,
 	options: WalletTrustOptions,
-	headerChain?: readonly string[],
+	{ chain: headerChain, policy: embeddedChainPolicy = "hint" }: EmbeddedChainEvidence = {},
 ): AsyncGenerator<Result<ChainCandidates>> {
 	if (headerChain !== undefined) {
-		const maxLength = options.maxChainLength ?? DEFAULT_MAX_CHAIN_LENGTH;
-		if (!Number.isSafeInteger(maxLength) || maxLength <= 0 || headerChain.length > maxLength) {
-			yield failure("Invalid or exceeded maxChainLength");
+		const limit = chainLimitFailure(headerChain, options);
+		if (limit) {
+			yield failure(limit === "chain exceeds configured limits" ? `Embedded ${limit}` : limit);
 			return;
 		}
-		if (
-			!headerChain.length ||
-			headerChain.length > (options.maxChainDepth ?? 8) + 2 ||
-			headerChain.reduce((total, jwt) => total + jwt.length, 0) >
-				(options.maxResponseBytes ?? DEFAULT_MAX_RESPONSE_BYTES)
-		) {
-			yield failure("Embedded chain exceeds configured limits");
+		if (embeddedChainPolicy === "required-when-present") {
+			const embedded = await candidates(id, anchors, { ...options, trustChain: headerChain });
+			yield embedded.ok ? ok({ ...embedded.value, source: "embedded" }) : embedded;
 			return;
 		}
 	}
@@ -267,12 +278,12 @@ export async function trustedEntity(
 	id: string,
 	anchors: TrustAnchorSet,
 	options: WalletTrustOptions,
-	headerChain?: readonly string[],
+	evidence?: EmbeddedChainEvidence,
 ): Promise<Result<TrustedWalletEntity>> {
 	safeLogger(options?.logger)?.debug("Validating wallet federation trusted entity evidence");
 
 	let last = "No valid wallet trust chain";
-	for await (const paths of candidateAttempts(id, anchors, options, headerChain)) {
+	for await (const paths of candidateAttempts(id, anchors, options, evidence)) {
 		if (!paths.ok) return paths;
 		const eligible: TrustedWalletEntity[] = [];
 		for (const path of paths.value.chains) {
@@ -318,7 +329,7 @@ export async function prepareVerifierCandidates(
 	id: string,
 	anchors: TrustAnchorSet,
 	options: WalletTrustOptions,
-	headerChain?: readonly string[],
+	evidence?: EmbeddedChainEvidence,
 ): Promise<
 	Result<{
 		readonly chains: readonly PreparedTrustChain[];
@@ -328,7 +339,7 @@ export async function prepareVerifierCandidates(
 	safeLogger(options?.logger)?.debug("Preparing Credential Verifier Trust Chain validation");
 
 	let last = "No valid verifier chain";
-	for await (const paths of candidateAttempts(id, anchors, options, headerChain)) {
+	for await (const paths of candidateAttempts(id, anchors, options, evidence)) {
 		if (!paths.ok) return paths;
 		const eligible: PreparedTrustChain[] = [];
 		for (const path of paths.value.chains) {
@@ -362,7 +373,7 @@ export async function prepareVerifier(
 	options: WalletTrustOptions,
 	headerChain?: readonly string[],
 ): Promise<Result<PreparedTrustChain>> {
-	const candidates = await prepareVerifierCandidates(id, anchors, options, headerChain);
+	const candidates = await prepareVerifierCandidates(id, anchors, options, { chain: headerChain });
 	if (!candidates.ok) return candidates;
 	const first = candidates.value.chains[0];
 	return first ? ok(first) : failure("No verifier chain available");

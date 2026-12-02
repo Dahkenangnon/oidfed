@@ -35,7 +35,9 @@ import {
 	type PreparedAuthorizationRequest,
 	type WalletProviderPublicationMetadata,
 	WalletProviderRole,
+	type WalletTrustOptions,
 } from "../../../packages/wallet/src/index.js";
+import { prepareVerifierCandidates, trustedEntity } from "../../../packages/wallet/src/trust.js";
 import { cacheStorage, replayStorage } from "../../storage-fixtures.js";
 import {
 	FixtureCrypto,
@@ -2780,6 +2782,57 @@ export default (QUnit: QUnit) => {
 					!mixed,
 				);
 			}
+		});
+		test("requires present embedded evidence without replacing it with caller evidence or discovery", async (t) => {
+			const f = await walletFederation();
+			const { entityChains: _, ...online } = f.options;
+			const invalid = ["not-a-jwt"];
+			const strict = "required-when-present";
+			for (const [id, check] of [
+				[
+					f.ids.provider,
+					(options: WalletTrustOptions, chain?: readonly string[], policy?: typeof strict) =>
+						trustedEntity("openid_wallet_provider", f.ids.provider, f.anchors, options, {
+							chain,
+							policy,
+						}),
+				],
+				[
+					f.ids.verifier,
+					(options: WalletTrustOptions, chain?: readonly string[], policy?: typeof strict) =>
+						prepareVerifierCandidates(f.ids.verifier, f.anchors, options, { chain, policy }),
+				],
+			] as const) {
+				const valid = f.chains.get(id);
+				if (!valid) throw new Error("Expected fixture chain");
+				const supplied = { ...online, trustChain: valid, offline: true };
+				t.true((await check(supplied, invalid)).ok, "default mode prefers caller evidence");
+				t.false(
+					(await check(supplied, invalid, strict)).ok,
+					"strict mode checks the embedded chain",
+				);
+				t.false(
+					(await check(online, invalid, strict)).ok,
+					"strict mode never replaces an invalid embedded chain through discovery",
+				);
+				t.true(
+					(await check(supplied, undefined, strict)).ok,
+					"caller evidence is usable when there is no embedded chain",
+				);
+				const result = await check(
+					{ ...online, trustChain: invalid, offline: true },
+					valid,
+					strict,
+				);
+				t.true(result.ok, "valid embedded evidence wins over unusable caller evidence");
+				if (result.ok && "source" in result.value)
+					t.equal(
+						result.value.source,
+						"embedded",
+						"strict evidence cannot trigger hint fallback at completion",
+					);
+			}
+			t.equal(f.requests.length, 0, "strict checks did not fall back to discovery");
 		});
 		test("expired embedded chains recover online while caller evidence and offline limits remain authoritative", async (t) => {
 			const f = await walletFederation();
