@@ -173,6 +173,31 @@ function positiveInteger(value: number): number {
 	return value;
 }
 
+/** Split an HTTP list of directives without treating commas in quoted values as delimiters. */
+function cacheDirectives(value: string): Map<string, (string | undefined)[]> | undefined {
+	const directives = new Map<string, (string | undefined)[]>();
+	const empty = /[ \t]*(?:,|$)/y;
+	const directive =
+		/[ \t]*([!#$%&'*+.^_`|~0-9A-Za-z-]+)(?:[ \t]*=[ \t]*("(?:[^"\\]|\\.)*"|[!#$%&'*+.^_`|~0-9A-Za-z-]+))?[ \t]*(?:,|$)/y;
+	let offset = 0;
+	while (offset < value.length) {
+		empty.lastIndex = offset;
+		if (empty.test(value)) {
+			offset = empty.lastIndex;
+			continue;
+		}
+		directive.lastIndex = offset;
+		const match = directive.exec(value);
+		const name = match?.[1]?.toLowerCase();
+		if (!name) return undefined;
+		const values = directives.get(name);
+		if (values) values.push(match?.[2]);
+		else directives.set(name, [match?.[2]]);
+		offset = directive.lastIndex;
+	}
+	return directives;
+}
+
 /** HTTP freshness is a fallback when the signed list omits both bounds. */
 function httpFreshUntil(
 	headers: Headers,
@@ -180,11 +205,12 @@ function httpFreshUntil(
 	responseDelay: number,
 	signedBounds: boolean,
 ): number {
-	const directives = headers.get("cache-control") ?? "";
-	if (/(?:^|,)\s*no-store\s*(?:,|$)/iu.test(directives)) return -Infinity;
+	const directives = cacheDirectives(headers.get("cache-control") ?? "");
+	if (!directives) return receivedAt;
+	if (directives.has("no-store")) return -Infinity;
 	if (signedBounds) return Infinity;
-	if (/(?:^|,)\s*no-cache(?:\s*=|\s*(?:,|$))/iu.test(directives)) return receivedAt;
-	const maxAges = [...directives.matchAll(/(?:^|,)\s*max-age\s*(?:=\s*([^,]+))?/giu)];
+	if (directives.has("no-cache")) return receivedAt;
+	const maxAges = directives.get("max-age");
 	const age = headers.get("age") ?? "0";
 	if (!/^\d+$/u.test(age) || !Number.isSafeInteger(Number(age))) return receivedAt;
 	const date = Date.parse(headers.get("date") ?? "") / 1000;
@@ -192,8 +218,8 @@ function httpFreshUntil(
 		Number(age) + responseDelay,
 		Number.isFinite(date) ? receivedAt - date : 0,
 	);
-	if (maxAges.length) {
-		const value = maxAges[0]?.[1]?.trim().match(/^(?:"(\d+)"|(\d+))$/u);
+	if (maxAges) {
+		const value = maxAges[0]?.match(/^(?:"(\d+)"|(\d+))$/u);
 		const seconds = Number(value?.[1] ?? value?.[2]);
 		return maxAges.length === 1 && Number.isSafeInteger(seconds)
 			? receivedAt + seconds - responseAge
@@ -237,7 +263,7 @@ export function createAttestationStatusValidator(
 	const crypto = {
 		engine: options.engine,
 		maxCompactBytes: maxCompact,
-		...(options.clock ? { clock: options.clock } : {}),
+		clock: options.clock ?? { now: () => Date.now() / 1000 },
 		...(options.clockSkewSeconds !== undefined
 			? { clockSkewSeconds: options.clockSkewSeconds }
 			: {}),
@@ -622,7 +648,7 @@ export function createAttestationStatusValidator(
 							issuedAt: iat,
 							fingerprint: list.fingerprint,
 							conflict: false,
-							retainUntil: now + Math.max(maxAge, timeout / 1000),
+							retainUntil: Math.max(now, usableUntil) + Math.max(maxAge, timeout / 1000),
 						},
 						...(usableUntil > now ? { snapshot: { jwt: fetched.jwt, usableUntil } } : {}),
 					},

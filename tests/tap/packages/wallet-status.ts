@@ -540,60 +540,80 @@ export default function walletStatusTests(QUnit: QUnit) {
 			},
 		);
 
-		QUnit.test(
-			"slow reads can fetch but cannot bypass ordering or commit after the deadline",
-			async (assert) => {
-				const f = await fixture();
-				let now = 100;
-				const clock = { now: () => now };
-				const { entries, store, onCommit } = atomicCache(clock);
-				const jwt = await f.jwt();
-				const input = { status: reference(1), attesterId };
-				let fetches = 0;
-				const options = {
-					engine: testEngine,
-					clock,
-					httpTimeoutMs: 120,
-					resolveSignerKeys: () => f.keys,
-					httpClient: async () => {
-						fetches++;
-						return response(jwt);
-					},
-				};
-				const make = (adapter: AttestationStatusCache) =>
-					createAttestationStatusValidator({
-						...options,
-						cache: { store: adapter, scope: "slow" },
-					});
-				assert.propContains(
-					await make({ ...store, get: () => new Promise(() => {}) }).check(input),
-					{ kind: "checked", source: "network" },
-				);
-				assert.strictEqual(fetches, 1);
-				const slow = make({
-					get: () => new Promise(() => {}),
-					transact: () => new Promise(() => {}),
+		QUnit.test("slow reads can fetch but cannot bypass ordering", async (assert) => {
+			const f = await fixture();
+
+			const clock = { now: () => 100 };
+			const { store } = atomicCache(clock);
+			const jwt = await f.jwt();
+			const input = { status: reference(1), attesterId };
+			let fetches = 0;
+			const options = {
+				engine: testEngine,
+				clock,
+				httpTimeoutMs: 120,
+				resolveSignerKeys: () => f.keys,
+				httpClient: async () => {
+					fetches++;
+					return response(jwt);
+				},
+			};
+			const make = (adapter: AttestationStatusCache) =>
+				createAttestationStatusValidator({
+					...options,
+					cache: { store: adapter, scope: "slow" },
 				});
-				assert.propContains(await slow.check(input), {
-					kind: "invalid",
-					reason: "ordering_unavailable",
-				});
-				assert.strictEqual(fetches, 2);
-				const gate = deferred();
-				const started = deferred();
-				entries.clear();
-				onCommit(async () => {
-					started.resolve();
-					await gate.promise;
-				});
-				const checking = make(store).check(input);
-				await started.promise;
-				now = 101;
+			assert.propContains(await make({ ...store, get: () => new Promise(() => {}) }).check(input), {
+				kind: "checked",
+				source: "network",
+			});
+			assert.strictEqual(fetches, 1);
+			const slow = make({
+				get: () => new Promise(() => {}),
+				transact: () => new Promise(() => {}),
+			});
+			assert.propContains(await slow.check(input), {
+				kind: "invalid",
+				reason: "ordering_unavailable",
+			});
+			assert.strictEqual(fetches, 2);
+		});
+
+		QUnit.test("an ordering transaction cannot commit past its deadline", async (assert) => {
+			const f = await fixture();
+			let now = 100;
+			const clock = { now: () => now };
+			const { entries, store, onCommit } = atomicCache(clock);
+			const jwt = await f.jwt();
+			const input = { status: reference(1), attesterId };
+			const gate = deferred();
+			const started = deferred();
+			onCommit(async () => {
+				started.resolve();
+				await gate.promise;
+			});
+			const checker = createAttestationStatusValidator({
+				engine: testEngine,
+				clock,
+				httpTimeoutMs: 2000,
+				resolveSignerKeys: () => f.keys,
+				httpClient: async () => response(jwt),
+				cache: { store, scope: "commit-deadline" },
+			});
+			const checking = checker.check(input);
+			try {
+				const early = await Promise.race([started.promise.then(() => undefined), checking]);
+				if (early !== undefined) {
+					assert.ok(false, `Check finished before commit hook: ${JSON.stringify(early)}`);
+					return;
+				}
+				now = 103;
+			} finally {
 				gate.resolve();
-				assert.propContains(await checking, { kind: "invalid", reason: "ordering_unavailable" });
-				assert.strictEqual(entries.size, 0);
-			},
-		);
+			}
+			assert.propContains(await checking, { kind: "invalid", reason: "ordering_unavailable" });
+			assert.strictEqual(entries.size, 0);
+		});
 
 		QUnit.test("offline cancellation aborts the final ordering transaction", async (assert) => {
 			const f = await fixture();
@@ -686,10 +706,91 @@ export default function walletStatusTests(QUnit: QUnit) {
 			},
 		);
 
+		QUnit.test("keeps ordering evidence after a full cache reuse window", async (assert) => {
+			const f = await fixture();
+			let now = 100;
+			const clock = { now: () => now };
+			const { entries, store } = atomicCache(clock);
+			const input = { status: reference(1), attesterId };
+			let jwt = await f.jwt({
+				iat: 95,
+				ttl: 300,
+				exp: 1000,
+				status_list: { bits: 1, lst: "eNpjAgAAAwAD" },
+			});
+			const checker = createAttestationStatusValidator({
+				engine: testEngine,
+				clock,
+				cache: { store, scope: "ordering-retention" },
+				resolveSignerKeys: () => f.keys,
+				httpClient: async () => response(jwt),
+			});
+			assert.propContains(await checker.check(input), { kind: "checked", accepted: false });
+			const [entry] = entries.values();
+			assert.strictEqual(entry?.snapshot?.usableUntil, 400);
+			assert.strictEqual(entry?.version.retainUntil, 700);
+			now = 400;
+			assert.propContains(await checker.check({ ...input, offline: true }), {
+				kind: "unavailable",
+				reason: "cache_miss",
+			});
+			jwt = await f.jwt({ iat: 94, ttl: 300, exp: 1000 });
+			assert.propContains(await checker.check(input), { kind: "invalid", reason: "list_rollback" });
+		});
+
+		QUnit.test(
+			"default NumericDates preserve fractional expiry and short commit budgets",
+			async (assert) => {
+				const f = await fixture();
+				const expires = await f.jwt({ exp: 100.5 });
+				const fresh = await f.jwt();
+				const input = { status: reference(1), attesterId };
+				const readTime = Date.now;
+				const options = { engine: testEngine, resolveSignerKeys: () => f.keys };
+				try {
+					Date.now = () => 100_800;
+					const expired = createAttestationStatusValidator({
+						...options,
+						httpClient: async () => response(expires),
+					});
+					assert.propContains(await expired.check(input), { kind: "invalid", reason: "expired" });
+					Date.now = () => 100_950;
+					const cache = atomicCache({ now: () => Date.now() / 1000 });
+					const short = createAttestationStatusValidator({
+						...options,
+						httpTimeoutMs: 120,
+						cache: { scope: "fractional", store: cache.store },
+						httpClient: async () => response(fresh),
+					});
+					assert.propContains(await short.check(input), { kind: "checked", accepted: true });
+				} finally {
+					Date.now = readTime;
+				}
+			},
+		);
+
 		QUnit.test("HTTP cache fallback preserves signed bounds and no-store", async (assert) => {
 			const f = await fixture();
 			const input = { status: reference(1), attesterId };
 			for (const [headers, signed, reusable] of [
+				[
+					{
+						"cache-control": 'note="example, max-age=600, end"',
+						expires: new Date(99_000).toUTCString(),
+					},
+					false,
+					false,
+				],
+				[
+					{ "cache-control": "max-age-policy=600", expires: new Date(120_000).toUTCString() },
+					false,
+					true,
+				],
+				[{ "cache-control": 'note="comma, \\"quote\\"", MAX-AGE="10"' }, false, true],
+				[{ "cache-control": 'note="no-store, no-cache, end", max-age=10' }, false, true],
+				[{ "cache-control": 'note="unclosed, max-age=600' }, false, false],
+				[{ "cache-control": 'max-age="10,20"' }, false, false],
+				[{ "cache-control": "max-age=10, max-age=20" }, false, false],
 				[{ "cache-control": "max-age=0" }, false, false],
 				[{ "cache-control": "max-age=10", age: "10" }, false, false],
 				[{ "cache-control": "no-cache" }, false, false],
@@ -717,6 +818,7 @@ export default function walletStatusTests(QUnit: QUnit) {
 				assert.strictEqual(
 					(await checker.check({ ...input, offline: true })).kind,
 					reusable ? "checked" : "unavailable",
+					JSON.stringify(headers),
 				);
 			}
 		});

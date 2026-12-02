@@ -1945,15 +1945,18 @@ const validator = createAttestationStatusValidator({
     trustFramework.statusSignerKeysFor(attesterId, listUri),
 });
 
-// These values come from an authenticated attestation that carries status.
-const result = await validator.check({
-  status: verifiedAttestation.status,
-  attesterId: verifiedAttestation.providerId,
-  signal,
-});
+// Start with the result of a successful Wallet Attestation verification.
+const { attestation, provider } = verifiedAttestation;
+if (attestation.status !== undefined) {
+  const result = await validator.check({
+    status: attestation.status,
+    attesterId: provider.entityId,
+    signal,
+  });
 
-if (result.kind === "checked" && result.accepted) {
-  // The authenticated status allows the remaining acceptance checks.
+  if (result.kind === "checked" && result.accepted) {
+    // The authenticated status allows the remaining acceptance checks.
+  }
 }
 ```
 
@@ -2007,6 +2010,9 @@ until a newer version arrives or the ordering record expires. Cache hits still
 verify the JWT with currently authorized keys.
 
 The default reuse cap is 300 seconds, also bounded by signed `ttl` and `exp`.
+After JWT reuse ends, the ordering record remains for the larger of the cache
+age and the check timeout. If there is no reusable snapshot, that interval
+starts at commit time.
 If both signed bounds are absent, HTTP freshness headers can shorten reuse.
 For `Cache-Control: no-store`, the validator retains only the bounded ordering
 record, containing the issuance time and payload fingerprint plus its expiry
