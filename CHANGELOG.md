@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+- Update the coverage toolchain to use Glob 14.0.6, which fixes CVE-2026-137196.
+
 ## [2.0.0] - 2026-10-26
 
 ### Added
