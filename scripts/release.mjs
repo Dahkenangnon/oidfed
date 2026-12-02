@@ -1,12 +1,12 @@
 #!/usr/bin/env node
-/** Prepare reviewed package releases or dispatch publication of committed versions. */
+/** Prepare a package release PR or resume publication using a saved run. */
 
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import semver from "semver";
-import { getTargets, REPOSITORY, version } from "./release/catalog.mjs";
+import { getReleaseTarget, REPOSITORY, version } from "./release/catalog.mjs";
 
 const REMOTE = `https://github.com/${REPOSITORY}`;
 
@@ -45,7 +45,7 @@ export function bumpVersion(value, bump) {
 
 /** Find the nearest scoped or applicable historical coordinated release. */
 export function previousTagFor(scope, excludeVersion, { execute = execFileSync } = {}) {
-	const target = getTargets(scope)[0];
+	const target = getReleaseTarget(scope);
 	const excluded = excludeVersion ? [`${scope}/v${excludeVersion}`, `all/v${excludeVersion}`] : [];
 	for (let attempt = 0; attempt < 1000; attempt++) {
 		let tag;
@@ -163,28 +163,26 @@ export function createReleasePlan(scope, bump, options = {}) {
 	const previousTag = options.previousTagFor ?? previousTagFor;
 	const bodyGenerator = options.generateBody ?? generateBody;
 	const date = options.date ?? new Date().toISOString().slice(0, 10);
-	const files = [];
-	const releases = [];
-	for (const target of getTargets(scope)) {
-		const path = `${target.dir}/package.json`;
-		const before = readText(path, readFile);
-		const manifest = JSON.parse(before);
-		if (manifest.name !== target.name) throw new Error(`Package identity mismatch in ${path}`);
-		const next = bumpVersion(manifest.version, bump);
-		const previous = previousTag(target.scope);
-		releases.push({ ...target, version: next, tag: `${target.scope}/v${next}` });
-		const change = changedFile(path, before, updateJsonVersion(before, next));
-		if (change) files.push(change);
-		const changelogPath = `${target.dir}/CHANGELOG.md`;
-		const changelog = readText(changelogPath, readFile);
-		if (!changelog.includes("## [Unreleased]"))
-			throw new Error(`Missing Unreleased section in ${changelogPath}`);
-		if (changelog.split(/\r?\n/).some((line) => line.startsWith(`## [${next}]`)))
-			throw new Error(`Changelog already contains ${next}`);
-		const updated = stampChangelogText(changelog, next, bodyGenerator(previous, target.dir), date);
-		files.push(changedFile(changelogPath, changelog, updated));
-	}
-	return { scope, releases, files: files.filter(Boolean) };
+	const target = getReleaseTarget(scope);
+	const path = `${target.dir}/package.json`;
+	const before = readText(path, readFile);
+	const manifest = JSON.parse(before);
+	if (manifest.name !== target.name) throw new Error(`Package identity mismatch in ${path}`);
+	const next = bumpVersion(manifest.version, bump);
+	const previous = previousTag(target.scope);
+	const change = changedFile(path, before, updateJsonVersion(before, next));
+	const changelogPath = `${target.dir}/CHANGELOG.md`;
+	const changelog = readText(changelogPath, readFile);
+	if (!changelog.includes("## [Unreleased]"))
+		throw new Error(`Missing Unreleased section in ${changelogPath}`);
+	if (changelog.split(/\r?\n/).some((line) => line.startsWith(`## [${next}]`)))
+		throw new Error(`Changelog already contains ${next}`);
+	const updated = stampChangelogText(changelog, next, bodyGenerator(previous, target.dir), date);
+	return {
+		scope,
+		releases: [{ ...target, version: next, tag: `${target.scope}/v${next}` }],
+		files: [change, changedFile(changelogPath, changelog, updated)].filter(Boolean),
+	};
 }
 
 export function prepareReleasePlan(plan, options = {}) {
@@ -192,26 +190,12 @@ export function prepareReleasePlan(plan, options = {}) {
 	for (const file of plan.files) writeFile(file.path, file.after);
 }
 
-/** No local Git mutation: dispatch only after the reviewed commit is on origin/main. */
-export function dispatchPublication(scope, { resumeRunId, execute = execFileSync } = {}) {
-	if (resumeRunId !== undefined && !/^[1-9]\d*$/.test(resumeRunId))
-		throw new Error("Invalid release run ID");
-	if (!resumeRunId) getTargets(scope);
-	const git = (...args) => execute("git", args, { encoding: "utf8" }).trim();
-	if (git("status", "--porcelain"))
-		throw new Error("Commit or set aside local changes before publication");
-	const origin = git("remote", "get-url", "origin");
-	if (![`${REMOTE}.git`, REMOTE, `git@github.com:${REPOSITORY}.git`].includes(origin))
-		throw new Error("Release origin must be the upstream repository");
-	git("fetch", "--no-tags", "origin", "main");
-	const sha = git("rev-parse", "HEAD");
-	git("merge-base", "--is-ancestor", sha, "refs/remotes/origin/main");
-	const fields = resumeRunId
-		? ["-f", `resume_run_id=${resumeRunId}`]
-		: ["-f", `scope=${scope}`, "-f", `source_sha=${sha}`];
+/** Resume an existing release using its saved archive. */
+export function dispatchResume(resumeRunId, execute = execFileSync) {
+	if (!/^[1-9]\d*$/.test(resumeRunId ?? "")) throw new Error("Invalid release run ID");
 	execute(
 		"gh",
-		["workflow", "run", "release.yml", "--repo", REPOSITORY, "--ref", "main", ...fields],
+		["workflow", "run", "release.yml", "--repo", REPOSITORY, "--ref", "main", "-f", `resume_run_id=${resumeRunId}`],
 		{ stdio: "inherit" },
 	);
 }
@@ -268,7 +252,7 @@ export function renderReleasePlan(plan) {
 	const lines = [
 		"=== DRY RUN ===",
 		"Mode: preview only; no files, commits, tags, or pushes will be created.",
-		...plan.releases.map((entry) => `${entry.name}: ${entry.version} → ${entry.tag}`),
+		...plan.releases.map((entry) => `PR title: chore(release): publish ${entry.scope} v${entry.version}`),
 		"",
 		"Diff preview:",
 	];
@@ -279,27 +263,23 @@ export function renderReleasePlan(plan) {
 
 export function main(args = process.argv.slice(2)) {
 	if (args.length === 2 && args[0] === "--resume") {
-		dispatchPublication(undefined, { resumeRunId: args[1] });
+		dispatchResume(args[1]);
 		return;
 	}
 	const [scope, mode, flag] = args;
-	if (args.length === 2 && mode === "--publish") {
-		dispatchPublication(scope);
-		return;
-	}
 	if (args.length !== 3 || !["--dry-run", "--prepare"].includes(flag))
 		throw new Error(
-			"Use: pnpm release <package|all> <patch|minor|major> --dry-run|--prepare; then review and merge, and run pnpm release <package|all> --publish. Resume with pnpm release --resume <run-id>. Automatic finalization is not supported.",
+			"Use: pnpm release <package> <patch|minor|major> --dry-run|--prepare; then review and merge the release PR. Resume with pnpm release --resume <run-id>.",
 		);
 	const plan = createReleasePlan(scope, mode);
 	if (flag === "--dry-run") process.stdout.write(renderReleasePlan(plan));
 	else {
 		prepareReleasePlan(plan);
 		console.log(
-			"Prepared package versions and changelogs. Review, commit, and merge these changes before publishing.",
+			"Prepared the package version and changelog. Review and merge the release PR to publish.",
 		);
 		for (const entry of plan.releases)
-			console.log(`${entry.name}: ${entry.version} → ${entry.tag}`);
+			console.log(`PR title: chore(release): publish ${entry.scope} v${entry.version}`);
 	}
 }
 

@@ -4,7 +4,8 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import { getTargets, parseTag, REPOSITORY, version, WORKFLOW } from "./catalog.mjs";
+import semver from "semver";
+import { getReleaseTarget, REPOSITORY, TARGETS, version, WORKFLOW } from "./catalog.mjs";
 import { createArtifacts, loadArtifacts, validSha } from "./artifacts.mjs";
 import { buildBody, extractSectionFromText } from "../extract-changelog.mjs";
 import { previousTagFor } from "../release.mjs";
@@ -26,41 +27,53 @@ function output(key, value) {
 }
 
 function environment() {
-	if (process.env.GITHUB_REPOSITORY !== REPOSITORY)
-		throw new Error("Releases must run in the upstream repository");
+	if (process.env.GITHUB_REPOSITORY !== REPOSITORY || process.env.GITHUB_REF !== "refs/heads/main")
+		throw new Error("Releases must run on upstream main");
 	const event = process.env.GITHUB_EVENT_NAME;
-	if (event === "workflow_dispatch" && process.env.GITHUB_REF !== "refs/heads/main")
-		throw new Error("Dispatch releases from main");
-	if (!["workflow_dispatch", "push"].includes(event)) throw new Error("Unsupported release event");
-	const tag = event === "push" ? parseTag(process.env.GITHUB_REF_NAME) : undefined;
-	return {
-		tag,
-		scope: tag?.scope ?? process.env.RELEASE_SCOPE ?? "",
-		directory: resolve(
-			process.env.RELEASE_BUNDLE ?? `${process.env.RUNNER_TEMP ?? "."}/release-bundle`,
-		),
-	};
+	const resume = process.env.RESUME_RUN_ID;
+	if (event === "workflow_dispatch" && !/^[1-9]\d*$/.test(resume ?? ""))
+		throw new Error("Manual runs require a saved release run ID");
+	if (event !== "workflow_dispatch" && (event !== "push" || resume))
+		throw new Error("Unsupported release event");
+	return resolve(
+		process.env.RELEASE_BUNDLE ?? `${process.env.RUNNER_TEMP ?? "."}/release-bundle`,
+	);
 }
 
-function checkCommittedVersions(records, sha) {
+export function releaseRequest(sha, execute = execFileSync) {
 	if (!validSha(sha)) throw new Error("Invalid source SHA");
-	for (const record of records) {
-		const manifest = JSON.parse(
-			execFileSync("git", ["show", `${sha}:${record.dir}/package.json`], { encoding: "utf8" }),
-		);
-		if (manifest.name !== record.name || (record.version && manifest.version !== record.version))
-			throw new Error("Source package version mismatch");
-		version(manifest.version);
-		const notes = execFileSync("git", ["show", `${sha}:${record.dir}/CHANGELOG.md`], {
-			encoding: "utf8",
-		});
-		if (!extractSectionFromText(notes, manifest.version))
-			throw new Error(`Missing committed release notes for ${record.name}@${manifest.version}`);
+	const git = (...args) => execute("git", args, { encoding: "utf8" });
+	const subject = git("show", "-s", "--format=%s", sha).trimEnd();
+	const match = /^chore\(release\): publish ([a-z]+) v(\S+)(?: \(#\d+\))?$/.exec(subject);
+	if (!match) throw new Error("Expected a package release commit on main");
+	const target = getReleaseTarget(match[1]);
+	const requestedVersion = version(match[2]);
+	for (const entry of TARGETS) {
+		const path = `${entry.dir}/package.json`;
+		const previous = JSON.parse(git("show", `${sha}^:${path}`));
+		const current = JSON.parse(git("show", `${sha}:${path}`));
+		if (entry === target) {
+			if (current.name !== target.name || current.version !== requestedVersion ||
+				!semver.gt(requestedVersion, version(previous.version)))
+				throw new Error("Release commit must bump the named package to the requested version");
+		} else if (current.version !== previous.version) {
+			throw new Error("Release commit must change the version of exactly one package");
+		}
 	}
+	const notes = git("show", `${sha}:${target.dir}/CHANGELOG.md`);
+	if (!extractSectionFromText(notes, requestedVersion)?.trim())
+		throw new Error(`Missing committed release notes for ${target.name}@${requestedVersion}`);
+	return { ...target, version: requestedVersion };
+}
+
+function checkSelection(manifest, request) {
+	const [record] = selectedRecords(manifest);
+	if (record?.scope !== request.scope || record.version !== request.version)
+		throw new Error("Artifact selection differs from the release request");
 }
 
 export async function main(command) {
-	const { tag, scope, directory } = environment();
+	const directory = environment();
 	if (command === "source") {
 		const resume = process.env.RESUME_RUN_ID;
 		let sha;
@@ -70,13 +83,7 @@ export async function main(command) {
 			const run = await github(`repos/${REPOSITORY}/actions/runs/${resume}`);
 			if (run.path !== WORKFLOW || run.head_repository?.full_name !== REPOSITORY)
 				throw new Error("Resume run belongs to another workflow or repository");
-			const originTag = run.head_branch === "main" ? undefined : parseTag(run.head_branch);
-			await verifyOrigin({
-				runId: resume,
-				workflowSha: run.head_sha,
-				selected: originTag ? [originTag.scope] : [],
-				packages: originTag ? [originTag] : [],
-			});
+			await verifyOrigin({ runId: resume, workflowSha: run.head_sha });
 			execFileSync(
 				"gh",
 				[
@@ -98,15 +105,11 @@ export async function main(command) {
 			await verifyOrigin(manifest);
 			sha = manifest.sourceSha;
 			origin = manifest.runId;
-			checkCommittedVersions(
-				selectedRecords(manifest).map((r) => ({ ...getTargets(r.scope)[0], ...r })),
-				sha,
-			);
+			checkSelection(manifest, releaseRequest(sha));
 			await checkTags(selectedRecords(manifest), sha);
 		} else {
-			getTargets(scope);
-			sha = tag ? process.env.GITHUB_SHA : process.env.SOURCE_SHA;
-			checkCommittedVersions(tag ? [tag] : getTargets(scope), sha);
+			sha = process.env.GITHUB_SHA;
+			releaseRequest(sha);
 		}
 		requireMainCommit(sha);
 		await waitForSourceCi(sha);
@@ -115,9 +118,10 @@ export async function main(command) {
 		return;
 	}
 	if (command === "package") {
+		const request = releaseRequest(process.env.SOURCE_SHA);
 		const manifest = createArtifacts({
 			directory,
-			scope,
+			scope: request.scope,
 			sourceSha: process.env.SOURCE_SHA,
 			workflowSha: process.env.GITHUB_SHA,
 			runId: process.env.GITHUB_RUN_ID,
@@ -132,8 +136,7 @@ export async function main(command) {
 				return text;
 			},
 		});
-		if (tag && manifest.packages.find((r) => r.scope === tag.scope).version !== tag.version)
-			throw new Error("Tag version mismatch");
+		checkSelection(manifest, request);
 		await checkTags(selectedRecords(manifest), manifest.sourceSha);
 		return;
 	}
@@ -141,15 +144,7 @@ export async function main(command) {
 		sourceSha: process.env.SOURCE_SHA,
 		runId: process.env.ORIGIN_RUN_ID,
 	});
-	if (!process.env.RESUME_RUN_ID) {
-		const expectedSelection = getTargets(scope).map((target) => target.scope);
-		if (
-			JSON.stringify(manifest.selected) !== JSON.stringify(expectedSelection) ||
-			(tag &&
-				manifest.packages.find((record) => record.scope === tag.scope).version !== tag.version)
-		)
-			throw new Error("Artifact selection differs from the release request");
-	}
+	checkSelection(manifest, releaseRequest(manifest.sourceSha));
 	await verifyOrigin(manifest);
 	requireMainCommit(manifest.sourceSha);
 	const records = selectedRecords(manifest);

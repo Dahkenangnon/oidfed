@@ -25,7 +25,7 @@ export function archive(entries) {
 	chunks.push(Buffer.alloc(1024));
 	return gzipSync(Buffer.concat(chunks));
 }
-export function bundle(directory, scope = "all") {
+export function bundle(directory, scope = "core") {
 	return createArtifacts({
 		directory,
 		scope,

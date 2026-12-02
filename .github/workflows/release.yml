@@ -2,39 +2,26 @@ name: Release
 
 on:
   push:
-    tags:
-      - 'crypto/v*.*.*'
-      - 'core/v*.*.*'
-      - 'authority/v*.*.*'
-      - 'leaf/v*.*.*'
-      - 'oidc/v*.*.*'
-      - 'wallet/v*.*.*'
-      - 'cli/v*.*.*'
+    branches: [main]
   workflow_dispatch:
     inputs:
-      scope:
-        description: Package selection for a new release
-        type: choice
-        options: [all, core, authority, leaf, oidc, wallet, cli, crypto]
-        default: all
-      source_sha:
-        description: Reviewed commit on main (required for a new release)
-        type: string
       resume_run_id:
-        description: Resume a saved release run instead of building new archives
+        description: Resume a saved release run using its verified archives
         type: string
+        required: true
 
 permissions:
   contents: read
 
 env:
-  RELEASE_SCOPE: ${{ inputs.scope }}
-  SOURCE_SHA: ${{ inputs.source_sha }}
   RESUME_RUN_ID: ${{ inputs.resume_run_id }}
 
 jobs:
   verify:
     name: Verify and package
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      startsWith(github.event.head_commit.message, 'chore(release): publish ')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     permissions:

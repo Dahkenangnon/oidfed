@@ -7,7 +7,7 @@ import { test } from "node:test";
 import {
 	bumpVersion,
 	createReleasePlan,
-	dispatchPublication,
+	dispatchResume,
 	generateBody,
 	main,
 	parseSubject,
@@ -47,28 +47,17 @@ function fixture() {
 	};
 }
 
-test("preparation keeps independent versions, scoped tags and per-package notes", () => {
+test("preparation changes only the selected package and supplies its PR title", () => {
 	const { options } = fixture();
-	const plan = createReleasePlan("all", "patch", options);
-	assert.equal(plan.releases.length, 7);
-	assert.equal(plan.releases[0].tag, "core/v2.0.1");
-	assert.equal(plan.releases[1].tag, "authority/v2.1.1");
-	assert.equal(plan.files.length, 14);
-	assert.equal(
-		plan.files.some((f) => ["package.json", "CHANGELOG.md"].includes(f.path)),
-		false,
-	);
-	assert.ok(
-		plan.files
-			.find((f) => f.path === "packages/authority/CHANGELOG.md")
-			.after.includes("authority/v2.0.0"),
-	);
-	assert.equal("pushCommands" in plan, false);
-	assert.equal(
-		plan.releases.some((r) => r.tag.startsWith("all/")),
-		false,
-	);
-	assert.ok(renderReleasePlan(plan).includes("authority/v2.1.1"));
+	const plan = createReleasePlan("authority", "patch", options);
+	assert.equal(plan.releases.length, 1);
+	assert.equal(plan.releases[0].tag, "authority/v2.1.1");
+	assert.deepEqual(plan.files.map((file) => file.path), [
+		"packages/authority/package.json", "packages/authority/CHANGELOG.md",
+	]);
+	assert.match(plan.files[1].after, /authority\/v2.0.0/);
+	assert.match(renderReleasePlan(plan), /PR title: chore\(release\): publish authority v2.1.1/);
+	assert.throws(() => createReleasePlan("all", "patch", options), /Choose one release package/);
 });
 
 test("preparation validates every input before writing any file", () => {
@@ -136,68 +125,20 @@ test("generated notes list each breaking commit once and keep ordinary package n
 	assert.doesNotMatch(notes, /clarify the cache guide/);
 });
 
-function executor({
-	dirty = "",
-	origin = "https://github.com/Dahkenangnon/oidfed.git",
-	ancestry = true,
-} = {}) {
+test("manual dispatch accepts only a saved run ID on upstream main", () => {
 	const calls = [];
-	return {
-		calls,
-		execute(command, args) {
-			calls.push([command, ...args]);
-			if (command === "gh") return "";
-			if (args[0] === "status") return dirty;
-			if (args[0] === "remote") return origin;
-			if (args[0] === "rev-parse") return "a".repeat(40);
-			if (args[0] === "merge-base" && !ancestry) throw Error("not on main");
-			return "";
-		},
-	};
-}
-
-test("publication dispatch binds the clean upstream commit without creating commits or tags", () => {
-	const e = executor();
-	dispatchPublication("all", e);
-	assert.deepEqual(e.calls.at(-1), [
-		"gh",
-		"workflow",
-		"run",
-		"release.yml",
-		"--repo",
-		"Dahkenangnon/oidfed",
-		"--ref",
-		"main",
-		"-f",
-		"scope=all",
-		"-f",
-		`source_sha=${"a".repeat(40)}`,
-	]);
-	assert.equal(
-		e.calls.some((c) => c[0] === "git" && ["commit", "tag", "push", "add"].includes(c[1])),
-		false,
-	);
-	const resume = executor();
-	dispatchPublication(undefined, { ...resume, resumeRunId: "123" });
-	assert.ok(resume.calls.at(-1).includes("resume_run_id=123"));
-	for (const setup of [
-		{ dirty: " M file" },
-		{ origin: "https://github.com/other/repo" },
-		{ ancestry: false },
-	]) {
-		const f = executor(setup);
-		assert.throws(() => dispatchPublication("core", f));
-		assert.equal(
-			f.calls.some((c) => c[0] === "gh"),
-			false,
-		);
-	}
-	assert.throws(() => dispatchPublication(undefined, { resumeRunId: "../other" }), /run ID/);
+	dispatchResume("123", (command, args) => calls.push([command, ...args]));
+	assert.deepEqual(calls, [[
+		"gh", "workflow", "run", "release.yml", "--repo", "Dahkenangnon/oidfed",
+		"--ref", "main", "-f", "resume_run_id=123",
+	]]);
+	assert.throws(() => dispatchResume("../other"), /run ID/);
 });
 
 test("retired automatic modes fail before preparation or publication", () => {
 	for (const args of [
 		["core", "--finalize"],
+		["core", "--publish"],
 		["all", "patch"],
 		["core", "patch", "--prepare", "extra"],
 	])
@@ -206,7 +147,7 @@ test("retired automatic modes fail before preparation or publication", () => {
 		encoding: "utf8",
 	});
 	assert.notEqual(run.status, 0);
-	assert.match(run.stderr, /Automatic finalization is not supported/);
+	assert.match(run.stderr, /review and merge/);
 });
 
 test("changelog baselines skip coordinated tags that do not describe this package", () => {

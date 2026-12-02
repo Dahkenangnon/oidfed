@@ -9,7 +9,6 @@ import {
 	publishRecords,
 	preflight,
 	registryJson,
-	selectedRecords,
 	confirmPublished,
 } from "../../scripts/release/services.mjs";
 
@@ -19,7 +18,7 @@ test("batch publication orders dependencies, propagates failures and resumes ide
 		directory = join(root, "bundle");
 	try {
 		const manifest = bundle(directory),
-			records = selectedRecords(manifest),
+			records = manifest.packages,
 			remote = registry();
 		const calls = [],
 			reports = [];
@@ -171,4 +170,30 @@ test("registry outages are not treated as missing versions; propagation retries 
 		},
 	);
 	assert.equal(calls, 3);
+});
+
+test("an accepted upload can become visible after the former deadline", async () => {
+	const record = { name: "@oidfed/core", scope: "core", version: "3.1.0", file: "core.tgz", integrity: "ok", dependencies: {}, distTag: "latest" };
+	for (const availableAfter of [60_000, Infinity]) {
+		let elapsed = 0;
+		let uploads = 0;
+		const reports = [];
+		const run = publishRecords([record], "/tmp/saved", {
+			read: async () => uploads && elapsed >= availableAfter
+				? { name: record.name, version: record.version, dist: { integrity: record.integrity } }
+				: undefined,
+			execute: () => { uploads++; },
+			sleep: async (ms) => { elapsed += ms; },
+			report: (rows) => reports.push(rows),
+		});
+		if (availableAfter === Infinity) {
+			await assert.rejects(run, /Upload accepted.*registry confirmation pending/);
+			assert.equal(elapsed, 120_000);
+			assert.equal(reports[0][0].status, "confirmation-pending");
+		} else {
+			assert.equal((await run)[0].status, "published");
+			assert.equal(elapsed, 60_000);
+		}
+		assert.equal(uploads, 1);
+	}
 });

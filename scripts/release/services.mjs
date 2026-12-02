@@ -65,7 +65,7 @@ const REQUIRED = {
 };
 
 /** Keep missing job names distinct from jobs that are still running or queued. */
-async function sourceCiStatus(sha, api) {
+async function sourceCiStatus(sha, api, waitForRuns = false) {
 	const pending = [];
 	const missing = [];
 	for (const [workflow, required] of Object.entries(REQUIRED)) {
@@ -83,10 +83,11 @@ async function sourceCiStatus(sha, api) {
 					["push", "workflow_dispatch"].includes(r.event),
 			)
 			.sort((a, b) => b.id - a.id)[0];
-		if (!run)
-			throw new Error(
-				`Missing ${workflow} checks for ${sha}; run that workflow for the source commit`,
-			);
+		if (!run) {
+			if (!waitForRuns) throw new Error(`Missing ${workflow} checks for ${sha}`);
+			pending.push(`${workflow} run for ${sha}`);
+			continue;
+		}
 		const jobs = await pages(
 			api,
 			`repos/${REPOSITORY}/actions/runs/${run.id}/jobs?filter=all`,
@@ -122,7 +123,7 @@ export async function waitForSourceCi(
 ) {
 	let status;
 	for (let attempt = 0; attempt < attempts; attempt++) {
-		status = await sourceCiStatus(sha, api);
+		status = await sourceCiStatus(sha, api, true);
 		if (status.complete) return;
 		if (attempt + 1 < attempts) {
 			console.log("Waiting for source CI checks");
@@ -178,10 +179,8 @@ export async function verifyOrigin(manifest, api = github) {
 		run.path !== WORKFLOW ||
 		run.head_sha !== manifest.workflowSha ||
 		!["push", "workflow_dispatch"].includes(run.event) ||
-		(run.head_branch !== "main" &&
-			!manifest.selected.some(
-				(scope) => run.head_branch === manifest.packages.find((p) => p.scope === scope).tag,
-			))
+		run.head_branch !== "main" ||
+		(manifest.sourceSha && (run.event !== "push" || run.head_sha !== manifest.sourceSha))
 	)
 		throw new Error("Saved release workflow identity mismatch");
 	const jobs = await pages(
@@ -261,19 +260,22 @@ export async function preflight(records, read = registryJson) {
 	return { ordered, existing };
 }
 
+class RegistryConfirmationPending extends Error {}
+
 export async function confirmPublished(
 	record,
 	{ read = registryJson, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {},
 ) {
-	for (let attempt = 0; attempt < 5; attempt++) {
+	const delays = [2000, 4000, 8000, 16000, 30000, 30000, 30000];
+	for (let attempt = 0; attempt <= delays.length; attempt++) {
 		const data = await registryVersion(record, read);
 		if (data) {
 			matchesPublished(record, data);
 			return;
 		}
-		if (attempt < 4) await sleep(2000 * 2 ** attempt);
+		if (attempt < delays.length) await sleep(delays[attempt]);
 	}
-	throw new Error(`npm has not confirmed ${record.name}@${record.version}`);
+	throw new RegistryConfirmationPending(`npm has not confirmed ${record.name}@${record.version}`);
 }
 
 /** Do not retry an uncertain publish: confirm it in npm, or leave recovery to the saved bundle. */
@@ -317,11 +319,15 @@ export async function publishRecords(
 			try {
 				await confirmPublished(record, { read, sleep });
 			} catch (error) {
-				summary.push({ package: record.name, version: record.version, status: "failed" });
-				throw new Error(
-					`Publication failed for ${record.name}; resume with the saved release run`,
-					{ cause: commandError ?? error },
-				);
+				const pending = error instanceof RegistryConfirmationPending;
+				const status = pending && !commandError ? "confirmation-pending" : "failed";
+				summary.push({ package: record.name, version: record.version, status });
+				const message = pending
+					? commandError
+						? `Publication failed for ${record.name}: npm publish exited with an error and the version is not visible`
+						: `Upload accepted for ${record.name}; registry confirmation pending`
+					: error.message;
+				throw new Error(`${message}; resume with the saved release run`, { cause: commandError ?? error });
 			}
 			summary.push({ package: record.name, version: record.version, status: "published" });
 		}

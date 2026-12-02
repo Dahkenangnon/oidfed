@@ -1,36 +1,28 @@
 # Releasing packages
 
-Run release commands with the supported Node and pinned pnpm versions.
-For `--publish` and `--resume`, sign in to [GitHub CLI](https://cli.github.com/) with an account that can run the Release workflow in the upstream repository.
-Use a package name for one package or `all` for a batch. Each package has
-its own version, changelog, and scoped tag, such as `core/v<version>`.
+Use the supported Node and pinned pnpm versions. Prepare one package per pull request.
 
 ## Prepare and publish
 
 ```sh
 git fetch origin --tags
-pnpm release core patch --dry-run
-pnpm release core patch --prepare
+pnpm release wallet minor --dry-run
+pnpm release wallet minor --prepare
 ```
 
-Review the generated changelog and manifest, then merge them into `main`.
-From a clean checkout of the reviewed commit on upstream `main`, run:
+Review the package manifest and changelog. Use the title printed by the script,
+such as `chore(release): publish wallet v3.1.0`, and squash-merge the PR into
+`main`. GitHub's trailing PR number is accepted.
 
-```sh
-pnpm release core --publish
-```
-
-The workflow requires package CI, PostgreSQL storage checks, and security
-checks for the exact commit. It saves verified archives in a
-`release-bundle` artifact for 30 days, publishes them in dependency order,
-then creates the scoped GitHub Releases and tags. Include internal dependencies
-in the batch when npm has no version that satisfies the packed range.
+If the package requires a new version of an internal dependency, release that
+dependency first. The workflow waits for CI and security checks on the merged
+commit and checks the packed dependency ranges against npm. It saves the verified
+archives for 30 days, publishes the selected package, and creates the scoped tag
+and GitHub Release after npm confirms the version and its integrity.
 
 ## Trusted publishing
 
-In GitHub, allow `main` and the package tag patterns `core/v*`,
-`authority/v*`, `leaf/v*`, `oidc/v*`, `wallet/v*`, `cli/v*`, and
-`crypto/v*` in the `npm` environment.
+In GitHub, allow `main` in the `npm` environment.
 
 For each package, configure npm to trust `Dahkenangnon/oidfed`,
 `release.yml`, and the `npm` environment. Enable direct publication with
@@ -38,7 +30,9 @@ For each package, configure npm to trust `Dahkenangnon/oidfed`,
 
 ## Recover a release
 
-Check the workflow summary, then resume using the saved Release run ID:
+Check the workflow summary. If npm accepted the upload and confirmation is
+pending, wait for the version to appear before resuming. Sign in to [GitHub CLI](https://cli.github.com/)
+with permission to run the Release workflow, then use the saved run ID.
 
 ```sh
 pnpm release --resume 123456789

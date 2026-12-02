@@ -224,7 +224,7 @@ The local release gate runs the memory contract suite and type-checks the Postgr
 
 ## Releasing
 
-Maintainers use the [release guide](.github/maintainers/releases.md) to prepare, publish, and recover releases.
+Maintainers prepare one package per release PR. Merging a release PR into `main` starts publication. See the [release guide](.github/maintainers/releases.md) for the required title and recovery steps.
 
 ## Questions
 

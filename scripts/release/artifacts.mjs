@@ -4,7 +4,7 @@ import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { readFileSync, writeFileSync, mkdirSync, readdirSync, lstatSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { TARGETS, getTargets, REPOSITORY, WORKFLOW, version, distributionTag } from "./catalog.mjs";
+import { TARGETS, getReleaseTarget, REPOSITORY, WORKFLOW, version, distributionTag } from "./catalog.mjs";
 import {
 	extractTgzText,
 	listTgzEntries,
@@ -50,7 +50,7 @@ export function createArtifacts({
 }) {
 	if (!validSha(sourceSha) || !validSha(workflowSha) || !/^[1-9]\d*$/.test(String(runId)))
 		throw new Error("Invalid artifact origin");
-	const selected = getTargets(scope).map((p) => p.scope);
+	const selected = [getReleaseTarget(scope).scope];
 	mkdirSync(directory, { recursive: true });
 	if (readdirSync(directory).length) throw new Error("Artifact output must be empty");
 	const internalVersions = Object.fromEntries(
@@ -129,15 +129,9 @@ export function loadArtifacts(directory, expected = {}) {
 		(expected.runId && manifest.runId !== expected.runId)
 	)
 		throw new Error("Artifact origin mismatch");
-	if (
-		!Array.isArray(manifest.selected) ||
-		!manifest.selected.length ||
-		new Set(manifest.selected).size !== manifest.selected.length
-	)
+	if (!Array.isArray(manifest.selected) || manifest.selected.length !== 1)
 		throw new Error("Invalid release selection");
-	for (const scope of manifest.selected)
-		if (scope === "all" || getTargets(scope).length !== 1)
-			throw new Error("Invalid package selection");
+	getReleaseTarget(manifest.selected[0]);
 	if (
 		!Array.isArray(manifest.packages) ||
 		manifest.packages.length !== TARGETS.length ||
