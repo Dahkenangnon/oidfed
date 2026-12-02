@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { archive, bundle, SHA } from "./fixtures/release.mjs";
 import { loadArtifacts, inspectArchive } from "../../scripts/release/artifacts.mjs";
-import { parseTag, publicationOrder, TARGETS } from "../../scripts/release/catalog.mjs";
+import { publicationOrder, TARGETS } from "../../scripts/release/catalog.mjs";
 
 import { stageLibraryArchives } from "../../scripts/check-crypto-isolation.mjs";
 
@@ -29,6 +29,7 @@ test("saved archives retain per-package identities and reject mutation or foreig
 			(m) => (m.packages[0].name = "other"),
 			(m) => (m.selected = ["all"]),
 			(m) => (m.selected = ["core", "core"]),
+			(m) => (m.selected = ["core", "wallet"]),
 			(m) => (m.packages[0].tag = "all/v2.0.0"),
 		]) {
 			const bad = JSON.parse(saved);
@@ -60,10 +61,7 @@ test("archive validation rejects traversal, links, duplicate names and malformed
 	assert.throws(() => inspectArchive(invalid, target, {}), /Missing|missing/);
 });
 
-test("release tags and dependencies are validated independently of input order", () => {
-	assert.equal(parseTag("authority/v2.1.1").scope, "authority");
-	for (const tag of ["all/v2.0.0", "constructor/v2.0.0", "core/v01.0.0", "core/v2.0.0/extra"])
-		assert.throws(() => parseTag(tag));
+test("release dependencies are validated independently of input order", () => {
 	const core = { name: "@oidfed/core", version: "2.0.0", dependencies: {} };
 	const dependent = {
 		name: "@oidfed/authority",

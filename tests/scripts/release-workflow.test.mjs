@@ -5,7 +5,7 @@ import { readFileSync, mkdtempSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { parse } from "yaml";
-import { REPOSITORY, WORKFLOW } from "../../scripts/release/catalog.mjs";
+import { REPOSITORY, TARGETS, WORKFLOW } from "../../scripts/release/catalog.mjs";
 import { bundle, registry, SHA } from "./fixtures/release.mjs";
 import {
 	checkSourceCi,
@@ -15,6 +15,8 @@ import {
 	completeRecords,
 	checkTags,
 } from "../../scripts/release/services.mjs";
+
+import { releaseRequest } from "../../scripts/release/workflow.mjs";
 
 const ci = parse(readFileSync(".github/workflows/ci.yml", "utf8"));
 const security = parse(readFileSync(".github/workflows/security.yml", "utf8"));
@@ -245,12 +247,12 @@ for (const uncertainCreate of [false, true])
 		}
 	});
 
-test("workflow preserves permission boundaries and only package-specific tag triggers", () => {
+test("workflow preserves permission boundaries and triggers releases on main", () => {
 	const document = parse(readFileSync(".github/workflows/release.yml", "utf8"));
-	assert.equal(
-		document.on.push.tags.some((tag) => tag.startsWith("all/")),
-		false,
-	);
+	assert.deepEqual(document.on.push, { branches: ["main"] });
+	assert.match(document.jobs.verify.if, /startsWith.*chore\(release\): publish /);
+	assert.deepEqual(Object.keys(document.on.workflow_dispatch.inputs), ["resume_run_id"]);
+	assert.equal(document.on.workflow_dispatch.inputs.resume_run_id.required, true);
 	assert.deepEqual(document.permissions, { contents: "read" });
 	assert.equal(document.jobs.verify.permissions["id-token"], undefined);
 	assert.equal(document.jobs.verify.permissions.contents, "read");
@@ -262,9 +264,35 @@ test("workflow preserves permission boundaries and only package-specific tag tri
 	assert.equal(document.jobs.publish.concurrency["cancel-in-progress"], false);
 	assert.equal(document.jobs.publish.environment, "npm");
 	assert.equal(security.jobs.codeql.name, "CodeQL security-extended (six packages)");
-	assert.ok(document.on.push.tags.includes("crypto/v*.*.*"));
-	assert.ok(document.on.workflow_dispatch.inputs.scope.options.includes("crypto"));
 	assert.ok(
 		security.jobs.checks.steps.some((step) => step.run?.includes("--filter @oidfed/crypto build")),
 	);
+});
+
+test("release requests bind a squash commit title to one version bump and its changelog", () => {
+	const request = ({ subject = "chore(release): publish wallet v3.1.0 (#123)", bumps = ["wallet"], notes = "## [3.1.0]\n\nRelease notes." } = {}) =>
+		releaseRequest(SHA, (cmd, args) => {
+			assert.equal(cmd, "git");
+			if (args.includes("--format=%s")) return subject;
+			if (args[1].endsWith("/CHANGELOG.md")) return notes;
+			const target = TARGETS.find((entry) => args[1].endsWith(`:${entry.dir}/package.json`));
+			assert.ok(target);
+			return JSON.stringify({ name: target.name, version: !args[1].includes("^") && bumps.includes(target.scope) ? "3.1.0" : "3.0.0" });
+		});
+	assert.equal(request().name, "@oidfed/wallet");
+	assert.throws(() => request({ subject: "docs(repo): update guide" }), /Expected a package release commit/);
+	assert.throws(() => request({ subject: "chore(release): publish all v3.1.0" }), /Choose one release package/);
+	assert.throws(() => request({ subject: "chore(release): publish wallet v3.2.0" }), /requested version/);
+	assert.throws(() => request({ bumps: ["core", "wallet"] }), /exactly one package/);
+	assert.throws(() => request({ bumps: [] }), /must bump/);
+	assert.throws(() => request({ notes: "## [3.1.0]" }), /Missing committed release notes/);
+});
+
+test("automatic releases wait for CI runs to appear", async () => {
+	let ready = false;
+	await waitForSourceCi(SHA, {
+		api: (path) => ready ? ciApi()(path) : { workflow_runs: [] },
+		attempts: 2,
+		sleep: async () => { ready = true; },
+	});
 });

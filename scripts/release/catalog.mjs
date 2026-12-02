@@ -27,16 +27,16 @@ export function getTargets(scope = "all") {
 	return [target];
 }
 
+export function getReleaseTarget(scope) {
+	const target = TARGETS.find((entry) => entry.scope === scope);
+	if (!target) throw new Error(`Unknown scope "${scope}". Choose one release package.`);
+	return target;
+}
+
 export function version(value) {
 	if (typeof value !== "string" || semver.valid(value) !== value)
 		throw new Error(`Invalid release version: ${String(value)}`);
 	return value;
-}
-
-export function parseTag(tag) {
-	const match = typeof tag === "string" && tag.match(/^([^/]+)\/v(.+)$/);
-	if (!match || match[1] === "all") throw new Error("Use a package-specific release tag");
-	return { ...getTargets(match[1])[0], version: version(match[2]), tag };
 }
 
 export function distributionTag(value) {
