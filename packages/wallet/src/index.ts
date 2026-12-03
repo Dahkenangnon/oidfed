@@ -25,6 +25,13 @@ export type {
 	WalletAuthorizationRequest,
 } from "./authorization-request.js";
 export type {
+	CredentialIssuerHint,
+	FederatedCredentialError,
+	FederatedCredentialVerificationOptions,
+	VerifiedCredentialSignature,
+	VerifiedFederatedCredential,
+} from "./credential-verification.js";
+export type {
 	CredentialIssuerMetadata,
 	CredentialIssuerPublicationMetadata,
 	CredentialVerifierMetadata,

@@ -842,6 +842,81 @@ Assess target under bottom-up validation or an explicitly configured trusted-res
 CredentialIssuerRole.assessEntity(target: string, type: WalletRoleType, anchors: TrustAnchorSet, options: EntityAssessmentOptions & WalletTrustOptions): Promise<{ readonly ok: false; readonly error: FederationError; } | { readonly ok: true; readonly value: EntityAssessment; }>;
 ```
 
+## `CredentialIssuerHint`
+
+The adapter's inspection returns the technical HTTPS `issuerId`, credential
+`format`, and, for offline verification, `protectedTrustChain` from the issuer
+signature's protected header. Oidfed uses these values to locate evidence.
+
+## `VerifiedCredentialSignature`
+
+The adapter returns the authenticated hint fields, the exact public `signingKey`
+used, and the authenticated `algorithm`. Use the protected JOSE algorithm name
+for JWS or `{ formatSpecific: name }` for another proof scheme. Supply
+`validUntil` as the earliest exclusive Unix expiry of the credential and the
+evidence used to verify it, or `null` when all of it has unlimited validity.
+For a format-specific proof, the adapter verifies that its algorithm supports
+the signing key. Oidfed checks the reported algorithm against any configured
+`allowedAlgorithms` list.
+
+## `FederatedCredentialError`
+
+Federation discovery and validation errors retain their Core error codes.
+When present, `reason` identifies the stage that failed.
+
+| Reason | Meaning |
+|---|---|
+| `unsupported_identifier`, `unsupported_format` | The issuer identifier or credential format falls outside this verification profile. |
+| `offline_evidence_required` | Offline inspection must supply a protected chain within the configured limits. |
+| `receipt_mismatch` | The authenticated issuer, format, or offline chain differs from the inspected evidence. |
+| `no_matching_key` | The adapter reported a key miss on every eligible path it tried. |
+| `signature_invalid` | The adapter rejected the credential and stopped verification. |
+| `key_mismatch`, `algorithm_disallowed` | The reported signing key is absent from the selected issuer JWKS, or the algorithm conflicts with the key or local policy. |
+| `evidence_expired`, `entitlement_denied` | Verification evidence expired or the host denied issuance entitlement. |
+| `cancelled`, `timeout`, `adapter_failure` | Verification was cancelled, timed out, or a host callback failed or returned an invalid result. |
+
+## `FederatedCredentialVerificationOptions`
+
+[Source](../../../packages/wallet/src/credential-verification.ts)
+
+Options for the Wallet Draft 06 §8.7 verifier. The host supplies
+`credentialAdapter.inspect` and `credentialAdapter.verify`. Both receive the
+original serialized credential and a cancellation signal. Inspection returns a
+format and technical HTTPS issuer ID as lookup hints. Verification must
+authenticate the issuer signature using the supplied keys and return the
+authenticated issuer, format, and exact public key used. When available, return
+the authenticated credential type for the Trust Framework.
+
+When `offline` is true, inspection and verification each return the
+`trust_chain` from the issuer signature’s protected header. Oidfed checks that
+the two chains match. Supply any required intermediate Entity Configurations in
+`entityConfigurations` so Core can verify their keys and `authority_hints`
+locally. The host must also use local evidence in its offline adapter.
+
+Supply `authorizeIssuance` when the Trust Framework requires an entitlement
+decision. It receives the serialized credential, authenticated format and
+available type, matched signing key, and issuer evidence. The issuer evidence
+contains effective metadata and validated Trust Marks. Return `false` to deny or
+`{ validUntil }` to authorize. Use the earliest expiry of the evidence your
+policy relied on, including the mark, delegation and supporting verification
+evidence. Use `null` for a decision with no independent expiry.
+
+An adapter returns `"no_matching_key"` when none of a candidate's keys verified
+the signature. With default online discovery this permits trying the next path.
+Returning `undefined` rejects the credential. A configured `chainSelection`
+chooses a single path. Entitlement runs once on the signature-verifying path.
+`httpTimeoutMs` bounds each request and host callback. Supply `signal` for a
+deadline covering the entire operation.
+
+## `VerifiedFederatedCredential`
+
+| Field | Meaning |
+|---|---|
+| `issuer` | Trusted issuer and effective metadata from a currently valid Trust Chain. |
+| `signingKey` | The public signing key matched in the issuer’s effective inline `openid_credential_issuer.jwks`. |
+| `source` | `discovery` for online issuer discovery or `embedded` for the credential’s protected offline chain. |
+| `validUntil` | Exclusive Unix timestamp in seconds. The earliest expiry of the issuer chain, credential verification, and any entitlement approval. A status or trust-policy change can require earlier revalidation. |
+
 ## `CredentialVerificationOptions`
 
 [Source](../../../packages/wallet/src/roles.ts)
@@ -1051,7 +1126,20 @@ Create an oauth-authz-req+jwt Request Object with client_id set to openid_federa
 createAuthorizationRequest(request: Readonly<Record<string, unknown>>, options?: BoundFederationOptions<AuthorizationRequestCreationOptions>): Promise<Result<string>>;
 ```
 
+### `CredentialVerifierRole#verifyFederatedCredential`
+
+Use this role’s configured trust to verify a serialized credential under
+Wallet Draft 06 §8.7.
+
+[Source](../../../packages/wallet/src/roles.ts)
+
+```typescript signature
+verifyFederatedCredential(credential: string, options: BoundFederationOptions<FederatedCredentialVerificationOptions>): Promise<Result<VerifiedFederatedCredential, FederatedCredentialError>>;
+```
+
 ### `CredentialVerifierRole#verifyCredential`
+
+For the generic host verification contract. Use [verifyFederatedCredential](#credentialverifierroleverifyfederatedcredential) for Wallet Draft 06 §8.7 binding.
 
 Establish Credential Issuer federation trust and validate its effective issuer metadata, then call verifyCredential with copied credential/evidence and protocol keys when published. The callback owns credential-format, proof, and status checks; only true accepts. Missing key metadata yields keys: undefined. Returns current issuer evidence on success and does not perform AS discovery. Instance options merge host, role, then per-call values. Pinned anchors are selected from per-call, role config, role options, then host; missing anchors throw before returning a Result.
 
@@ -1240,7 +1328,24 @@ Check an exact redirect URI match against the verifier metadata retained for an 
 static validateResponseRedirect(result: ValidatedWalletRequest, uri: string): { ok: false; error: FederationError; } | { ok: true; value: true; };
 ```
 
+### `CredentialVerifierRole.verifyFederatedCredential`
+
+Verify issuer identity and signing-key binding with explicit Trust Anchors.
+Online is the default and independently discovers the issuer. Select
+`offline: true` to validate the protected chain carried by the credential.
+A failed offline check returns a failed result. See the
+[credential verification guide](../../features/16.11.credential-verification.md)
+for a typed example and the historical-key scope.
+
+[Source](../../../packages/wallet/src/roles.ts)
+
+```typescript signature
+static verifyFederatedCredential(credential: string, anchors: TrustAnchorSet, options: FederatedCredentialVerificationOptions): Promise<Result<VerifiedFederatedCredential, FederatedCredentialError>>;
+```
+
 ### `CredentialVerifierRole.verifyCredential`
+
+For the generic host verification contract. Use [verifyFederatedCredential](#credentialverifierroleverifyfederatedcredential-1) for Wallet Draft 06 §8.7 binding.
 
 Establish Credential Issuer federation trust and validate its effective issuer metadata, then call verifyCredential with copied credential/evidence and protocol keys when published. The callback owns credential-format, proof, and status checks; only true accepts. Missing key metadata yields keys: undefined. Returns current issuer evidence on success and does not perform AS discovery.
 

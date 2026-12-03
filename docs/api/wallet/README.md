@@ -27,6 +27,7 @@ Import [client attestation helpers and types](../core/authentication.md) from `@
 | [`CredentialIssuerDiscoveryOptions`](wallet.md#credentialissuerdiscoveryoptions) | Interface |
 | [`CredentialIssuerMetadata`](wallet.md#credentialissuermetadata) | Type |
 | [`CredentialIssuerPublicationMetadata`](wallet.md#credentialissuerpublicationmetadata) | Type |
+| [`CredentialIssuerHint`](wallet.md#credentialissuerhint) | Interface |
 | [`CredentialIssuerRole`](wallet.md#credentialissuerrole) | Class |
 | [`CredentialVerificationOptions`](wallet.md#credentialverificationoptions) | Interface |
 | [`CredentialVerifierMetadata`](wallet.md#credentialverifiermetadata) | Type |
@@ -34,9 +35,13 @@ Import [client attestation helpers and types](../core/authentication.md) from `@
 | [`CredentialVerifierRole`](wallet.md#credentialverifierrole) | Class |
 | [`DcqlQuery`](wallet.md#dcqlquery) | Type |
 | [`DiscoveredCredentialIssuer`](wallet.md#discoveredcredentialissuer) | Interface |
+| [`FederatedCredentialError`](wallet.md#federatedcredentialerror) | Interface |
+| [`FederatedCredentialVerificationOptions`](wallet.md#federatedcredentialverificationoptions) | Interface |
 | [`PreparedAuthorizationRequest`](wallet.md#preparedauthorizationrequest) | Interface |
 | [`TrustedWalletEntity`](wallet.md#trustedwalletentity) | Interface |
 | [`ValidatedWalletRequest`](wallet.md#validatedwalletrequest) | Interface |
+| [`VerifiedCredentialSignature`](wallet.md#verifiedcredentialsignature) | Interface |
+| [`VerifiedFederatedCredential`](wallet.md#verifiedfederatedcredential) | Interface |
 | [`VerifiedWalletAttestation`](wallet.md#verifiedwalletattestation) | Interface |
 | [`WalletAttestationVerificationOptions`](wallet.md#walletattestationverificationoptions) | Interface |
 | [`WalletAuthorizationRequest`](wallet.md#walletauthorizationrequest) | Interface |

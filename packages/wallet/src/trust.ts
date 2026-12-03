@@ -202,7 +202,7 @@ export function roleMetadata(
 	if (chain.entityId !== id)
 		return failure("Trust chain subject does not match the requested entity");
 	if (type === "openid_credential_issuer") {
-		// Wallet §6.2.1 binds each supplied declaration, not just the final policy output.
+		// Wallet §6.3.1 binds each supplied declaration, not just the final policy output.
 		// Resolver assessments authenticate these statements through the resolver response.
 		for (const statement of chain.statements ?? chain.discovery?.trustChain.statements ?? []) {
 			const decoded =
@@ -272,19 +272,28 @@ async function* candidateAttempts(
 	yield await candidates(id, anchors, options);
 }
 
-/** Validate and select participant trust with effective wallet-role metadata. */
-export async function trustedEntity(
+/**
+ * Yield trusted paths with effective wallet-role metadata. In online hint mode,
+ * asking for another path after a successful hint can start discovery.
+ */
+export async function* trustedEntities(
 	type: WalletRoleType,
 	id: string,
 	anchors: TrustAnchorSet,
 	options: WalletTrustOptions,
-	evidence?: EmbeddedChainEvidence,
-): Promise<Result<TrustedWalletEntity>> {
+	evidence?: EmbeddedChainEvidence & {
+		readonly accept?: (entity: TrustedWalletEntity) => Result<true>;
+	},
+): AsyncGenerator<Result<TrustedWalletEntity>> {
 	safeLogger(options?.logger)?.debug("Validating wallet federation trusted entity evidence");
 
+	let yielded = false;
 	let last = "No valid wallet trust chain";
 	for await (const paths of candidateAttempts(id, anchors, options, evidence)) {
-		if (!paths.ok) return paths;
+		if (!paths.ok) {
+			yield paths;
+			return;
+		}
 		const eligible: TrustedWalletEntity[] = [];
 		for (const path of paths.value.chains) {
 			const checked = await validateTrustChain(path.statements, anchors, {
@@ -301,27 +310,57 @@ export async function trustedEntity(
 				last = metadata.error.description;
 				continue;
 			}
-			if (operationExhausted(options))
-				return failure("Wallet operation cancelled or exhausted its fetch budget");
-			safeLogger(options?.logger)?.info("Wallet entity trust validation completed");
+			if (operationExhausted(options)) {
+				yield failure("Wallet operation cancelled or exhausted its fetch budget");
+				return;
+			}
 			const entity = { entityId: id, metadata: metadata.value, trustChain: checked.chain };
-			if (!options.chainSelection) return ok(entity);
-			eligible.push(entity);
+			const accepted = evidence?.accept?.(entity);
+			if (accepted && !accepted.ok) {
+				last = accepted.error.description;
+				continue;
+			}
+			safeLogger(options?.logger)?.info("Wallet entity trust validation completed");
+			if (options.chainSelection) eligible.push(entity);
+			else {
+				yielded = true;
+				yield ok(entity);
+			}
 		}
-		if (operationExhausted(options))
-			return failure("Wallet operation cancelled or exhausted its fetch budget");
+		if (operationExhausted(options)) {
+			yield failure("Wallet operation cancelled or exhausted its fetch budget");
+			return;
+		}
 		if (eligible.length) {
 			const selected = selectTrustChain(
 				eligible.map((entity) => entity.trustChain),
 				options,
 			);
-			if (!selected.ok) return selected;
+			if (!selected.ok) {
+				yield selected;
+				return;
+			}
 			const chosen = eligible.find((entity) => entity.trustChain === selected.value);
-			return chosen ? ok(chosen) : failure("Selected wallet chain is unavailable");
+			yield chosen ? ok(chosen) : failure("Selected wallet chain is unavailable");
+			return;
 		}
 	}
-	safeLogger(options?.logger)?.warn("Wallet entity trust validation rejected");
-	return err({ code: InternalErrorCode.TrustChainInvalid, description: last });
+	if (!yielded) {
+		safeLogger(options?.logger)?.warn("Wallet entity trust validation rejected");
+		yield err({ code: InternalErrorCode.TrustChainInvalid, description: last });
+	}
+}
+
+export async function trustedEntity(
+	type: WalletRoleType,
+	id: string,
+	anchors: TrustAnchorSet,
+	options: WalletTrustOptions,
+	evidence?: EmbeddedChainEvidence,
+): Promise<Result<TrustedWalletEntity>> {
+	for await (const candidate of trustedEntities(type, id, anchors, options, evidence))
+		return candidate;
+	return failure("No valid wallet trust chain");
 }
 
 /** Prepare all eligible verifier chains, retaining deferred contextual metadata for completion. */

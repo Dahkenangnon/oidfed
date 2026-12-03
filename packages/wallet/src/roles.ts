@@ -54,6 +54,12 @@ import {
 	type WalletAuthorizationRequest,
 } from "./authorization-request.js";
 import {
+	type FederatedCredentialError,
+	type FederatedCredentialVerificationOptions,
+	type VerifiedFederatedCredential,
+	verifyFederatedCredential,
+} from "./credential-verification.js";
+import {
 	credentialIssuerMetadataFor,
 	effectiveRoleSchemas,
 	publicationRoleSchemas,
@@ -662,7 +668,18 @@ export class CredentialVerifierRole extends AttestationConsumer {
 	static validateResponseRedirect(result: ValidatedWalletRequest, uri: string): Result<true> {
 		return validateResponseRedirect(result, uri);
 	}
-	/** Establish issuer trust and invoke the host verifier. The host owns credential format, proof, and status checks; this returns trusted issuer evidence on success. */
+	/** Verify issuer and signing-key binding for a presented credential under Wallet §8.7. */
+	static verifyFederatedCredential(
+		credential: string,
+		anchors: TrustAnchorSet,
+		options: FederatedCredentialVerificationOptions,
+	): Promise<Result<VerifiedFederatedCredential, FederatedCredentialError>> {
+		return verifyFederatedCredential(credential, anchors, options);
+	}
+	/**
+	 * Generic host credential verification with optional protocol keys. Use
+	 * verifyFederatedCredential for Wallet §8.7 issuer and signing-key binding.
+	 */
 	static async verifyCredential(
 		credential: unknown,
 		issuerId: string,
@@ -736,10 +753,18 @@ export class CredentialVerifierRole extends AttestationConsumer {
 			},
 		);
 	}
-	/**
-	 * Use configured issuer trust and the required host callback for format, proof, and status
-	 * verification.
-	 */
+	/** Verify a presented credential under Wallet §8.7 with this role's configured trust. */
+	verifyFederatedCredential(
+		credential: string,
+		options: BoundFederationOptions<FederatedCredentialVerificationOptions>,
+	): Promise<Result<VerifiedFederatedCredential, FederatedCredentialError>> {
+		return CredentialVerifierRole.verifyFederatedCredential(
+			credential,
+			this.anchors(options),
+			this.options(options),
+		);
+	}
+	/** Generic host verification. Use verifyFederatedCredential for Wallet §8.7. */
 	verifyCredential(
 		credential: unknown,
 		issuerId: string,
