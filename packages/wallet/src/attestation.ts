@@ -1,34 +1,71 @@
-import { cloneData } from "@oidfed/core";
-import type { KeyringEntry } from "@oidfed/crypto";
 /** Wallet profile binding of client attestation authentication to trusted Wallet Providers. */
-
 import {
 	type AuthenticateClientAttestationOptions,
 	authenticateClientAttestation,
+	authenticateClientAttestationRequest,
+	type ClientAcceptanceDecision,
 	type ClientAttestation,
 	type ClientAttestationError,
 	type ClientAttestationVerificationOptions,
+	type ClientInstanceAttestation,
 	type CreateClientAttestationParams,
+	cloneData,
 	createClientAttestation,
+	type DedicatedProofAuthenticationOptions,
+	type DpopVerificationPolicy,
+	err,
+	FederationErrorCode,
+	isValidEntityId,
+	type JWKSet,
+	nowSeconds,
 	ok,
 	type Result,
 	safeLogger,
 	type TrustAnchorSet,
+	type VerifiedClientAttestation,
+	type VerifiedDpopProof,
+	verifyApplicationJwt,
 	verifyClientAttestation,
 } from "@oidfed/core";
+import type { KeyringEntry } from "@oidfed/crypto";
+import { z } from "zod";
+import {
+	type AttestationStatusClaim,
+	AttestationStatusClaimSchema,
+	type AttestationStatusResult,
+} from "./attestation-status.js";
+import { type AttestationStatusPolicy, checkProviderStatus } from "./provider-status.js";
 import {
 	failure,
+	operationExhausted,
+	type ProviderKeySource,
 	protocolKeys,
+	providerSigningKeys,
 	type TrustedWalletEntity,
 	trustedEntity,
 	type WalletTrustOptions,
 } from "./trust.js";
 
+const walletClaims = z.object({
+	wallet_name: z.string().optional(),
+	wallet_link: z.url().optional(),
+	status: AttestationStatusClaimSchema.optional(),
+});
+export interface CreateWalletAttestationParams extends CreateClientAttestationParams {
+	readonly status?: AttestationStatusClaim;
+}
+export interface WalletAttestationCreationOptions extends WalletTrustOptions {
+	readonly walletProfile?: "draft-06";
+	readonly providerKeySource?: ProviderKeySource;
+}
 export interface VerifiedWalletAttestation {
+	readonly status?: AttestationStatusResult;
+	readonly expiresAt?: number;
 	readonly attestation: ClientAttestation;
 	readonly provider: TrustedWalletEntity;
 }
-export interface WalletAttestationVerificationOptions extends WalletTrustOptions {
+export interface WalletAttestationVerificationOptions extends WalletAttestationCreationOptions {
+	readonly attestationStatus?: AttestationStatusPolicy;
 	readonly expectedAudience?: string;
 	readonly allowedAttestationAlgorithms?: readonly string[];
 }
@@ -47,12 +84,32 @@ export interface AuthenticateWalletOptions
  * Create a JWT Wallet Attestation using the shared client-attestation signer. Issuance approval is
  * host policy.
  */
-export function createAttestation(
+export async function createAttestation(
 	issuer: string,
-	params: CreateClientAttestationParams,
+	params: CreateWalletAttestationParams,
 	signer: KeyringEntry,
-	options: WalletTrustOptions,
+	options: WalletAttestationCreationOptions,
 ): Promise<Result<string>> {
+	if (options.walletProfile === "draft-06") {
+		if (params.status !== undefined && params.claims?.status !== undefined)
+			return failure("Supply status only once");
+		const claims = {
+			...params.claims,
+			...(params.status !== undefined && { status: params.status }),
+		};
+		if (!walletClaims.safeParse(claims).success)
+			return failure("Invalid Wallet Attestation claims");
+		return createClientAttestation(issuer, { ...params, claims }, signer, {
+			...options,
+			profile: "draft-12",
+		});
+	}
+	if (
+		params.status !== undefined ||
+		options.walletProfile !== undefined ||
+		options.providerKeySource !== undefined
+	)
+		return failure("Select the draft-06 Wallet Attestation profile");
 	return createClientAttestation(issuer, params, signer, options);
 }
 function providerTrust(anchors: TrustAnchorSet, options: WalletAttestationVerificationOptions) {
@@ -66,12 +123,15 @@ function providerTrust(anchors: TrustAnchorSet, options: WalletAttestationVerifi
 			"openid_wallet_provider",
 			issuer,
 			anchors,
-			{ ...options, signal },
+			{ ...options, ...(signal && { signal }) },
 			{ chain: header.trust_chain as readonly string[] | undefined },
 		);
 		if (!resolved.ok) return resolved;
 		provider = resolved.value;
-		const keys = await protocolKeys(provider, "openid_wallet_provider", { ...options, signal });
+		const keys = await protocolKeys(provider, "openid_wallet_provider", {
+			...options,
+			...(signal && { signal }),
+		});
 		return keys.ok ? ok({ jwks: keys.value, expiresAt: provider.trustChain.expiresAt }) : keys;
 	};
 	return { getAttester, provider: () => provider };
@@ -85,6 +145,21 @@ export async function verifyAttestation(
 	anchors: TrustAnchorSet,
 	options: WalletAttestationVerificationOptions,
 ): Promise<Result<VerifiedWalletAttestation, ClientAttestationError>> {
+	if (options.walletProfile === "draft-06") {
+		const trust = draftProviderTrust(jwt, anchors, options);
+		const verified = await verifyClientAttestation(jwt, {
+			...options,
+			profile: "draft-12",
+			getAttester: trust.resolve,
+		});
+		return verified.ok ? trust.evaluate(verified.value, options.signal) : verified;
+	}
+	if (
+		options.walletProfile !== undefined ||
+		options.attestationStatus ||
+		options.providerKeySource !== undefined
+	)
+		return failure("Select the draft-06 Wallet Attestation profile");
 	const trust = providerTrust(anchors, options);
 	const verified = await verifyClientAttestation(jwt, {
 		...options,
@@ -106,6 +181,14 @@ export async function authenticateWallet(
 	anchors: TrustAnchorSet,
 	options: AuthenticateWalletOptions,
 ): Promise<Result<VerifiedWalletAttestation, ClientAttestationError>> {
+	const draftOptions: WalletAttestationVerificationOptions = options;
+	if (
+		draftOptions.walletProfile !== undefined ||
+		draftOptions.attestationStatus !== undefined ||
+		draftOptions.providerKeySource !== undefined
+	)
+		return failure("Use authenticateWalletRequest for Wallet draft 06");
+
 	if (
 		typeof options.acceptWallet !== "function" ||
 		(!options.storage?.capabilities.includes("replay") && !options.replay)
@@ -136,4 +219,195 @@ export async function authenticateWallet(
 	return provider
 		? ok({ attestation: verified.value.attestation, provider })
 		: failure("Wallet Provider trust is required");
+}
+
+export interface AuthenticateWalletRequestOptions
+	extends WalletAttestationCreationOptions,
+		Omit<
+			DedicatedProofAuthenticationOptions,
+			keyof WalletTrustOptions | "profile" | "acceptClient" | "getAttester"
+		> {
+	readonly attestationStatus?: AttestationStatusPolicy;
+	readonly dpop?: DpopVerificationPolicy;
+	readonly acceptWallet: (
+		verified: VerifiedWalletAttestation,
+		signal?: AbortSignal,
+	) => ClientAcceptanceDecision | Promise<ClientAcceptanceDecision>;
+}
+export interface AuthenticatedWalletRequest extends VerifiedWalletAttestation {
+	readonly expiresAt: number;
+	readonly dpop?: VerifiedDpopProof;
+}
+
+/** Keep the selected provider, its keys and its expiry together for this request. */
+function draftProviderTrust(
+	jwt: string,
+	anchors: TrustAnchorSet,
+	options: WalletAttestationVerificationOptions,
+) {
+	let provider: TrustedWalletEntity | undefined;
+	const protocolSigner = options.providerKeySource !== "federation";
+	const keysByPath = new WeakMap<TrustedWalletEntity, JWKSet>();
+	async function resolve(
+		issuer: string | undefined,
+		header: Readonly<Record<string, unknown>>,
+		signal: AbortSignal,
+	) {
+		if (!issuer || !isValidEntityId(issuer))
+			return failure("Wallet Attestation requires a Wallet Provider Entity Identifier in iss");
+		const scoped = { ...options, ...(signal && { signal }) };
+		const selected = await trustedEntity("openid_wallet_provider", issuer, anchors, scoped, {
+			chain: header.trust_chain as readonly string[] | undefined,
+			policy: "required-when-present",
+			async accept(entity) {
+				const keys = await providerSigningKeys(
+					entity.trustChain,
+					scoped,
+					options.providerKeySource,
+				);
+				if (!keys.ok) return keys;
+				// Select among paths which actually authorize the signer of this attestation.
+				const checked = await verifyApplicationJwt(
+					jwt,
+					keys.value,
+					"oauth-client-attestation+jwt",
+					{
+						...scoped,
+						...(options.allowedAttestationAlgorithms && {
+							allowedAlgorithms: options.allowedAttestationAlgorithms,
+						}),
+					},
+					undefined,
+					protocolSigner ? "allow-unidentified-keys" : false,
+				);
+				if (!checked.ok) return checked;
+				keysByPath.set(entity, keys.value);
+				return ok(true as const);
+			},
+		});
+		if (!selected.ok) return selected;
+		provider = selected.value;
+		const jwks = keysByPath.get(provider);
+		return jwks
+			? ok({
+					jwks,
+					expiresAt: provider.trustChain.expiresAt,
+					allowUnidentifiedKeys: protocolSigner,
+				})
+			: failure("Missing Wallet Provider signing keys");
+	}
+	async function evaluate(
+		value: VerifiedClientAttestation<ClientInstanceAttestation>,
+		signal?: AbortSignal,
+	): Promise<Result<AuthenticatedWalletRequest>> {
+		if (!provider || value.attestation.iss !== provider.entityId)
+			return failure("Wallet Provider identity mismatch");
+		const claims = walletClaims.safeParse(value.attestation);
+		if (!claims.success) return failure("Invalid Wallet Attestation claims");
+		let status: AttestationStatusResult | undefined;
+		if (claims.data.status) {
+			// Opting into Federation Entity Keys for Wallet Attestation signatures does
+			// not also authorize those keys to sign the provider's Status List.
+			const { trustChain, entityId } = provider;
+			const checked = await checkProviderStatus(
+				entityId,
+				async ({ offline, signal }) => {
+					if (protocolSigner) return value.attester.jwks;
+					const keys = await protocolKeys({ trustChain }, "openid_wallet_provider", {
+						...options,
+						offline,
+						signal,
+					});
+					return keys.ok ? keys.value : undefined;
+				},
+				claims.data.status,
+				{ ...options, ...(signal && { signal }) },
+				options.attestationStatus,
+			);
+			if (operationExhausted(options))
+				return err({
+					code: FederationErrorCode.ServerError,
+					description: "Wallet status check cancelled or fetch budget exhausted",
+				});
+			if (!checked.ok) return checked;
+			status = checked.value;
+			if (status.kind === "checked") {
+				if (!status.accepted) return failure(`Wallet Attestation status: ${status.value}`);
+			} else if (
+				status.kind !== "unavailable" ||
+				options.attestationStatus?.allowUnavailable !== true
+			) {
+				return failure(
+					`Wallet Attestation status: ${"reason" in status ? status.reason : status.kind}`,
+				);
+			}
+		}
+		const expiresAt = Math.min(
+			value.expiresAt,
+			status?.kind === "checked" ? (status.usableUntil ?? status.expiresAt ?? Infinity) : Infinity,
+		);
+		if (!current(expiresAt, { ...options, ...(signal && { signal }) }))
+			return failure("Wallet Attestation evidence expired or was cancelled");
+		return ok({
+			attestation: { ...value.attestation, ...claims.data, iss: provider.entityId },
+			provider,
+			expiresAt,
+			...(status && { status }),
+		});
+	}
+	return { resolve, evaluate };
+}
+
+function current(expiresAt: number, options: WalletTrustOptions) {
+	return !operationExhausted(options) && expiresAt > nowSeconds(options.clock);
+}
+
+/** Wallet §8.5.1 uses a dedicated PoP JWT at the PAR or Token endpoint. */
+export async function authenticateWalletRequest(
+	headers: Headers,
+	anchors: TrustAnchorSet,
+	options: AuthenticateWalletRequestOptions,
+): Promise<Result<AuthenticatedWalletRequest, ClientAttestationError>> {
+	if (options.walletProfile !== undefined && options.walletProfile !== "draft-06")
+		return failure("Select the draft-06 Wallet Attestation profile");
+	if (typeof options.acceptWallet !== "function")
+		return failure("Configure a Wallet acceptance policy");
+	let jwt: string | null;
+	try {
+		jwt = headers.get("OAuth-Client-Attestation");
+	} catch {
+		return failure("Cannot read Wallet Attestation request headers");
+	}
+	const trust = draftProviderTrust(jwt ?? "", anchors, {
+		...options,
+		expectedAudience: options.audience,
+	});
+	let decision: Result<AuthenticatedWalletRequest> | undefined;
+	const result = await authenticateClientAttestationRequest(headers, {
+		...options,
+		profile: "draft-12",
+		proofMethod: "attestation_pop_jwt",
+		getAttester: trust.resolve,
+		async acceptClient(value, signal) {
+			decision = await trust.evaluate(value, signal);
+			if (!decision.ok) return false;
+			const accepted = await options.acceptWallet(cloneData(decision.value), signal);
+			if (!current(decision.value.expiresAt, { ...options, ...(signal && { signal }) })) {
+				decision = failure("Wallet Attestation evidence expired during acceptance");
+				return false;
+			}
+			return accepted;
+		},
+	});
+	if (!result.ok) {
+		if (!decision || decision.ok || result.error.attestationError !== "invalid_client_attestation")
+			return result;
+		if (decision.error.code !== FederationErrorCode.InvalidRequest) return decision;
+		return err({ ...result.error, description: decision.error.description });
+	}
+	if (!decision?.ok) return failure("Missing Wallet Attestation acceptance");
+	const expiresAt = Math.min(result.value.expiresAt, decision.value.expiresAt);
+	return current(expiresAt, options)
+		? ok({ ...decision.value, expiresAt, ...(result.value.dpop && { dpop: result.value.dpop }) })
+		: failure("Wallet authentication evidence expired");
 }

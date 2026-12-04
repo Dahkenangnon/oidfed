@@ -82,7 +82,7 @@ export async function verifyApplicationJwt(
 	typ: string,
 	options: FederationOptions,
 	audience?: string,
-	confirmationKey = false,
+	keySelection: boolean | "allow-unidentified-keys" = false,
 	allowedAlgorithms?: readonly string[],
 ): Promise<Result<Record<string, unknown>>> {
 	if (
@@ -95,7 +95,7 @@ export async function verifyApplicationJwt(
 		keys,
 		{
 			typ: { expected: typ, comparison: "media-type" },
-			keyId: confirmationKey ? "confirmation-key" : "allow-missing",
+			keyId: keySelection === true ? "confirmation-key" : keySelection || "allow-missing",
 			...(audience === undefined
 				? {}
 				: { audience: { expected: audience, mode: "contains" as const } }),

@@ -4,6 +4,67 @@ Use these public roles and contracts for participant trust, Wallet Attestations,
 
 Operational methods return core `Result` values, inspected through `ok`, `value`, and `error`. Metadata parsers return Zod results, inspected through `success`, `data`, and `error.issues`. Constructors, initialization, publication hooks, and missing instance-anchor configuration can throw. Signatures below use public types from `@oidfed/core`, this package, and the `z` namespace from `zod`; package-private schema objects are not required. Static attestation helpers alias the linked core functions.
 
+## Wallet issuance under draft 06
+
+Use `WalletProviderRole.createWalletAttestation` with `walletProfile: "draft-06"` and optional typed `status`. On receipt, `verifyWalletAttestation` with the same profile validates provider trust, signature, and any status reference. At PAR or Token, call `CredentialIssuerRole.authenticateWalletRequest(headers, anchors, options)` to verify the dedicated PoP on this request. The instance method takes `headers, options`. Its result includes the authenticated provider, attestation, verification deadline, status when present, and any independently verified DPoP proof. [Wallet authentication guide](../../features/16.6.wallet-authentication.md)
+
+<!-- oidfed-example -->
+```ts
+import { createClientAttestationProof, createClientAttestationRequestHeaders } from "@oidfed/core";
+import type { TrustAnchorSet } from "@oidfed/core";
+import type { KeyringEntry } from "@oidfed/crypto";
+import { CredentialIssuerRole, type AuthenticateWalletRequestOptions } from "@oidfed/wallet";
+
+export async function verifyWalletExchange(
+  attestationJwt: string, holder: KeyringEntry,
+  anchors: TrustAnchorSet, options: AuthenticateWalletRequestOptions,
+) {
+  const proof = await createClientAttestationProof(
+    { audience: options.audience }, holder, { engine: options.engine, profile: "draft-12" },
+  );
+  if (!proof.ok) return proof;
+  const fields = createClientAttestationRequestHeaders({ attestationJwt, popJwt: proof.value });
+  if (!fields.ok) return fields;
+  return CredentialIssuerRole.authenticateWalletRequest(fields.value, anchors, options);
+}
+```
+
+## Key Attestation in a Credential Request
+
+`CredentialIssuerRole.verifyKeyAttestation(jwt, anchors, options)` authenticates a JWT Key Attestation and returns its signed claims, signing-key source, provider when established, and earliest known expiry. The instance form takes `jwt, options`. For an audience-restricted attestation, set `expectedAudience` to the receiving issuer identifier. Select `proofType: "jwt"` for an attestation in the outer proof's protected header. Select `"attestation"` for a standalone attestation. You can supply a provider chain in `trustChain` when the protected header omits it. The leaf identifies the provider. A present chain must authenticate an `openid_wallet_provider` even when a custom signer policy is configured. For an independently trusted storage component, `resolveSignerKeys` must authorize its signing keys for the validated provider. With no chain, the host can authorize the signer through its own PKI or pinned keys. Treat `kid` and `x5c` as lookup inputs. The resolver receives the offline flag and cancellation signal.
+
+A Key Attestation may include an `iss` claim. OidFed requires it to match the authenticated provider Entity Identifier exactly when using the provider's keys. An independently authorized storage component can use its own issuer identifier. The signed claim is available as `claims.iss`. [OpenID4VCI Appendix D.1](https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html#appendix-D.1)
+
+Use `expiresAt` as the exclusive deadline for accepting the result. For a JWT with `exp`, verification allows `clockSkewSeconds` of leeway (60 seconds by default). The provider chain and any deadline supplied by the signer resolver can shorten that window. Read `claims.exp` for the signed time. A standalone attestation can have no known deadline.
+
+<!-- oidfed-example -->
+```ts
+import { DEFAULT_ALLOWED_ALGORITHMS, type TrustAnchorSet } from "@oidfed/core";
+import { CredentialIssuerRole, type CredentialIssuerMetadata, type KeyAttestationVerificationOptions } from "@oidfed/wallet";
+
+export async function inspectKeyAssurance(
+  jwt: string, anchors: TrustAnchorSet, options: Omit<KeyAttestationVerificationOptions, "proofType">,
+  configuration: CredentialIssuerMetadata["credential_configurations_supported"][string],
+) {
+  const advertised = configuration.proof_types_supported?.attestation?.proof_signing_alg_values_supported;
+  const local = options.allowedAlgorithms ?? DEFAULT_ALLOWED_ALGORITHMS;
+  const allowedAlgorithms = local.filter(alg => advertised?.includes(alg));
+  if (!allowedAlgorithms.length) throw new Error("No advertised Key Attestation algorithm is allowed");
+  const evidence = await CredentialIssuerRole.verifyKeyAttestation(jwt, anchors, {
+    ...options, proofType: "attestation", allowedAlgorithms,
+  });
+  if (!evidence.ok) throw new Error(evidence.error.description);
+  return evidence.value.claims;
+}
+```
+
+| Host processing | Checks in the Credential Request handler |
+| --- | --- |
+| `jwt` | Verify the outer proof signature with the key identified in its protected header and listed in the authenticated `attested_keys`. Check the issuer audience, issuance time and required nonce. Apply the advertised proof algorithms to the proof, the Key Attestation and the chain as specified in Appendix F.1. When the issuer supplied a `c_nonce`, independently check the embedded Key Attestation's nonce. The helper requires its `exp`. |
+| `attestation` | When issuer metadata is provided, require the Key Attestation JWT algorithm to appear in the selected configuration’s `attestation.proof_signing_alg_values_supported`. Require exactly one Key Attestation JWT in the proof array. It can attest several keys. When the issuer has a Nonce Endpoint, validate a server-provided nonce in the attestation. This proof type establishes key assurance without a separate holder PoP. |
+
+Use the verified `key_storage`, `user_authentication`, certification and any status mechanism to apply your assurance policy before issuing the credential. Key Attestation status follows OpenID4VCI Appendix D.1. Advertise the issuer's requirements through its credential metadata. [Wallet §8.5.2](https://openid.net/specs/openid-federation-wallet-1_0-06.html#section-8.5.2) · [OpenID4VCI Appendix F](https://openid.net/specs/openid-4-verifiable-credential-issuance-1_0.html#appendix-F)
+
 ## Build wallet client attestation headers
 
 Use Core to sign the wallet instance’s proof and build the pair of attestation headers.
@@ -254,7 +315,7 @@ interface AuthorizationRequestOptions extends WalletTrustOptions {
 	readonly maxRequestAgeSeconds?: number;
 	/**
 	 * Apply framework matching or refinement rules to the active request and effective queries.
-	 * Wallet §6.3.1 leaves this profile choice open; contextual policy input alone
+	 * Wallet §6.4.1 leaves this profile choice open; contextual policy input alone
 	 * does not authorize a different active query.
 	 */
 	readonly queryPolicy?: (
@@ -1595,10 +1656,12 @@ Fields (including inherited fields):
 
 [Source](../../../packages/wallet/src/attestation.ts)
 
-Wallet Attestation claims and the trusted provider evidence supporting them. verifyWalletAttestation verifies the attestation alone; authenticateWallet additionally verifies the instance PoP and invokes the host acceptance callback. This result has no aggregate expiresAt property: the attestation and provider chain retain separate deadlines.
+Wallet Attestation claims and the trusted provider evidence supporting them. verifyWalletAttestation verifies the attestation alone; authenticateWallet additionally verifies the instance PoP and invokes the host acceptance callback. Draft-06 verification returns the earliest applicable attestation, provider-trust and status deadline. The legacy profile exposes the individual attestation and chain lifetimes. Draft-06 request authentication also accounts for proof freshness and always returns `expiresAt`.
 
 ```typescript signature
 interface VerifiedWalletAttestation {
+	readonly status?: AttestationStatusResult;
+	readonly expiresAt?: number;
 	readonly attestation: ClientAttestation;
 	readonly provider: TrustedWalletEntity;
 }
@@ -1608,6 +1671,8 @@ Fields (including inherited fields):
 
 | Field | Declared type | Description |
 |---|---|---|
+| `status?` | `AttestationStatusResult` | Status outcome when the draft-06 attestation carries a status reference. |
+| `expiresAt?` | `number` | Exclusive verification deadline in Unix seconds, returned by the draft-06 profile. |
 | `attestation` | `ClientAttestation` | Verified Wallet Attestation claims. Attestation-only verification does not establish possession of the instance key. |
 | `provider` | `TrustedWalletEntity` | Federation-validated Wallet Provider evidence associated with the verified attestation. |
 
@@ -1618,7 +1683,8 @@ Fields (including inherited fields):
 Federation, protocol-key, and algorithm settings for verifying a Wallet Attestation without a PoP. expectedAudience is needed if the attestation carries aud; the recipient-specific PoP check is performed by authenticateWallet.
 
 ```typescript signature
-interface WalletAttestationVerificationOptions extends WalletTrustOptions {
+interface WalletAttestationVerificationOptions extends WalletAttestationCreationOptions {
+ readonly attestationStatus?: AttestationStatusPolicy;
 	readonly expectedAudience?: string;
 	readonly allowedAttestationAlgorithms?: readonly string[];
 }
@@ -1812,7 +1878,7 @@ Sign a JWT Wallet Attestation with the supplied provider protocol signer, instan
 [Source](../../../packages/wallet/src/roles.ts)
 
 ```typescript signature
-createWalletAttestation(params: CreateClientAttestationParams, options?: BoundFederationOptions<WalletTrustOptions>): Promise<Result<string>>;
+createWalletAttestation(params: CreateWalletAttestationParams, options?: BoundFederationOptions<WalletAttestationCreationOptions>): Promise<Result<string>>;
 ```
 
 ### `WalletProviderRole#assessEntity`
@@ -1919,7 +1985,7 @@ Sign a JWT Wallet Attestation with the supplied provider protocol signer, instan
 [Source](../../../packages/wallet/src/roles.ts)
 
 ```typescript signature
-WalletProviderRole.createWalletAttestation(id: string, params: CreateClientAttestationParams, signer: KeyringEntry, options: WalletTrustOptions): Promise<Result<string>>;
+WalletProviderRole.createWalletAttestation(id: string, params: CreateWalletAttestationParams, signer: KeyringEntry, options: WalletAttestationCreationOptions): Promise<Result<string>>;
 ```
 
 Example:

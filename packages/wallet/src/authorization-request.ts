@@ -74,7 +74,7 @@ export interface AuthorizationRequestOptions extends WalletTrustOptions {
 	readonly maxRequestAgeSeconds?: number;
 	/**
 	 * Apply framework matching or refinement rules to the active request and effective queries.
-	 * Wallet §6.3.1 leaves this profile choice open; contextual policy input alone
+	 * Wallet §6.4.1 leaves this profile choice open; contextual policy input alone
 	 * does not authorize a different active query.
 	 */
 	readonly queryPolicy?: (
@@ -220,7 +220,7 @@ function validateResponseParameters(request: z.infer<typeof requestSchema>): Res
 	} else if (mode === "fragment" && request.redirect_uri === undefined) {
 		return failure("fragment response mode requires redirect_uri");
 	}
-	// Wallet §6.3.1 defines these endpoints as HTTPS URLs in federation metadata.
+	// Wallet §6.4.1 defines these endpoints as HTTPS URLs in federation metadata.
 	for (const [field, schema] of [
 		["response_uri", CredentialVerifierMetadataSchema.shape.response_uris.unwrap().element],
 		["redirect_uri", CredentialVerifierMetadataSchema.shape.redirect_uris.unwrap().element],
@@ -402,7 +402,7 @@ export interface AuthorizationRequestContext {
 	readonly scopeQuery?: DcqlQuery;
 }
 
-/** Wallet Draft 05 §7.1.1 gives superior metadata priority over request queries. */
+/** Wallet Draft 06 §7.1.1 gives superior metadata priority over request queries. */
 function hasSuperiorQueryOverride(chain: PreparedTrustChain): boolean {
 	const superior = chain.statements[1]?.payload;
 	return (
@@ -637,7 +637,7 @@ async function completeRequestCandidate(
 	if (saved.chain.pendingClaims.length && request.client_metadata?.dcql_query !== undefined) {
 		const query = ReceivedDcqlQuerySchema.safeParse(request.client_metadata.dcql_query);
 		if (!query.success) return failure("Invalid contextual DCQL query");
-		// Wallet Draft 05 explicitly supplies this one field as policy input.
+		// Wallet Draft 06 explicitly supplies this one field as policy input.
 		contextual.openid_credential_verifier = { dcql_queries: [query.data] };
 	}
 	const completed = await completeTrustChainValidation(saved.chain, contextual);
@@ -767,7 +767,9 @@ async function completeRequestCandidate(
 		if (!accepted.ok) return accepted;
 	}
 	const statusExpiry =
-		attestation?.status?.kind === "checked" ? attestation.status.expiresAt : undefined;
+		attestation?.status?.kind === "checked"
+			? (attestation.status.usableUntil ?? attestation.status.expiresAt)
+			: undefined;
 	const now = nowSeconds(saved.options.clock);
 	if (statusExpiry !== undefined && statusExpiry <= now)
 		return { ...failure("Verifier Attestation status evidence has expired"), terminal: true };

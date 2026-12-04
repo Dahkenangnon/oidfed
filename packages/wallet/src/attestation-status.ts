@@ -139,6 +139,8 @@ export type AttestationStatusResult =
 			readonly accepted: boolean;
 			/** Exclusive Unix expiry of the signed Status List Token, when present. */
 			readonly expiresAt?: number;
+			/** Earlier limit on this decision when local list freshness or cache policy applies. */
+			readonly usableUntil?: number;
 			readonly source: "network" | "cache";
 	  }
 	| {
@@ -440,6 +442,7 @@ export function statusValidatorForSigner(
 		value: number,
 		source: "network" | "cache",
 		expiresAt: number | undefined,
+		usableUntil: number,
 	): AttestationStatusResult {
 		try {
 			const applicationSpecific = value === 3 || (value >= 12 && value <= 15);
@@ -451,6 +454,7 @@ export function statusValidatorForSigner(
 				accepted,
 				source,
 				...(expiresAt !== undefined && { expiresAt }),
+				...(usableUntil < (expiresAt ?? Infinity) && { usableUntil }),
 			};
 		} catch {
 			return invalid("status_policy");
@@ -676,7 +680,9 @@ export function statusValidatorForSigner(
 				);
 			},
 		);
-		return ordered === "current" ? list : invalid(ordered);
+		if (ordered !== "current") return invalid(ordered);
+		// A response with no reusable lifetime can still serve the request that fetched it.
+		return usableUntil > fetched.receivedAt ? { ...list, usableUntil } : list;
 	}
 
 	const pending = new Map<string, Promise<ListResult>>();
@@ -720,6 +726,10 @@ export function statusValidatorForSigner(
 					(byte >>> ((idx % perByte) * bits)) & ((1 << bits) - 1),
 					list.source,
 					list.claims.exp,
+					Math.min(
+						list.usableUntil ?? Infinity,
+						maxListAge === undefined ? Infinity : list.claims.iat + maxListAge,
+					),
 				);
 			} catch (error) {
 				return input.signal?.aborted

@@ -464,7 +464,7 @@ Fields (including inherited fields):
 Verify the signature, type, supported algorithms, and any supplied audience against the provided public keys. Present `exp` and `nbf` claims are checked with clock tolerance; `iat` is checked for finite numeric syntax, without imposing an age limit. Required claims, freshness policy, and issuer trust belong to the calling protocol workflow.
 
 ```typescript signature
-verifyApplicationJwt(jwt: string, keys: JWKSet, typ: string, options: FederationOptions, audience?: string, confirmationKey?: boolean, allowedAlgorithms?: readonly string[]): Promise<Result<Record<string, unknown>>>;
+verifyApplicationJwt(jwt: string, keys: JWKSet, typ: string, options: FederationOptions, audience?: string, keySelection?: boolean | "allow-unidentified-keys", allowedAlgorithms?: readonly string[]): Promise<Result<Record<string, unknown>>>;
 ```
 
 ## `verifyEntityStatement`

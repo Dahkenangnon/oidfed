@@ -26,8 +26,6 @@ import { z } from "zod";
 import {
 	AttestationStatusClaimSchema,
 	type AttestationStatusResult,
-	type AttestationStatusValidatorOptions,
-	statusValidatorForSigner,
 } from "./attestation-status.js";
 import {
 	CredentialVerifierMetadataSchema,
@@ -36,9 +34,9 @@ import {
 	DcqlQuerySchema,
 	ReceivedDcqlQuerySchema,
 } from "./metadata.js";
+import { type AttestationStatusPolicy, checkProviderStatus } from "./provider-status.js";
 import {
 	failure,
-	hasExplicitTransport,
 	operationExhausted,
 	type PathResult,
 	roleMetadata,
@@ -77,18 +75,7 @@ export interface VerifiedVerifierAttestation {
 	readonly status?: AttestationStatusResult;
 }
 
-export type VerifierAttestationStatusPolicy = Pick<
-	AttestationStatusValidatorOptions,
-	| "expectedAudience"
-	| "maxListAgeSeconds"
-	| "acceptApplicationStatus"
-	| "maxDecompressedBytes"
-	| "cache"
-> & {
-	readonly resolveSignerKeys?: AttestationStatusValidatorOptions["resolveSignerKeys"];
-	/** Applies only when retrieval or cached evidence is unavailable. */
-	readonly allowUnavailable?: boolean;
-};
+export type VerifierAttestationStatusPolicy = AttestationStatusPolicy;
 
 function permitsProvider(id: string, subject: string, verifier: ValidatedTrustChain): boolean {
 	const metadata = verifier.resolvedMetadata.openid_credential_verifier;
@@ -282,29 +269,15 @@ export async function verifyInstanceAttestation(
 	const keys = (provider.metadata as CredentialVerifierProviderMetadata).jwks;
 	let status: AttestationStatusResult | undefined;
 	if (claims.status) {
-		const { httpClient, ...settings } = options;
-		if (!options.offline && !hasExplicitTransport(options))
-			return failure("An online status check needs an explicit httpClient");
-		const validator = statusValidatorForSigner(
-			{
-				...settings,
-				...statusPolicy,
-				...(httpClient && !options.offline
-					? { mode: "online" as const, httpClient }
-					: { mode: "cache-only" as const }),
-				resolveSignerKeys:
-					statusPolicy?.resolveSignerKeys ??
-					(({ statusIssuer, attesterId }) =>
-						statusIssuer === undefined || statusIssuer === attesterId ? keys : undefined),
-			},
-			statusPolicy?.resolveSignerKeys ? "allow-missing" : "allow-unidentified-keys",
+		const checked = await checkProviderStatus(
+			claims.iss,
+			() => keys,
+			claims.status,
+			options,
+			statusPolicy,
 		);
-		status = await validator.check({
-			attesterId: claims.iss,
-			status: claims.status,
-			...(options.offline !== undefined ? { offline: options.offline } : {}),
-			...(options.signal ? { signal: options.signal } : {}),
-		});
+		if (!checked.ok) return checked;
+		status = checked.value;
 		if (status.kind === "checked") {
 			if (!status.accepted)
 				return { ...failure(`Verifier Attestation status: ${status.value}`), terminal: true };

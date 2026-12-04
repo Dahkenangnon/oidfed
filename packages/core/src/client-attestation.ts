@@ -99,6 +99,8 @@ export interface ClientInstanceAttestationOptions
 	readonly profile: "draft-12";
 }
 export interface TrustedClientAttester {
+	/** Try unlabeled attester keys after exact kid matches, within the verification candidate limit. */
+	readonly allowUnidentifiedKeys?: boolean;
 	readonly jwks: JWKSet;
 	/** Expiry of the attester's trust evidence, independently of the attestation lifetime. */
 	readonly expiresAt?: number;
@@ -352,12 +354,12 @@ export async function verifyAttestationSignature(
 	typ: string,
 	options: FederationOptions,
 	audience?: string,
-	confirmationKey = false,
+	keySelection: boolean | "allow-unidentified-keys" = false,
 ) {
 	try {
 		return await runOperation(
 			(signal) =>
-				verifyApplicationJwt(jwt, keys, typ, { ...options, signal }, audience, confirmationKey),
+				verifyApplicationJwt(jwt, keys, typ, { ...options, signal }, audience, keySelection),
 			options,
 		);
 	} catch {
@@ -462,6 +464,7 @@ async function verifyClientAttestationImpl<T extends Claims>(
 		"oauth-client-attestation+jwt",
 		{ ...options, allowedAlgorithms: algorithms.value },
 		audience === undefined ? undefined : options.expectedAudience,
+		attester.allowUnidentifiedKeys === true ? "allow-unidentified-keys" : false,
 	);
 	if (!checked.ok && checked.error.code !== FederationErrorCode.InvalidRequest)
 		return invalidCredential(checked.error);

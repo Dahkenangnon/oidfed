@@ -224,7 +224,7 @@ const formatCapabilities = z.record(
 );
 
 const keyReferences = {
-	// Wallet §6.2.1 uses Federation §5.2.1 protocol keys, where kid is optional.
+	// Wallet §6.3.1 uses Federation §5.2.1 protocol keys, where kid is optional.
 	// The provider integration convention uses the same public-key representation.
 	jwks: MetadataJWKSetSchema.optional(),
 	jwks_uri: https.optional(),
@@ -249,7 +249,7 @@ export type CredentialVerifierProviderMetadata = z.infer<
 export const CredentialVerifierMetadataSchema = z.looseObject({
 	vp_formats_supported: formatCapabilities,
 	...keyReferences,
-	// Wallet §6.3.1 requires a unique identifier on every verifier key.
+	// Wallet §6.4.1 requires a unique identifier on every verifier key.
 	jwks: JWKSetSchema.optional(),
 	credential_verifier_providers: z
 		.array(z.string().refine((id): boolean => isValidEntityId(id)))
@@ -396,7 +396,7 @@ const credentialConfiguration = z
 	})
 	.superRefine((configuration, ctx) => {
 		const fail = (message: string) => ctx.addIssue({ code: "custom", message });
-		// Wallet §6.2.1 imports VCI Appendix A/F metadata types, not proof processing.
+		// Wallet §6.3.1 imports VCI Appendix A/F metadata types, not proof processing.
 		const stringAlgorithms = ["dc+sd-jwt", "jwt_vc_json", "jwt_vc_json-ld", "ldp_vc"].includes(
 			configuration.format,
 		);

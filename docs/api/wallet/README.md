@@ -20,6 +20,16 @@ Import [client attestation helpers and types](../core/authentication.md) from `@
 | [`createAttestationStatusValidator`](wallet.md#attestation-status-lists) | Function |
 | [`StatusListSignerContext`](wallet.md#attestation-status-lists) | Interface |
 | [`AttestationVerificationOptions`](wallet.md#attestationverificationoptions) | Interface |
+| [`AuthenticatedWalletRequest`](wallet.md#wallet-issuance-under-draft-06) | Interface |
+| [`AuthenticateWalletRequestOptions`](wallet.md#wallet-issuance-under-draft-06) | Interface |
+| [`CreateWalletAttestationParams`](wallet.md#wallet-issuance-under-draft-06) | Interface |
+| [`WalletAttestationCreationOptions`](wallet.md#wallet-issuance-under-draft-06) | Interface |
+| [`AttestationStatusPolicy`](wallet.md#wallet-issuance-under-draft-06) | Type |
+| [`ProviderKeySource`](wallet.md#wallet-issuance-under-draft-06) | Type |
+| [`KeyAttestationVerificationOptions`](wallet.md#key-attestation-in-a-credential-request) | Interface |
+| [`KeyAttestationSigner`](wallet.md#key-attestation-in-a-credential-request) | Interface |
+| [`KeyAttestationSignerContext`](wallet.md#key-attestation-in-a-credential-request) | Interface |
+| [`VerifiedKeyAttestation`](wallet.md#key-attestation-in-a-credential-request) | Interface |
 | [`AuthenticateWalletOptions`](wallet.md#authenticatewalletoptions) | Interface |
 | [`AuthorizationRequestContext`](wallet.md#authorizationrequestcontext) | Interface |
 | [`AuthorizationRequestCreationOptions`](wallet.md#authorizationrequestcreationoptions) | Interface |

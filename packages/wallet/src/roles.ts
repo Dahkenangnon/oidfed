@@ -12,7 +12,6 @@ import type { KeyPurpose, KeyringEntry } from "@oidfed/crypto";
 import {
 	assessEntity,
 	type ClientAttestationError,
-	type CreateClientAttestationParams,
 	type EntityAssessmentOptions,
 	type EntityContext,
 	type EntityRole,
@@ -21,6 +20,7 @@ import {
 	type FederationError,
 	FederationErrorCode,
 	invokeVerificationPolicy,
+	isProtocolSignerPublished,
 	type JWKSet,
 	type MetadataValidationOptions,
 	nowSeconds,
@@ -34,11 +34,16 @@ import {
 	withMetadataJwkUse,
 } from "@oidfed/core";
 import {
+	type AuthenticatedWalletRequest,
 	type AuthenticateWalletOptions,
+	type AuthenticateWalletRequestOptions,
 	authenticateWallet,
+	authenticateWalletRequest,
+	type CreateWalletAttestationParams,
 	createAttestation,
 	type VerifiedWalletAttestation,
 	verifyAttestation,
+	type WalletAttestationCreationOptions,
 	type WalletAttestationVerificationOptions,
 } from "./attestation.js";
 import {
@@ -59,6 +64,7 @@ import {
 	type VerifiedFederatedCredential,
 	verifyFederatedCredential,
 } from "./credential-verification.js";
+import { type KeyAttestationVerificationOptions, verifyKeyAttestation } from "./key-attestation.js";
 import {
 	credentialIssuerMetadataFor,
 	effectiveRoleSchemas,
@@ -71,6 +77,7 @@ import {
 	operationExhausted,
 	operationOptions,
 	protocolKeys,
+	providerSigningKeys,
 	requirePublishedProtocolSigner,
 	roleMetadata,
 	type TrustedWalletEntity,
@@ -226,7 +233,7 @@ abstract class WalletRole implements EntityRole {
 async function signingEvidence(
 	id: string,
 	signer: KeyringEntry,
-	options: WalletTrustOptions,
+	options: WalletAttestationCreationOptions,
 ): Promise<Result<true>> {
 	try {
 		entityId(id);
@@ -249,6 +256,17 @@ async function signingEvidence(
 		return failure(
 			`Attached signing chain is invalid: ${checked.errors.map((error) => error.message).join("; ")}`,
 		);
+	if (options.walletProfile === "draft-06" && options.providerKeySource === "federation") {
+		const role = roleMetadata("openid_wallet_provider", id, checked.chain, options);
+		if (!role.ok) return role;
+		const keys = await providerSigningKeys(checked.chain, options, options.providerKeySource);
+		if (!keys.ok) return keys;
+		if (options.signal?.aborted || checked.chain.expiresAt <= nowSeconds(options.clock))
+			return failure("Signing evidence expired or was cancelled");
+		return isProtocolSignerPublished(signer, keys.value.keys, options.algorithmRegistry)
+			? ok(true)
+			: failure("Signer is absent from the provider's authenticated Federation Entity Keys");
+	}
 	return checked.chain.entityId === id
 		? requirePublishedProtocolSigner(checked.chain, "openid_wallet_provider", signer, options)
 		: failure("Attached signing chain is invalid or belongs to another entity");
@@ -467,9 +485,9 @@ export class WalletProviderRole extends WalletRole {
 	 */
 	static async createWalletAttestation(
 		id: string,
-		params: CreateClientAttestationParams,
+		params: CreateWalletAttestationParams,
 		signer: KeyringEntry,
-		options: WalletTrustOptions,
+		options: WalletAttestationCreationOptions,
 	): Promise<Result<string>> {
 		const scope = operationOptions(options);
 		if (!scope.ok) return scope;
@@ -484,8 +502,8 @@ export class WalletProviderRole extends WalletRole {
 	 * Create a signed instance attestation; validate any supplied signing chain before attaching it.
 	 */
 	async createWalletAttestation(
-		params: CreateClientAttestationParams,
-		options: BoundFederationOptions<WalletTrustOptions> = {},
+		params: CreateWalletAttestationParams,
+		options: BoundFederationOptions<WalletAttestationCreationOptions> = {},
 	) {
 		const effective = this.options(options);
 		if (!this.config.signing?.walletAttestation)
@@ -514,6 +532,55 @@ export interface DiscoveredCredentialIssuer extends TrustedWalletEntity {
 
 export class CredentialIssuerRole extends AttestationConsumer {
 	readonly type = "openid_credential_issuer";
+	/** Authenticate the dedicated Wallet PoP JWT at a PAR or Token endpoint. */
+	static async authenticateWalletRequest(
+		headers: Headers,
+		anchors: TrustAnchorSet,
+		options: AuthenticateWalletRequestOptions,
+	): Promise<Result<AuthenticatedWalletRequest, ClientAttestationError>> {
+		const scope = operationOptions(options);
+		return scope.ok ? authenticateWalletRequest(headers, anchors, scope.value) : scope;
+	}
+	authenticateWalletRequest(
+		headers: Headers,
+		options: BoundFederationOptions<AuthenticateWalletRequestOptions>,
+	) {
+		return CredentialIssuerRole.authenticateWalletRequest(
+			headers,
+			this.anchors(options),
+			this.options(options),
+		);
+	}
+	/** Establish Key Attestation signer trust before applying Credential Request proof policy. */
+	static async verifyKeyAttestation(
+		jwt: string,
+		anchors: TrustAnchorSet,
+		options: KeyAttestationVerificationOptions,
+	) {
+		const scope = operationOptions(options);
+		if (!scope.ok) return scope;
+		try {
+			return await verifyKeyAttestation(jwt, anchors, scope.value);
+		} catch {
+			return failure("Key Attestation verification failed, timed out or was cancelled");
+		}
+	}
+	verifyKeyAttestation(
+		jwt: string,
+		options: BoundFederationOptions<KeyAttestationVerificationOptions>,
+	) {
+		const scoped = this.options(options);
+		return CredentialIssuerRole.verifyKeyAttestation(
+			jwt,
+			options.trustAnchors ??
+				this.config.trustAnchors ??
+				scoped.trustAnchors ??
+				this.identity().trustAnchors ??
+				new Map(),
+			scoped,
+		);
+	}
+
 	/**
 	 * Return a parse result for effective protocol metadata. Establish federation trust separately.
 	 */

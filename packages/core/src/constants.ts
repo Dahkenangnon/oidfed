@@ -60,7 +60,7 @@ export type EntityType = (typeof EntityType)[keyof typeof EntityType];
  * Any Entity Type Identifier, including extensions (Federation 1.0 §§1.2 and 5.1).
  *
  * `EntityType` lists the identifiers from Federation 1.0 §5.1 and Wallet Architectures
- * Draft 05 §6. This type accepts other strings while keeping editor completion for
+ * Draft 06 §6. This type accepts other strings while keeping editor completion for
  * those constants. Federation §20 defines no registry for these identifiers.
  */
 export type EntityTypeIdentifier = EntityType | (string & Record<never, never>);

@@ -21,7 +21,7 @@
   <a href="https://www.npmjs.com/package/@oidfed/cli">@oidfed/cli</a>
 </p>
 
-Wallet Provider, Credential Issuer, and Credential Verifier roles for [OpenID Federation for Wallet Architectures 1.0, Draft 05](https://openid.net/specs/openid-federation-wallet-1_0-05.html).
+Wallet Provider, Credential Verifier Provider, Credential Issuer, and Credential Verifier roles for [OpenID Federation for Wallet Architectures 1.0, Draft 06](https://openid.net/specs/openid-federation-wallet-1_0-06.html).
 
 > **Warning.** Support for Wallet Architectures drafts is experimental. The Credential Verifier Provider role and verifier instance attestations follow [draft 06 §8.1](https://openid.net/specs/openid-federation-wallet-1_0-06.html#section-8.1). Adopting a newer draft may require integration changes and affect interoperability.
 
@@ -35,4 +35,4 @@ See the [wallet API reference](https://oidfed.com/docs/api/wallet) for public ro
 
 For mobile app setup, see [React Native compatibility](https://oidfed.com/docs/api/react-native).
 
-All three roles expose `parsePublicationMetadata()` for partial publications and `parseMetadata()` for completed effective metadata. Matching `*PublicationMetadata` types are available from the package entrypoint; see the [metadata reference](https://oidfed.com/docs/api/wallet/wallet#walletprovidermetadata).
+All four roles expose `parsePublicationMetadata()` for partial publications and `parseMetadata()` for completed effective metadata. Matching `*PublicationMetadata` types are available from the package entrypoint; see the [metadata reference](https://oidfed.com/docs/api/wallet/wallet#walletprovidermetadata).

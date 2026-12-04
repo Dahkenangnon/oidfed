@@ -503,12 +503,26 @@ export async function protocolKeys(
 	if (!resolved.ok) return resolved;
 	const keys = { keys: resolved.value.keys };
 	if (keys.keys.length === 0) return failure("Verification requires usable protocol keys");
-	// Wallet Federation §6.3.1 requires unique identifiers for verifier keys,
+	// Wallet Federation §6.4.1 requires unique identifiers for verifier keys,
 	// including keys obtained through the shared protocol-key resolver.
 	if (type === "openid_credential_verifier" && !JWKSetSchema.safeParse(keys).success) {
 		return failure("Credential Verifier keys must have unique, nonempty kid values");
 	}
 	return ok(keys);
+}
+
+/** Federation Entity Keys require explicit authorization for attestation signing. */
+export type ProviderKeySource = "protocol" | "federation";
+export async function providerSigningKeys(
+	trustChain: ValidatedTrustChain,
+	options: WalletTrustOptions,
+	source: ProviderKeySource = "protocol",
+): Promise<Result<JWKSet>> {
+	if (source === "protocol") return protocolKeys({ trustChain }, "openid_wallet_provider", options);
+	const jwks = trustChain.statements[0]?.payload.jwks;
+	return source === "federation" && jwks
+		? ok(jwks)
+		: failure("Invalid Wallet Provider signing key source");
 }
 
 /** Bind an outbound signer to the same effective protocol keys as the receiving role. */

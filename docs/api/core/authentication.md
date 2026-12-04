@@ -872,6 +872,7 @@ Verification keys accepted for an attester, with an optional trust-evidence dead
 
 ```typescript signature
 interface TrustedClientAttester {
+	readonly allowUnidentifiedKeys?: boolean;
 	readonly jwks: JWKSet;
 	/** Expiry of the attester's trust evidence, independently of the attestation lifetime. */
 	readonly expiresAt?: number;
@@ -882,6 +883,7 @@ Fields (including inherited fields):
 
 | Field | Declared type | Description |
 |---|---|---|
+| `allowUnidentifiedKeys?` | `boolean` | When enabled, try unlabeled attester keys after exact JWT `kid` matches, within the verification candidate limit. |
 | `jwks` | `JWKSet` | JSON Web Key Set. The owning API determines whether these are Federation Entity Keys or protocol keys. |
 | `expiresAt?` | `number` | Expiration or eligibility deadline as a NumericDate in seconds; the owning API defines the evidence it bounds. |
 

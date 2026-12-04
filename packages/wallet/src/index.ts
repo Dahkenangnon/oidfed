@@ -1,6 +1,10 @@
 export type {
+	AuthenticatedWalletRequest,
 	AuthenticateWalletOptions,
+	AuthenticateWalletRequestOptions,
+	CreateWalletAttestationParams,
 	VerifiedWalletAttestation,
+	WalletAttestationCreationOptions,
 	WalletAttestationVerificationOptions,
 } from "./attestation.js";
 export {
@@ -32,6 +36,12 @@ export type {
 	VerifiedFederatedCredential,
 } from "./credential-verification.js";
 export type {
+	KeyAttestationSigner,
+	KeyAttestationSignerContext,
+	KeyAttestationVerificationOptions,
+	VerifiedKeyAttestation,
+} from "./key-attestation.js";
+export type {
 	CredentialIssuerMetadata,
 	CredentialIssuerPublicationMetadata,
 	CredentialVerifierMetadata,
@@ -42,6 +52,7 @@ export type {
 	WalletProviderMetadata,
 	WalletProviderPublicationMetadata,
 } from "./metadata.js";
+export type { AttestationStatusPolicy } from "./provider-status.js";
 export type {
 	AttestationVerificationOptions,
 	CredentialIssuerDiscoveryOptions,
@@ -55,7 +66,7 @@ export {
 	CredentialVerifierRole,
 	WalletProviderRole,
 } from "./roles.js";
-export type { TrustedWalletEntity, WalletTrustOptions } from "./trust.js";
+export type { ProviderKeySource, TrustedWalletEntity, WalletTrustOptions } from "./trust.js";
 export type {
 	VerifiedVerifierAttestation,
 	VerifierAttestationParams,
