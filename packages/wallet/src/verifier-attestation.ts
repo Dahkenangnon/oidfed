@@ -3,6 +3,7 @@ import {
 	checkApplicationJwtHeader,
 	DEFAULT_CLOCK_SKEW_SECONDS,
 	decodeApplicationJwt,
+	InternalErrorCode,
 	isValidEntityId,
 	type JWK,
 	JWKSchema,
@@ -39,9 +40,9 @@ import {
 	failure,
 	hasExplicitTransport,
 	operationExhausted,
+	type PathResult,
 	roleMetadata,
 	type TrustedWalletEntity,
-	trustedEntities,
 	trustedEntity,
 	trustedPath,
 	type WalletTrustOptions,
@@ -221,8 +222,15 @@ export async function issueInstanceAttestation(
 		: failure("Verifier Attestation signing evidence expired or was cancelled");
 }
 
-/** Only an authenticated status decision can veto all verifier paths for this request. */
-export type AttestedRequestResult<T> = Result<T> & { readonly terminal?: true };
+function timeFailure(claims: Claims, options: WalletTrustOptions) {
+	const skew = options.clockSkewSeconds ?? DEFAULT_CLOCK_SKEW_SECONDS;
+	const now = nowSeconds(options.clock);
+	if (claims.exp <= now - skew)
+		return { ...failure("Verifier Attestation has expired"), terminal: true } as const;
+	if (claims.nbf !== undefined && claims.nbf > now + skew)
+		return { ...failure("Verifier Attestation is not yet valid"), terminal: true } as const;
+	return undefined;
+}
 
 export async function verifyInstanceAttestation(
 	attestation: { jwt: string; claims: Claims; chain: readonly string[] | undefined },
@@ -232,9 +240,12 @@ export async function verifyInstanceAttestation(
 		readonly walletIssuer?: string;
 		readonly attestationStatus?: VerifierAttestationStatusPolicy;
 	},
-): Promise<AttestedRequestResult<VerifiedVerifierAttestation>> {
+): Promise<PathResult<VerifiedVerifierAttestation>> {
 	const { jwt, claims, chain } = attestation;
 	const statusPolicy = options.attestationStatus;
+	// These unverified dates can reject a request early. The signature check validates them again.
+	const invalidTime = timeFailure(claims, options);
+	if (invalidTime) return invalidTime;
 	if (claims.aud !== undefined && !options.walletIssuer)
 		return failure(
 			"An audience-restricted Verifier Attestation requires a configured walletIssuer",
@@ -243,70 +254,73 @@ export async function verifyInstanceAttestation(
 		return failure("The verifier has not authorized this attestation provider");
 	// options.trustChain belongs to the verifier; the inner JOSE header identifies the provider's chain.
 	const { trustChain: _verifierChain, ...independent } = options;
-	let rejected: Result<never> = failure("No trusted verifier attestation provider");
-	for await (const candidate of trustedEntities(type, claims.iss, anchors, independent, {
+	const service = new JwsService(options);
+	const selected = await trustedPath(type, claims.iss, anchors, independent, {
 		chain,
 		...(chain && options.offline ? { policy: "required-when-present" as const } : {}),
-	})) {
-		if (!candidate.ok) {
-			rejected = candidate;
-			continue;
-		}
-		const provider = candidate.value;
-		const keys = (provider.metadata as CredentialVerifierProviderMetadata).jwks;
-		// Federation §5.2.1 allows protocol keys without kid. The protected kid selects
-		// matching named keys, while unlabelled keys can still establish the signature.
-		const verified = await new JwsService(options).verifyJwt(jwt, keys, {
-			typ: { expected: typ, comparison: "media-type" },
-			keyId: "allow-unidentified-keys",
-			...(claims.aud !== undefined && options.walletIssuer
-				? { audience: { expected: options.walletIssuer, mode: "contains" as const } }
-				: {}),
-		});
-		if (!verified.ok) {
-			rejected = verified;
-			continue;
-		}
-		let status: AttestationStatusResult | undefined;
-		if (claims.status) {
-			const { httpClient, ...settings } = options;
-			if (!options.offline && !hasExplicitTransport(options))
-				return failure("An online status check needs an explicit httpClient");
-			const validator = statusValidatorForSigner(
-				{
-					...settings,
-					...statusPolicy,
-					...(httpClient && !options.offline
-						? { mode: "online" as const, httpClient }
-						: { mode: "cache-only" as const }),
-					resolveSignerKeys: statusPolicy?.resolveSignerKeys ?? (() => keys),
-				},
-				statusPolicy?.resolveSignerKeys ? "allow-missing" : "allow-unidentified-keys",
-			);
-			status = await validator.check({
-				attesterId: claims.iss,
-				status: claims.status,
-				...(options.offline !== undefined ? { offline: options.offline } : {}),
-				...(options.signal ? { signal: options.signal } : {}),
+		async accept(entity) {
+			const keys = (entity.metadata as CredentialVerifierProviderMetadata).jwks;
+			const verified = await service.verifyJwt(jwt, keys, {
+				typ: { expected: typ, comparison: "media-type" },
+				keyId: "allow-unidentified-keys",
+				...(claims.aud !== undefined && options.walletIssuer
+					? { audience: { expected: options.walletIssuer, mode: "contains" as const } }
+					: {}),
 			});
-			if (status.kind === "checked") {
-				if (!status.accepted)
-					return { ...failure(`Verifier Attestation status: ${status.value}`), terminal: true };
-			} else if (!(status.kind === "unavailable" && statusPolicy?.allowUnavailable === true)) {
-				return failure(
-					`Verifier Attestation status: ${"reason" in status ? status.reason : status.kind}`,
-				);
-			}
+			if (verified.ok) return ok(true as const);
+			if (
+				verified.error.code === InternalErrorCode.Expired ||
+				verified.error.code === InternalErrorCode.InvalidClock ||
+				verified.error.code === InternalErrorCode.CryptoOperationFailed
+			)
+				return { ...verified, terminal: true };
+			return timeFailure(claims, options) ?? verified;
+		},
+	});
+	if (!selected.ok) return selected;
+	const provider = selected.value.entity;
+	const keys = (provider.metadata as CredentialVerifierProviderMetadata).jwks;
+	let status: AttestationStatusResult | undefined;
+	if (claims.status) {
+		const { httpClient, ...settings } = options;
+		if (!options.offline && !hasExplicitTransport(options))
+			return failure("An online status check needs an explicit httpClient");
+		const validator = statusValidatorForSigner(
+			{
+				...settings,
+				...statusPolicy,
+				...(httpClient && !options.offline
+					? { mode: "online" as const, httpClient }
+					: { mode: "cache-only" as const }),
+				resolveSignerKeys:
+					statusPolicy?.resolveSignerKeys ??
+					(({ statusIssuer, attesterId }) =>
+						statusIssuer === undefined || statusIssuer === attesterId ? keys : undefined),
+			},
+			statusPolicy?.resolveSignerKeys ? "allow-missing" : "allow-unidentified-keys",
+		);
+		status = await validator.check({
+			attesterId: claims.iss,
+			status: claims.status,
+			...(options.offline !== undefined ? { offline: options.offline } : {}),
+			...(options.signal ? { signal: options.signal } : {}),
+		});
+		if (status.kind === "checked") {
+			if (!status.accepted)
+				return { ...failure(`Verifier Attestation status: ${status.value}`), terminal: true };
+		} else if (!(status.kind === "unavailable" && statusPolicy?.allowUnavailable === true)) {
+			const rejected = failure(
+				`Verifier Attestation status: ${"reason" in status ? status.reason : status.kind}`,
+			);
+			// A declined signer must not become acceptable through an unavailable-list fallback.
+			return status.kind === "invalid" && status.reason === "signer"
+				? { ...rejected, terminal: true }
+				: rejected;
 		}
-		if (
-			Math.min(
-				provider.trustChain.expiresAt,
-				claims.exp + (options.clockSkewSeconds ?? DEFAULT_CLOCK_SKEW_SECONDS),
-			) <= nowSeconds(options.clock) ||
-			operationExhausted(options)
-		)
-			return failure("Verifier Attestation expired or was cancelled");
-		return ok({ provider, claims, ...(status ? { status } : {}) });
 	}
-	return rejected;
+	const expired = timeFailure(claims, options);
+	if (expired) return expired;
+	if (provider.trustChain.expiresAt <= nowSeconds(options.clock) || operationExhausted(options))
+		return failure("Verifier Attestation signing evidence expired or was cancelled");
+	return ok({ provider, claims, ...(status ? { status } : {}) });
 }

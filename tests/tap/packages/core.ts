@@ -1,7 +1,10 @@
 import type { KeyringEntry } from "@oidfed/crypto";
 import type { CompactSign, JWK as JoseJWK, JWTHeaderParameters, JWTPayload, SignJWT } from "jose";
 import type QUnit from "qunit";
-import { createConcurrencyLimiter } from "../../../packages/core/src/async-operation.js";
+import {
+	createConcurrencyLimiter,
+	runAsyncOperation,
+} from "../../../packages/core/src/async-operation.js";
 import {
 	CachePrefix,
 	DEFAULT_ALLOWED_ALGORITHMS,
@@ -1099,6 +1102,41 @@ export default (QUnit: QUnit) => {
 	});
 
 	module("core / endpoint request boundaries", () => {
+		test("callback budgets also apply when synchronous work settles before the timer", async (t) => {
+			// Move only the monotonic clock: some worker runtimes freeze it between I/O events.
+			const original = Object.getOwnPropertyDescriptor(performance, "now");
+			let tick = 0;
+			Object.defineProperty(performance, "now", { configurable: true, value: () => tick });
+			try {
+				const options = { httpTimeoutMs: 10 };
+				t.equal(await runAsyncOperation(() => ++tick, options), 1);
+				await t.rejects(
+					runAsyncOperation(() => {
+						tick += 10;
+						return true;
+					}, options),
+					/^TimeoutError:/,
+				);
+				const controller = new AbortController();
+				await t.rejects(
+					runAsyncOperation(
+						() => {
+							tick += 10;
+							controller.abort();
+						},
+						{ ...options, signal: controller.signal },
+					),
+					/^AbortError:/,
+				);
+			} finally {
+				if (original) Object.defineProperty(performance, "now", original);
+				else Reflect.deleteProperty(performance, "now");
+			}
+			await t.rejects(
+				runAsyncOperation(() => new Promise(() => {}), { httpTimeoutMs: 5 }),
+				/^TimeoutError:/,
+			);
+		});
 		test("direct POST selectors use membership while credentials and extensions remain exact", async (t) => {
 			const c = CorePublic;
 			const unordered = ["entity_type", "proof"];

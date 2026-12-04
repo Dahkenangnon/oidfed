@@ -611,56 +611,82 @@ export default (Q: QUnit) => {
 						);
 						const lastWrite = combined ? 1 : 2;
 						for (let crossing = 0; crossing <= lastWrite; crossing++) {
-							let now = 1500;
-							let writes = 0;
-							const policy = {
-								...f.verifier,
-								dpop,
-								clock: { now: () => now },
-								acceptClient: () => {
-									if (crossing === 0) now = boundary;
-									return true;
-								},
-								storage: replayStorage({
-									useJti: async () => {
-										writes++;
-										if (writes === crossing) {
-											now = boundary;
-											return false;
-										}
+							for (const stored of crossing === 0 ? [true] : [false, true]) {
+								let now = 1500;
+								let writes = 0;
+								const policy = {
+									...f.verifier,
+									dpop,
+									clock: { now: () => now },
+									acceptClient: () => {
+										if (crossing === 0) now = boundary;
 										return true;
 									},
-								}),
-							};
-							const result = await C.authenticateClientAttestationRequest(
-								headers,
-								combined
-									? { ...policy, proofMethod: "dpop_combined" }
-									: {
-											...policy,
-											freshness: {
-												mode: "challenge",
-												verify: () =>
-													C.ok({
-														issuedAt: 1500,
-														expiresAt: cause === "challenge" ? boundary : 1800,
-													}),
-											},
+									storage: replayStorage({
+										useJti: async () => {
+											writes++;
+											if (writes === crossing) {
+												now = boundary;
+												return stored;
+											}
+											return true;
 										},
-							);
-							t.equal(
-								!result.ok && result.error.attestationError,
-								recovery,
-								`${cause} at checkpoint ${crossing}`,
-							);
-							t.equal(writes, crossing);
+									}),
+								};
+								const result = await C.authenticateClientAttestationRequest(
+									headers,
+									combined
+										? { ...policy, proofMethod: "dpop_combined" }
+										: {
+												...policy,
+												freshness: {
+													mode: "challenge",
+													verify: () =>
+														C.ok({
+															issuedAt: 1500,
+															expiresAt: cause === "challenge" ? boundary : 1800,
+														}),
+												},
+											},
+								);
+								t.equal(
+									!result.ok && result.error.attestationError,
+									recovery,
+									`${cause} at checkpoint ${crossing}`,
+								);
+								t.equal(writes, crossing);
+							}
 						}
 					}
 				}
 			},
 		);
+		Q.test("DPoP distinguishes invalid server policies from client proof errors", async (t) => {
+			const f = await fixture();
+			const jwt = value(await C.createDpopProof(request, f.client, options));
+			const headers = value(C.createClientAttestationRequestHeaders({ ...f, dpopJwt: jwt }));
+			const check = (dpop: C.DpopVerificationPolicy) =>
+				C.authenticateClientAttestationRequest(headers, { ...f.verifier, dpop });
+			for (const dpop of [
+				{ request, maxAgeSeconds: NaN },
+				{ request, allowedAlgorithms: [] },
+			]) {
+				const result = await check(dpop);
+				t.equal(!result.ok && result.error.code, C.FederationErrorCode.ServerError);
+				t.strictEqual(!result.ok && result.error.attestationError, undefined);
+			}
+			for (const [dpop, expected] of [
+				[{ request, allowedAlgorithms: ["RS256"] }, "invalid_dpop_proof"],
+				[{ request, expectedNonce: "new-nonce" }, "use_dpop_nonce"],
+			] as const) {
+				const result = await check(dpop);
+				t.equal(!result.ok && result.error.code, C.FederationErrorCode.InvalidRequest);
+				t.equal(!result.ok && result.error.attestationError, expected);
+			}
+		});
 		Q.test("server nonce window controls freshness and replay lifetime", async (t) => {
 			const f = await fixture();
+			const replayDeadlines: number[] = [];
 			const verify = (nonce: string) =>
 				nonce === "current"
 					? C.ok({ issuedAt: 1495, expiresAt: 1510 })
@@ -683,6 +709,12 @@ export default (Q: QUnit) => {
 				);
 				return C.authenticateClientAttestationRequest(headers, {
 					...f.verifier,
+					storage: replayStorage({
+						useJti: async (claim) => {
+							replayDeadlines.push(claim.expiresAt);
+							return true;
+						},
+					}),
 					proofMethod: "dpop_combined",
 					dpop,
 				});
@@ -715,6 +747,7 @@ export default (Q: QUnit) => {
 				value(await check({ nonce: "current", jti: "two" }, { request, freshness })).expiresAt,
 				1510,
 			);
+			t.deepEqual(replayDeadlines, [1505, 1510]);
 		});
 		Q.test(
 			"DPoP distinguishes unavailable replay storage and interrupted verification",

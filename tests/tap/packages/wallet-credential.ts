@@ -46,8 +46,9 @@ function adapter(fixture: Fixture, format = "dc+sd-jwt"): Adapter {
 	return {
 		inspect(credential) {
 			const { header, payload } = decodeCompactJws(credential);
+			if (typeof payload.iss !== "string") return undefined;
 			return {
-				issuerId: String(payload.iss),
+				issuerId: payload.iss,
 				format,
 				...(Array.isArray(header.trust_chain) ? { protectedTrustChain: header.trust_chain } : {}),
 			};
@@ -65,8 +66,9 @@ function adapter(fixture: Fixture, format = "dc+sd-jwt"): Adapter {
 				);
 				if (!verified.ok) continue;
 				const { header, payload } = verified.value;
+				if (typeof payload.iss !== "string") return undefined;
 				return {
-					issuerId: String(payload.iss),
+					issuerId: payload.iss,
 					signingKey: key,
 					algorithm: String(header.alg),
 					validUntil: typeof payload.exp === "number" ? payload.exp : null,
@@ -130,11 +132,25 @@ export default (QUnit: QUnit) => {
 
 		test("instance verification uses the bound host engine and configured anchors", async (assert) => {
 			const f = await walletFederation();
-			const instance = new CredentialVerifierRole({ trustAnchors: f.anchors, options: f.options });
+			const { engine, ...roleOptions } = f.options;
+			let verifications = 0;
+			const instance = new CredentialVerifierRole({
+				trustAnchors: f.anchors,
+				options: roleOptions,
+			});
 			await instance.initialize(
 				fixtureRoleContext(instance, {
 					entityId: f.ids.verifier,
-					crypto: FixtureCrypto.fromJWK(f.keys.verifier.privateKey),
+					crypto: {
+						...FixtureCrypto.fromJWK(f.keys.verifier.privateKey),
+						engine: {
+							...engine,
+							verify: (input) => {
+								verifications++;
+								return engine.verify(input);
+							},
+						},
+					},
 				}),
 			);
 			const jwt = await signCredential(f.ids.issuer, f.protocol.issuer.privateKey, chainFor(f));
@@ -145,9 +161,33 @@ export default (QUnit: QUnit) => {
 				}),
 				{ ok: true, value: { source: "embedded" } },
 			);
+			assert.true(verifications > 0, "the bound host authenticated the federation evidence");
 			assert.deepEqual(f.requests, []);
 		});
 
+		test("the JWT adapter requires a string issuer before and after authentication", async (t) => {
+			const f = await walletFederation();
+			const malformed = await signCredential(
+				f.ids.issuer,
+				f.protocol.issuer.privateKey,
+				undefined,
+				{ iss: [f.ids.issuer] },
+			);
+			const jwtAdapter = adapter(f);
+			t.false((await check(f, malformed)).ok);
+			t.deepEqual(f.requests, []);
+			// Supply a well-formed hint independently to exercise the authenticated receipt as well.
+			t.false(
+				(
+					await check(f, malformed, {
+						credentialAdapter: {
+							...jwtAdapter,
+							inspect: () => ({ issuerId: f.ids.issuer, format: "dc+sd-jwt" }),
+						},
+					})
+				).ok,
+			);
+		});
 		test("rejects unsupported issuers and formats before discovery", async (assert) => {
 			const f = await walletFederation();
 			const did = await signCredential("did:example:issuer", f.protocol.issuer.privateKey);
@@ -460,6 +500,19 @@ export default (QUnit: QUnit) => {
 				assert.propContains(
 					result,
 					allowed ? { ok: true } : { ok: false, error: { reason: "algorithm_disallowed" } },
+				);
+			}
+			for (const alg of [name, "another-proof"]) {
+				const labeled = await walletFederation({
+					issuerMetadata: { jwks: { keys: [{ ...published, alg }] } },
+				});
+				const result = await check(labeled, "example credential", {
+					credentialAdapter: proofAdapter,
+					allowedAlgorithms: [name],
+				});
+				assert.propContains(
+					result,
+					alg === name ? { ok: true } : { ok: false, error: { reason: "algorithm_disallowed" } },
 				);
 			}
 			const rsa = await generateSigningKey("RS256");

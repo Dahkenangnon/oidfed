@@ -137,6 +137,8 @@ export type AttestationStatusResult =
 			readonly kind: "checked";
 			readonly value: number;
 			readonly accepted: boolean;
+			/** Exclusive Unix expiry of the signed Status List Token, when present. */
+			readonly expiresAt?: number;
 			readonly source: "network" | "cache";
 	  }
 	| {
@@ -434,12 +436,22 @@ export function statusValidatorForSigner(
 		return undefined;
 	}
 
-	function decision(value: number, source: "network" | "cache"): AttestationStatusResult {
+	function decision(
+		value: number,
+		source: "network" | "cache",
+		expiresAt: number | undefined,
+	): AttestationStatusResult {
 		try {
 			const applicationSpecific = value === 3 || (value >= 12 && value <= 15);
 			const accepted =
 				value === 0 || (applicationSpecific && acceptApplicationStatus?.(value) === true);
-			return { kind: "checked", value, accepted, source };
+			return {
+				kind: "checked",
+				value,
+				accepted,
+				source,
+				...(expiresAt !== undefined && { expiresAt }),
+			};
 		} catch {
 			return invalid("status_policy");
 		}
@@ -704,7 +716,11 @@ export function statusValidatorForSigner(
 				const perByte = 8 / bits;
 				const byte = list.bytes[Math.floor(idx / perByte)];
 				if (byte === undefined) return invalid("index");
-				return decision((byte >>> ((idx % perByte) * bits)) & ((1 << bits) - 1), list.source);
+				return decision(
+					(byte >>> ((idx % perByte) * bits)) & ((1 << bits) - 1),
+					list.source,
+					list.claims.exp,
+				);
 			} catch (error) {
 				return input.signal?.aborted
 					? cancelled

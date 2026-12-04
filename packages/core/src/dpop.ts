@@ -179,9 +179,9 @@ export async function verifyDpopProof(
 					expectedNonce !== undefined ||
 					policy.maxAgeSeconds !== undefined))
 		)
-			return invalid("Invalid DPoP verification policy");
+			return operationalFailure("Invalid DPoP verification policy");
 		const algorithms = attestationAlgorithms(options, policy.allowedAlgorithms);
-		if (!algorithms.ok) return invalid(algorithms.error.description);
+		if (!algorithms.ok) return operationalFailure(algorithms.error.description);
 		const parsed = decodeApplicationJwt(jwt, options);
 		if (!parsed.ok) return invalid(parsed.error.description);
 		const { header, payload } = parsed.value;

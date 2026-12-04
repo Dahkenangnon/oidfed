@@ -859,7 +859,7 @@ for JWS or `{ formatSpecific: name }` for another proof scheme. Supply
 evidence used to verify it, or `null` when all of it has unlimited validity.
 For a format-specific proof, the adapter verifies that its algorithm supports
 the signing key. Oidfed checks the reported algorithm against any configured
-`allowedAlgorithms` list.
+`allowedAlgorithms` list and the published key’s `alg` when present.
 
 ## `FederatedCredentialError`
 
@@ -1587,7 +1587,7 @@ Fields (including inherited fields):
 |---|---|---|
 | `request` | `Readonly<Record<string, unknown>>` | Sanitized Request Object fields. client_metadata, iss, and payload trust_chain are removed; immediate-Superior query overrides also remove request query/scope fields. |
 | `effectiveQueries` | `readonly DcqlQuery[]` | Normalized effective DCQL query scenarios. Completion establishes federation context; the host still performs credential selection and presentation processing. |
-| `querySource` | `"superior_metadata" \| "verifier_metadata" \| "metadata_policy" \| "request"` | Origin of effective query scenarios: immediate-Superior metadata, verifier publication, metadata policy, or active request. |
+| `querySource` | `"superior_metadata" \| "verifier_metadata" \| "metadata_policy" \| "request"` | Origin of effective query scenarios: immediate-Superior metadata, verifier publication, metadata policy, or active request. For attested instances, filtering the active query against published constraints retains the request as its source. |
 | `verifierMetadata` | `Readonly<Record<string, unknown>>` | Validated, policy-resolved Credential Verifier metadata associated with this request. |
 | `trustChain` | `ValidatedTrustChain` | Completed verifier chain. Request expiration, freshness policy, and cancellation can invalidate request evidence before this chain expires. |
 
@@ -2061,6 +2061,11 @@ authorize the list signer. A list JWT may omit `iss`. When present, the callback
 receives the unverified issuer claim as a key selection hint. Return a public JWK
 Set for the authorized signer or `undefined` to decline trust.
 
+For Verifier Attestations the wallet supplies a same-provider resolver by default.
+It accepts a list with no `iss` or one whose `iss` equals the provider’s Entity ID.
+Use `attestationStatus.resolveSignerKeys` to authorize a delegated Status Issuer or issuer alias.
+The same policy authenticates cached and freshly retrieved lists.
+
 ```ts
 import { createAttestationStatusValidator } from "@oidfed/wallet";
 
@@ -2090,7 +2095,7 @@ if (attestation.status !== undefined) {
 
 `AttestationStatusCheck` carries the claim, attester ID, optional cancellation
 signal, and optional `offline` flag. A `checked` result includes the authenticated
-numeric value, the `accepted` decision, and its source. Reject the attestation if
+numeric value, the `accepted` decision, its source, and `expiresAt` when the signed list has an `exp` claim. This exclusive Unix timestamp also bounds request completion and subsequent redirect validation. Reject the attestation if
 `accepted` is false. The validator accepts VALID and always rejects INVALID and
 SUSPENDED. A Trust Framework can supply `acceptApplicationStatus` for the values
 reserved for applications. An unknown or unconfigured value is rejected.

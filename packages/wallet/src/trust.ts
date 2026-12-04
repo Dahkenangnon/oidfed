@@ -251,7 +251,8 @@ export function roleMetadata(
 }
 
 /**
- * In hint mode, prefer caller evidence and try discovery after an unusable hint.
+ * Malformed or oversized embedded input fails before discovery. For an admissible hint,
+ * prefer caller evidence and try discovery if the hint cannot establish trust.
  * Wallet draft 06 §8.4 requires checking a present chain. Strict mode uses that
  * evidence exclusively when present. The offline option controls network access.
  */
@@ -286,8 +287,11 @@ async function* candidateAttempts(
 	yield await candidates(id, anchors, options);
 }
 
+/** A terminal failure applies to the signed request regardless of which path is tried. */
+export type PathResult<T> = Result<T> & { readonly terminal?: true };
+
 interface WalletPathEvidence extends EmbeddedChainEvidence {
-	readonly accept?: (entity: TrustedWalletEntity) => Result<true>;
+	readonly accept?: (entity: TrustedWalletEntity) => PathResult<true> | Promise<PathResult<true>>;
 }
 
 interface TrustedPath {
@@ -305,7 +309,7 @@ async function* trustedPaths(
 	anchors: TrustAnchorSet,
 	options: WalletTrustOptions,
 	evidence?: WalletPathEvidence,
-): AsyncGenerator<Result<TrustedPath>> {
+): AsyncGenerator<PathResult<TrustedPath>> {
 	safeLogger(options?.logger)?.debug("Validating wallet federation trusted entity evidence");
 
 	let yielded = false;
@@ -336,8 +340,16 @@ async function* trustedPaths(
 				return;
 			}
 			const entity = { entityId: id, metadata: metadata.value, trustChain: checked.chain };
-			const accepted = evidence?.accept?.(entity);
+			const accepted = evidence?.accept && (await evidence.accept(entity));
+			if (operationExhausted(options)) {
+				yield failure("Wallet operation cancelled or exhausted its fetch budget");
+				return;
+			}
 			if (accepted && !accepted.ok) {
+				if (accepted.terminal) {
+					yield accepted;
+					return;
+				}
 				last = accepted.error.description;
 				continue;
 			}
@@ -390,7 +402,7 @@ export async function trustedPath(
 	anchors: TrustAnchorSet,
 	options: WalletTrustOptions,
 	evidence?: WalletPathEvidence,
-): Promise<Result<TrustedPath>> {
+): Promise<PathResult<TrustedPath>> {
 	for await (const candidate of trustedPaths(type, id, anchors, options, evidence))
 		return candidate;
 	return failure("No valid wallet trust chain");

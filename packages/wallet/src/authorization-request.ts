@@ -36,6 +36,7 @@ import {
 import {
 	failure,
 	operationExhausted,
+	type PathResult,
 	prepareVerifier,
 	prepareVerifierCandidates,
 	protocolKeys,
@@ -45,7 +46,6 @@ import {
 } from "./trust.js";
 
 import {
-	type AttestedRequestResult,
 	inspectInstanceAttestation,
 	instancePrefix,
 	instanceSignerMatches,
@@ -186,7 +186,7 @@ const outerSchema = z.object({
 		}, "Request URI must use HTTPS without userinfo")
 		.optional(),
 	request_uri_method: z.enum(["get", "post"]).optional(),
-	request: z.string().optional(),
+	request: z.string().min(1).optional(),
 });
 const requestSchema = z.looseObject({
 	client_id: z.string().min(1),
@@ -270,7 +270,7 @@ export async function prepareRequest(
 	if (!attested && !outer.client_id.startsWith("openid_federation:"))
 		return failure("A supported federation client identifier is required");
 	if (
-		(outer.request && outer.request_uri) ||
+		(outer.request !== undefined && outer.request_uri !== undefined) ||
 		(outer.request_uri_method !== undefined && !outer.request_uri)
 	)
 		return failure("Invalid request delivery parameters");
@@ -577,7 +577,7 @@ async function completeRequestCandidate(
 	prepared: PreparedAuthorizationRequest,
 	jwt: string,
 	context: AuthorizationRequestContext = {},
-): Promise<AttestedRequestResult<ValidatedWalletRequest>> {
+): Promise<PathResult<ValidatedWalletRequest>> {
 	safeLogger(preparations.get(prepared)?.options.logger)?.debug(
 		"Completing federation validation of an OpenID4VP Authorization Request",
 	);
@@ -698,6 +698,15 @@ async function completeRequestCandidate(
 	const published = (metadata.value.dcql_queries as DcqlQuery[] | undefined)?.map(
 		normalizeReceivedDcqlQuery,
 	);
+	const publishedQueries =
+		saved.chain.statements[0]?.payload.metadata?.openid_credential_verifier?.dcql_queries;
+	let querySource: ValidatedWalletRequest["querySource"] = superiorOverridesQuery
+		? "superior_metadata"
+		: published
+			? publishedQueries !== undefined
+				? "verifier_metadata"
+				: "metadata_policy"
+			: "request";
 	let queries = published ?? requested;
 	if (attestation && queries) {
 		// A superior override replaces the request with federation-managed scenarios (§7.1.1).
@@ -712,6 +721,7 @@ async function completeRequestCandidate(
 		);
 		if (!constrained.ok) return constrained;
 		queries = constrained.value;
+		if (requested) querySource = "request";
 	}
 	if (!queries) return failure("Superior DCQL metadata did not produce an effective query");
 	const supported = checkQueryFormats(requested ?? queries, metadata.value);
@@ -747,15 +757,6 @@ async function completeRequestCandidate(
 		delete safeRequest.dcql_queries;
 		delete safeRequest.scope;
 	}
-	const publishedQueries =
-		saved.chain.statements[0]?.payload.metadata?.openid_credential_verifier?.dcql_queries;
-	const querySource = superiorOverridesQuery
-		? "superior_metadata"
-		: metadata.value.dcql_queries !== undefined
-			? publishedQueries !== undefined
-				? "verifier_metadata"
-				: "metadata_policy"
-			: "request";
 	if (saved.options.queryPolicy) {
 		const accepted = await invokeVerificationPolicy(
 			saved.options.queryPolicy,
@@ -765,15 +766,21 @@ async function completeRequestCandidate(
 		);
 		if (!accepted.ok) return accepted;
 	}
+	const statusExpiry =
+		attestation?.status?.kind === "checked" ? attestation.status.expiresAt : undefined;
+	const now = nowSeconds(saved.options.clock);
+	if (statusExpiry !== undefined && statusExpiry <= now)
+		return { ...failure("Verifier Attestation status evidence has expired"), terminal: true };
 	const expiresAt = Math.min(
 		completed.value.expiresAt,
 		deadline.value,
+		statusExpiry ?? Infinity,
 		attestation?.provider.trustChain.expiresAt ?? Infinity,
 		attestation
 			? attestation.claims.exp + (saved.options.clockSkewSeconds ?? DEFAULT_CLOCK_SKEW_SECONDS)
 			: Infinity,
 	);
-	if (saved.options.signal?.aborted || expiresAt <= nowSeconds(saved.options.clock))
+	if (saved.options.signal?.aborted || expiresAt <= now)
 		return failure("Request validation expired or was cancelled");
 	const result: ValidatedWalletRequest = {
 		request: safeRequest,

@@ -76,18 +76,21 @@ export default function walletStatusTests(QUnit: QUnit) {
 				value: 1,
 				accepted: false,
 				source: "network",
+				expiresAt: 200,
 			});
 			assert.deepEqual(await checker.check({ status: reference(1), attesterId }), {
 				kind: "checked",
 				value: 0,
 				accepted: true,
 				source: "network",
+				expiresAt: 200,
 			});
 			assert.deepEqual(await checker.check({ status: reference(15), attesterId }), {
 				kind: "checked",
 				value: 1,
 				accepted: false,
 				source: "network",
+				expiresAt: 200,
 			});
 			assert.deepEqual(await checker.check({ status: reference(16), attesterId }), {
 				kind: "invalid",
@@ -101,9 +104,12 @@ export default function walletStatusTests(QUnit: QUnit) {
 				token = await jwt({ status_list: { bits, lst: "eNrbuRgAAhcBXQ" } });
 				assert.deepEqual(
 					await checker.check({ status: reference(bits === 8 ? 0 : 1), attesterId }),
-					{ kind: "checked", value: expected, accepted: false, source: "network" },
+					{ kind: "checked", value: expected, accepted: false, source: "network", expiresAt: 200 },
 				);
 			}
+			token = await jwt({ exp: undefined });
+			const result = await checker.check({ status: reference(1), attesterId });
+			assert.deepEqual(result, { kind: "checked", value: 0, accepted: true, source: "network" });
 		});
 
 		QUnit.test("authenticates every cache hit and scopes it to the attester", async (assert) => {

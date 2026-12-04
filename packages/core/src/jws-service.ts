@@ -135,15 +135,8 @@ export class JwsService {
 			)
 				return failure(InternalErrorCode.SignatureInvalid, "Missing or invalid kid header");
 			let attempted = 0;
-			for (const key of jwks.keys as readonly Jwk[]) {
+			for (const key of verificationCandidates(jwks.keys, header.kid, profile.keyId)) {
 				if (!JWKSchema.safeParse(key).success) continue;
-				if (
-					header.kid !== undefined &&
-					key.kid !== header.kid &&
-					!(profile.keyId === "allow-unidentified-keys" && key.kid === undefined) &&
-					!(profile.keyId === "confirmation-key" && jwks.keys.length === 1 && key.kid === undefined)
-				)
-					continue;
 				let publicKey: Jwk;
 				try {
 					publicKey = toPublicJwk(
@@ -224,6 +217,29 @@ export class JwsService {
 		}
 	}
 }
+/** Try named keys first so an unlabelled fallback cannot exhaust the shared verification budget. */
+function* verificationCandidates(
+	keys: readonly Jwk[],
+	kid: string | undefined,
+	policy: JwtVerificationProfile["keyId"],
+) {
+	if (kid === undefined) {
+		yield* keys;
+		return;
+	}
+	for (const key of keys) {
+		if (key?.kid === kid) yield key;
+	}
+	if (
+		policy === "allow-unidentified-keys" ||
+		(policy === "confirmation-key" && keys.length === 1)
+	) {
+		for (const key of keys) {
+			if (key?.kid === undefined) yield key;
+		}
+	}
+}
+
 function failure(
 	code: FederationError["code"],
 	description: string,

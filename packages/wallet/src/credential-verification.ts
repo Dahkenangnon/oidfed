@@ -153,9 +153,6 @@ function issuerSigningKeys(
 			const publicKey = assertPublicJwk(key, options.algorithmRegistry);
 			if (publicKey.use !== undefined && publicKey.use !== "sig") continue;
 			if (publicKey.key_ops !== undefined && !publicKey.key_ops.includes("verify")) continue;
-			if (publicKey.alg !== undefined) {
-				assertVerificationKey(publicKey, publicKey.alg, options.algorithmRegistry);
-			}
 			keys.push(publicKey);
 		} catch {
 			// Keys unavailable to this application's signing algorithms are not candidates.
@@ -191,8 +188,8 @@ function permitsAlgorithm(
 		return false;
 	const name = typeof algorithm === "string" ? algorithm : algorithm.formatSpecific;
 	if (options.allowedAlgorithms && !options.allowedAlgorithms.includes(name)) return false;
-	// The format adapter verifies key compatibility for non-JOSE proofs on keys without an alg.
-	if (typeof algorithm !== "string" && key.alg === undefined) return true;
+	// The adapter checks proof compatibility for its own format. Respect the issuer’s algorithm binding.
+	if (typeof algorithm !== "string") return key.alg === undefined || key.alg === name;
 	try {
 		assertVerificationKey(key, name, options.algorithmRegistry);
 		return true;

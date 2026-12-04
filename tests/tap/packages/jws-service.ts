@@ -706,6 +706,36 @@ export default async function register(qunit: QUnit) {
 			);
 		});
 		qunit.test(
+			"named verification keys precede unlabelled fallback under a single budget",
+			async (a) => {
+				const token = await service.signJwt(entry, payload, { typ: "JWT" });
+				const other = await generateSigningKey();
+				const { kid: _otherKid, ...otherMaterial } = other.publicKey;
+				const { kid, ...signerMaterial } = f.publicJwk;
+				const limited = new JwsService({
+					engine,
+					clock: { now: () => 1500 },
+					maxVerificationCandidates: 1,
+				});
+				const profile = { typ: "any", keyId: "allow-unidentified-keys" } as const;
+				for (const keys of [
+					[otherMaterial, f.publicJwk],
+					[f.publicJwk, otherMaterial],
+				]) {
+					a.true((await limited.verifyJwt(token, { keys }, profile)).ok);
+				}
+				const keys = [signerMaterial, { ...otherMaterial, kid }];
+				a.false(
+					(await limited.verifyJwt(token, { keys }, profile)).ok,
+					"an attempted named key consumes the shared budget",
+				);
+				a.true(
+					(await service.verifyJwt(token, { keys }, profile)).ok,
+					"the unlabelled signing key can still verify",
+				);
+			},
+		);
+		qunit.test(
 			"duplicate identifiers try eligible candidates within a resource budget",
 			async (a) => {
 				const wrong = { ...f.publicJwk, x: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA" };

@@ -31,18 +31,21 @@ function unwrap<T>(result: Result<T>): T {
 export async function tokenRequestHeaders(
   attestationJwt: string, clientKey: KeyringEntry, engine: FederationOptions["engine"],
   method: "attestation_pop_jwt" | "dpop_combined",
+  freshness: { challenge?: string; nonce?: string } = {},
 ) {
   const profile = { engine, profile: "draft-12" } as const;
   const audience = "https://as.example";
   if (method === "attestation_pop_jwt") {
     // The dedicated proof identifies the AS by its issuer identifier.
-    const popJwt = unwrap(await createClientAttestationProof({ audience }, clientKey, profile));
+    const proof = freshness.challenge === undefined ? { audience } : { audience, challenge: freshness.challenge };
+    const popJwt = unwrap(await createClientAttestationProof(proof, clientKey, profile));
     return unwrap(createClientAttestationRequestHeaders({ attestationJwt, popJwt }));
   }
 
   // The combined proof signs the HTTP method and URI using the same client key.
   const request = { endpoint: "authorization-server", method: "POST", url: audience + "/token" } as const;
-  const dpopJwt = unwrap(await createDpopProof(request, clientKey, { engine }));
+  const proofOptions = freshness.nonce === undefined ? { engine } : { engine, nonce: freshness.nonce };
+  const dpopJwt = unwrap(await createDpopProof(request, clientKey, proofOptions));
   return unwrap(createClientAttestationRequestHeaders({ proofMethod: method, attestationJwt, dpopJwt }));
 }
 ```
@@ -66,11 +69,10 @@ export async function authenticateTokenRequest(
   const audience = "https://as.example";
   const request = { endpoint: "authorization-server", method: "POST", url: audience + "/token" } as const;
   const policy = { ...receiver, profile: "draft-12", audience } as const;
-  const result = await authenticateClientAttestationRequest(headers, method === "dpop_combined"
+  // Return the structured error so the route can send the corresponding protocol response.
+  return authenticateClientAttestationRequest(headers, method === "dpop_combined"
     ? { ...policy, proofMethod: method, dpop: { request } }
     : { ...policy, ...(independentDpop ? { dpop: { request } } : {}) });
-  if (!result.ok) throw new Error(result.error.description);
-  return result.value;
 }
 
 // Save this binding with the refresh token at issuance.

@@ -118,11 +118,18 @@ async function secondPath(
 	};
 }
 
-function signStatus(signer: SigningEntryFixture, uri: string, list: string, kid?: string) {
+function signStatus(
+	signer: SigningEntryFixture,
+	uri: string,
+	list: string,
+	kid?: string,
+	iss?: string,
+) {
 	return signer.signJwt(
 		new TextEncoder().encode(
 			JSON.stringify({
 				sub: uri,
+				iss,
 				iat: 1500,
 				exp: 1700,
 				status_list: { bits: 1, lst: list },
@@ -240,26 +247,17 @@ export default (QUnit: QUnit) => {
 		test("status checks use provider protocol keys and distinguish revoked from unavailable", async (t) => {
 			const { f, issuer, issue, sign, validate } = await setup();
 			const uri = "https://provider.example/status";
-			const cache = { store: atomicCache(f.clock).store, scope: "verifier-instances" };
+			const list = await signStatus(issuer, uri, "eNpjAgAAAwAD");
+			f.routes.set(
+				uri,
+				() => new Response(list, { headers: { "content-type": "application/statuslist+jwt" } }),
+			);
 			for (const idx of [0, 1]) {
+				const cache = { store: atomicCache(f.clock).store, scope: "verifier-instances" };
 				const request = value(
 					await sign(value(await issue({ status: { status_list: { idx, uri } } }))),
 				);
-				const list = await issuer.signJwt(
-					new TextEncoder().encode(
-						JSON.stringify({
-							sub: uri,
-							iat: 1500,
-							exp: 1700,
-							status_list: { bits: 1, lst: "eNpjAgAAAwAD" },
-						}),
-					),
-					{ typ: "statuslist+jwt", alg: "ES256" },
-				);
-				f.routes.set(
-					uri,
-					() => new Response(list, { headers: { "content-type": "application/statuslist+jwt" } }),
-				);
+				const before = f.requests.length;
 				t.equal(
 					(
 						await validate(request, {
@@ -269,6 +267,7 @@ export default (QUnit: QUnit) => {
 					).ok,
 					idx === 0,
 				);
+				t.deepEqual(f.requests.slice(before), [uri], "retrieve the list once");
 				const reads = f.requests.length;
 				const cached = await validate(request, { attestationStatus: { cache } });
 				t.equal(cached.ok, idx === 0);
@@ -279,6 +278,224 @@ export default (QUnit: QUnit) => {
 				t.true((await validate(request, { attestationStatus: { allowUnavailable: true } })).ok);
 			}
 			t.false((await issue({ status: { status_list: { uri, idx: -1 } } })).ok);
+		});
+		test("checked list expiry bounds callbacks, final selection, and redirect validation", async (t) => {
+			const { f, issuer, issue, sign, validate } = await setup();
+			const uri = "https://provider.example/status";
+			const list = await signStatus(issuer, uri, "eNpjAgAAAwAD");
+			f.routes.set(
+				uri,
+				() => new Response(list, { headers: { "content-type": "application/statuslist+jwt" } }),
+			);
+			const request = value(
+				await sign(value(await issue({ status: { status_list: { idx: 0, uri } } }))),
+			);
+			const attestationStatus = {
+				cache: { store: atomicCache(f.clock).store, scope: "expiry" },
+				allowUnavailable: true,
+			};
+			const checked = value(
+				await validate(request, {
+					offline: false,
+					attestationStatus,
+					queryPolicy: () => {
+						f.setTime(1699);
+						return true;
+					},
+				}),
+			);
+			t.propContains(checked.verifierAttestation?.status, { source: "network", expiresAt: 1700 });
+			t.true(Verifier.validateResponseRedirect(checked, `${f.ids.verifier}/done`).ok);
+			f.setTime(1700);
+			t.false(Verifier.validateResponseRedirect(checked, `${f.ids.verifier}/done`).ok);
+			for (const expireDuring of ["policy", "selection"]) {
+				f.setTime(1699);
+				let policyRan = false;
+				const cached = await validate(request, {
+					attestationStatus,
+					queryPolicy: () => {
+						policyRan = true;
+						if (expireDuring === "policy") f.setTime(1700);
+						return true;
+					},
+					chainSelection: (chains) => {
+						if (policyRan && expireDuring === "selection") f.setTime(1700);
+						return chains[0]!;
+					},
+				});
+				t.true(policyRan);
+				t.false(cached.ok, expireDuring);
+			}
+			t.deepEqual(f.requests, [uri]);
+		});
+		test("the built-in signer policy binds a present list issuer on retrieval and cache reuse", async (t) => {
+			const { f, provider, issuer, issue, sign, validate } = await setup();
+			const uri = `${provider}/status`;
+			const jwt = value(
+				await sign(value(await issue({ status: { status_list: { uri, idx: 0 } } }))),
+			);
+			for (const iss of [undefined, provider, "https://status-issuer.example"]) {
+				const list = await signStatus(issuer, uri, "eNpjAgAAAwAD", undefined, iss);
+				f.routes.set(
+					uri,
+					() => new Response(list, { headers: { "content-type": "application/statuslist+jwt" } }),
+				);
+				const cache = { store: atomicCache(f.clock).store, scope: "test-provider" };
+				const allowed = iss === undefined || iss === provider;
+				const attestationStatus = { cache, allowUnavailable: true };
+				t.equal((await validate(jwt, { offline: false, attestationStatus })).ok, allowed);
+				if (!allowed) {
+					let reads = 0;
+					f.routes.set(uri, () =>
+						++reads === 1
+							? new Response(list, { headers: { "content-type": "application/statuslist+jwt" } })
+							: new Response(null, { status: 503 }),
+					);
+					t.false((await validate(jwt, { offline: false, attestationStatus })).ok);
+					t.equal(reads, 1, "a rejected signer never retries as an unavailable list");
+					f.routes.set(
+						uri,
+						() => new Response(list, { headers: { "content-type": "application/statuslist+jwt" } }),
+					);
+					const delegated = await validate(jwt, {
+						offline: false,
+						attestationStatus: {
+							cache,
+							resolveSignerKeys: ({ attesterId, statusIssuer, listUri }) =>
+								attesterId === provider && statusIssuer === iss && listUri === uri
+									? { keys: [issuer.signer.publicJwk] }
+									: undefined,
+						},
+					});
+					t.true(delegated.ok, "framework explicitly authorizes the separate issuer");
+				}
+				const reads = f.requests.length;
+				t.equal(
+					(await validate(jwt, { attestationStatus })).ok,
+					allowed,
+					"cached token is authenticated against the active policy",
+				);
+				t.equal(f.requests.length, reads);
+			}
+		});
+
+		test("attestation dates reject before provider discovery with the configured skew", async (t) => {
+			const { f, issuer, provider, params, instance, client, validate } = await setup();
+			for (const embedded of [true, false]) {
+				for (const [dates, accepted] of [
+					[{ exp: 1490 }, false],
+					[{ exp: 1491 }, true],
+					[{ nbf: 1510 }, true],
+					[{ nbf: 1511 }, false],
+				] as const) {
+					const token = await issuer.signJwt(
+						new TextEncoder().encode(JSON.stringify({ iss: provider, ...params, ...dates })),
+						{
+							alg: "ES256",
+							typ: "verifier-attestation+jwt",
+							...(embedded ? { trust_chain: f.chains.get(provider) } : {}),
+						},
+					);
+					const request = await instance.signJwt(
+						new TextEncoder().encode(JSON.stringify({ ...f.requestPayload, client_id: client })),
+						{
+							alg: "ES256",
+							typ: "oauth-authz-req+jwt",
+							jwt: token,
+							trust_chain: f.chains.get(f.ids.verifier),
+						},
+					);
+					f.requests.length = 0;
+					const result = await validate(request, { offline: false, clockSkewSeconds: 10 });
+					t.equal(result.ok, accepted);
+					if (!accepted) t.deepEqual(f.requests, [], "a time failure never starts discovery");
+				}
+			}
+		});
+
+		test("expiry during the provider signature check ends verification without discovery", async (t) => {
+			const { f, issue, sign, validate, issuer } = await setup();
+			const request = value(await sign(value(await issue())));
+			let providerChecks = 0;
+			const result = await validate(request, {
+				offline: false,
+				engine: {
+					...f.options.engine,
+					async verify(input) {
+						const valid = await f.options.engine.verify(input);
+						if (input.key.kid === issuer.signer.publicJwk.kid) {
+							providerChecks++;
+							f.setTime(1800);
+						}
+						return valid;
+					},
+				},
+			});
+			t.false(result.ok);
+			t.equal(providerChecks, 1);
+			t.deepEqual(f.requests, []);
+		});
+		test("provider chain selection sees only paths which authenticate the signed attestation", async (t) => {
+			for (const alternateFirst of [true, false]) {
+				const { f, params, provider, sign, client } = await setup();
+				const alternateKey = new SigningEntryFixture(f.protocol.verifier.privateKey);
+				const alternate = await secondPath(
+					f,
+					"provider",
+					{
+						openid_credential_verifier_provider: {
+							jwks: { keys: [alternateKey.signer.publicJwk] },
+						},
+					},
+					alternateFirst,
+				);
+				for (const hint of [true, false]) {
+					const signed = await alternateKey.signJwt(
+						new TextEncoder().encode(JSON.stringify({ iss: provider, ...params })),
+						{
+							alg: "ES256",
+							typ: "verifier-attestation+jwt",
+							...(hint ? { trust_chain: f.chains.get(provider) } : {}),
+						},
+					);
+					const request = value(await sign(signed));
+					const seen: string[][] = [];
+					const options: AuthorizationRequestOptions = {
+						...f.options,
+						entityChains: new Map(),
+						chainSelection: (chains) => {
+							if (chains[0]?.entityId === provider) seen.push(chains.map((c) => c.trustAnchorId));
+							return chains[0]!;
+						},
+					};
+					async function verify(extra: Partial<AuthorizationRequestOptions>) {
+						const handle = await Verifier.prepareAuthorizationRequest(
+							{ client_id: client, request },
+							alternate.anchors,
+							{ ...options, ...extra },
+						);
+						return handle.ok
+							? Verifier.completeAuthorizationRequest(handle.value, request)
+							: handle;
+					}
+					f.requests.length = 0;
+					t.false((await verify({ offline: true })).ok);
+					t.deepEqual(f.requests, []);
+					t.false(
+						(await verify({ entityChains: f.chains })).ok,
+						"caller evidence remains authoritative",
+					);
+					t.deepEqual(seen, [], "the stale provider path cannot reach the selector");
+					t.true((await verify({})).ok);
+					t.deepEqual(seen, [[alternate.anchor]]);
+					seen.length = 0;
+					t.false((await verify({ maxTotalFetches: 1 })).ok);
+					t.deepEqual(seen, [], "partial discovery cannot select a provider");
+					const cancelled = new AbortController();
+					cancelled.abort();
+					t.false((await verify({ signal: cancelled.signal })).ok);
+				}
+			}
 		});
 		test("an authenticated status refusal ends path selection and online fallback", async (t) => {
 			const { f, issue, sign, client, instance, issuer, validate } = await setup();
@@ -508,6 +725,63 @@ export default (QUnit: QUnit) => {
 				).ok,
 			);
 		});
+		test("rejects empty inline requests before discovery", async (t) => {
+			const { f, client } = await setup();
+			for (const delivery of [{}, { request_uri: `${f.ids.verifier}/request` }]) {
+				const prepared = await Verifier.prepareAuthorizationRequest(
+					{ client_id: client, request: "", ...delivery },
+					f.anchors,
+					{ ...f.options, entityChains: new Map() },
+				);
+				t.propContains(prepared, {
+					ok: false,
+					error: { description: "Invalid authorization request parameter: request" },
+				});
+			}
+			t.deepEqual(f.requests, []);
+		});
+		test("the rebound verifier path must authorize the original retrieval URI", async (t) => {
+			const { f, issue, client, instance } = await setup();
+			const attestation = value(await issue());
+			const uri = `${f.ids.verifier}/request`;
+			for (const registered of [false, true]) {
+				const alternate = await secondPath(
+					f,
+					"verifier",
+					{
+						openid_credential_verifier: {
+							credential_verifier_providers: [f.ids.provider],
+							request_uris: [registered ? uri : `${f.ids.verifier}/other`],
+						},
+					},
+					false,
+				);
+				const prepared = value(
+					await Verifier.prepareAuthorizationRequest(
+						{ client_id: client, request_uri: uri },
+						alternate.anchors,
+						{ ...f.options, offline: true },
+					),
+				);
+				const jwt = await instance.signJwt(
+					new TextEncoder().encode(JSON.stringify({ ...f.requestPayload, client_id: client })),
+					{
+						alg: "ES256",
+						typ: "oauth-authz-req+jwt",
+						jwt: attestation,
+						trust_chain: alternate.chain,
+					},
+				);
+				const result = await Verifier.completeAuthorizationRequest(prepared, jwt);
+				t.propContains(
+					result,
+					registered
+						? { ok: true, value: { trustChain: { trustAnchorId: alternate.anchor } } }
+						: { ok: false, error: { description: "Endpoint is not registered in request_uris" } },
+				);
+			}
+			t.deepEqual(f.requests, []);
+		});
 		test("revalidates the retrieved verifier chain and request URI, including online discovery after a bad hint", async (t) => {
 			const { f, issue, client, instance } = await setup();
 			const attestation = value(await issue());
@@ -640,16 +914,16 @@ export default (QUnit: QUnit) => {
 			};
 			t.false((await check({})).ok, "attestation alone cannot authorize the query");
 			const visited: string[] = [];
-			t.true(
-				(
-					await check({
-						allowsAttestedQuery: ({ allowed }) => {
-							visited.push(allowed[0]!.credentials[0]!.id);
-							return true;
-						},
-					})
-				).ok,
+			const refined = value(
+				await check({
+					allowsAttestedQuery: ({ allowed }) => {
+						visited.push(allowed[0]!.credentials[0]!.id);
+						return true;
+					},
+				}),
 			);
+			t.equal(refined.querySource, "request");
+			t.deepEqual(refined.effectiveQueries, [query]);
 			t.deepEqual(visited, ["identity", "alternate"]);
 			t.false(
 				(
