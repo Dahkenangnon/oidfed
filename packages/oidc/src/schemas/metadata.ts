@@ -10,6 +10,9 @@
  */
 
 import {
+	AttestationServerMetadataSchema,
+	ClientAttestationMetadataSchema,
+	checkAttestationServerMetadata,
 	type FederationEntityMetadataSchema,
 	type FederationMetadata,
 	MetadataJWKSetSchema,
@@ -258,6 +261,7 @@ function clientRequirements(
  * OpenID Federation 1.0 Section 5.1/5.2 federation-specific parameters.
  */
 const OpenIDRelyingPartyMetadataShape = {
+	...ClientAttestationMetadataSchema.shape,
 	...ClientExtensionShape,
 	...ChoiceShape,
 	frontchannel_logout_uri: httpsUrlNoFragment.optional(),
@@ -626,13 +630,7 @@ const OAuthResourceMetadataShape = {
 		.array(z.string())
 		.refine((values) => !values.includes("none"), "none MUST NOT be used")
 		.optional(),
-	dpop_signing_alg_values_supported: z
-		.array(z.string())
-		.refine(
-			(values) => !values.some((value) => ["none", "HS256", "HS384", "HS512"].includes(value)),
-			"DPoP requires asymmetric signing algorithms",
-		)
-		.optional(),
+	...AttestationServerMetadataSchema.shape,
 	scopes_supported: z.array(z.string()).optional(),
 	jwks_uri: httpsUrlNoFragment.optional(),
 	jwks: z.looseObject(MetadataJWKSetSchema.shape).optional(),
@@ -643,10 +641,12 @@ const OAuthResourceMetadataShape = {
 	organization_identifier: z.string().optional(),
 };
 const OAuthResourceMetadataSchema = z.looseObject(OAuthResourceMetadataShape);
-export const OAuthResourceDocumentMetadataSchema = z.looseObject({
-	...OAuthResourceMetadataShape,
-	resource: httpsUrlNoFragment,
-});
+export const OAuthResourceDocumentMetadataSchema = z
+	.looseObject({
+		...OAuthResourceMetadataShape,
+		resource: httpsUrlNoFragment,
+	})
+	.superRefine(checkAttestationServerMetadata);
 
 export type OAuthResourceMetadata = z.infer<typeof OAuthResourceMetadataSchema>;
 
@@ -658,7 +658,10 @@ export const effectiveRoleSchemas = {
 	oauth_client: (options?: MetadataValidationOptions) =>
 		withMetadataJwkUse(OAuthClientMetadataSchema, options),
 	oauth_resource: (options?: MetadataValidationOptions) =>
-		withMetadataJwkUse(OAuthResourceMetadataSchema, options),
+		withMetadataJwkUse(
+			OAuthResourceMetadataSchema.superRefine(checkAttestationServerMetadata),
+			options,
+		),
 };
 export const publicationRoleSchemas = {
 	openid_relying_party: (options?: MetadataValidationOptions) =>

@@ -66,6 +66,15 @@ export async function performFetch(
 	url: string,
 	options: PerformFetchOptions,
 ): Promise<Result<string, FederationError>> {
+	const response = await performFetchWithHeaders(url, options);
+	return response.ok ? ok(response.value.body) : response;
+}
+
+/** Preserve response fields for protocols that deliver a nonce alongside the response body. */
+export async function performFetchWithHeaders(
+	url: string,
+	options: PerformFetchOptions,
+): Promise<Result<{ body: string; headers: Headers }, FederationError>> {
 	if (options?.offline) {
 		safeLogger(options.logger)?.warn(
 			"Supply the missing federation evidence or protocol keys for offline trust evaluation",
@@ -244,7 +253,7 @@ export async function performFetch(
 				),
 			);
 		const body = await readResponseBody(response, maxResponseBytes, controller.signal);
-		return ok(body);
+		return ok({ body, headers: response.headers });
 	} catch (cause) {
 		if (
 			controller.signal.aborted ||

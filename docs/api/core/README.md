@@ -1,5 +1,7 @@
 # `@oidfed/core` API
 
+For OAuth Client Attestation, see [profile selection, proof methods and request verification](authentication.md#choose-a-client-attestation-profile).
+
 Every entry below is exported from `@oidfed/core`; there are no public subpath imports. Class entries cover constructors and library-defined public members. Standard `Error` inheritance is noted beside error classes.
 
 Signatures preserve optional and read-only declarations. An optional property is marked with `?`; `undefined` is included in its declared type only when the source allows it explicitly. Schema field tables describe parsed output, which can differ from raw input. Parsing, decoding, signature verification, and establishing trust are separate steps; each entry states which work it performs.

@@ -2,11 +2,112 @@
 
 Choose endpoint authentication independently from application sessions. Private-key JWT assertions, Client Attestation proofs, challenge storage, and custom method handlers have different trust inputs. Supply the responder's Entity Identifier as the audience; an endpoint URL is not a replacement.
 
+## Choose a Client Attestation profile
+
+Existing callers use OAuth draft 07. Pass `profile: "draft-12"` to issue an attestation with a required `iat` and authenticate it with `authenticateClientAttestationRequest`. The host chooses the profile and proof method using the peer's metadata. A failed verification ends that request. The concatenated serialization belongs to draft 07. [OAuth Client Attestation draft 12, §§4–7](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-12#section-4)
+
+For the same token request, an Authorization Server can advertise either or both methods.
+
+| Token authentication method | Request headers | Proof key |
+|---|---|---|
+| `attest_jwt_client_auth` | `OAuth-Client-Attestation` and `OAuth-Client-Attestation-PoP` | The dedicated JWT uses the attested client key. An additional `DPoP` header uses its own configured DPoP verification policy. |
+| `attest_jwt_client_auth_dpop` | `OAuth-Client-Attestation` and `DPoP` | A single request-bound DPoP proof uses the attested client key. |
+
+The example assumes the client already holds an attestation and its matching signing key. Create a fresh proof each time.
+
+<!-- oidfed-example -->
+```typescript
+import {
+  createClientAttestationProof, createClientAttestationRequestHeaders, createDpopProof,
+  type FederationOptions, type Result,
+} from "@oidfed/core";
+import type { KeyringEntry } from "@oidfed/crypto";
+
+function unwrap<T>(result: Result<T>): T {
+  if (!result.ok) throw new Error(result.error.description);
+  return result.value;
+}
+
+export async function tokenRequestHeaders(
+  attestationJwt: string, clientKey: KeyringEntry, engine: FederationOptions["engine"],
+  method: "attestation_pop_jwt" | "dpop_combined",
+) {
+  const profile = { engine, profile: "draft-12" } as const;
+  const audience = "https://as.example";
+  if (method === "attestation_pop_jwt") {
+    // The dedicated proof identifies the AS by its issuer identifier.
+    const popJwt = unwrap(await createClientAttestationProof({ audience }, clientKey, profile));
+    return unwrap(createClientAttestationRequestHeaders({ attestationJwt, popJwt }));
+  }
+
+  // The combined proof signs the HTTP method and URI using the same client key.
+  const request = { endpoint: "authorization-server", method: "POST", url: audience + "/token" } as const;
+  const dpopJwt = unwrap(await createDpopProof(request, clientKey, { engine }));
+  return unwrap(createClientAttestationRequestHeaders({ proofMethod: method, attestationJwt, dpopJwt }));
+}
+```
+
+On the receiving server, pass the incoming HTTP headers and the client ID from the request when present. Supply the externally visible method and URL from trusted server configuration and request routing. The attester's optional `iss` and protected header are lookup hints. `getAttester` must return public keys for an independently trusted attester. Core supports asymmetric attester signatures.
+
+<!-- oidfed-example -->
+```typescript
+import {
+  authenticateClientAttestationRequest, type DedicatedProofAuthenticationOptions,
+  type VerifiedClientAttestationRequest,
+} from "@oidfed/core";
+import { encodeBase64url, jwkThumbprint, type CryptoEngine } from "@oidfed/crypto";
+
+export async function authenticateTokenRequest(
+  headers: Headers, receiver: Pick<DedicatedProofAuthenticationOptions,
+    "engine" | "storage" | "clientId" | "getAttester" | "acceptClient">,
+  method: "attestation_pop_jwt" | "dpop_combined",
+  independentDpop = false,
+) {
+  const audience = "https://as.example";
+  const request = { endpoint: "authorization-server", method: "POST", url: audience + "/token" } as const;
+  const policy = { ...receiver, profile: "draft-12", audience } as const;
+  const result = await authenticateClientAttestationRequest(headers, method === "dpop_combined"
+    ? { ...policy, proofMethod: method, dpop: { request } }
+    : { ...policy, ...(independentDpop ? { dpop: { request } } : {}) });
+  if (!result.ok) throw new Error(result.error.description);
+  return result.value;
+}
+
+// Save this binding with the refresh token at issuance.
+export async function refreshBinding(engine: CryptoEngine, verified: VerifiedClientAttestationRequest) {
+  const { sub, cnf } = verified.attestation;
+  return { clientId: sub, instanceKey: encodeBase64url(await jwkThumbprint(engine, cnf.jwk)) };
+}
+
+// On redemption, authenticate the new request before comparing it with the saved binding.
+export async function matchesRefreshBinding(
+  engine: CryptoEngine, saved: Awaited<ReturnType<typeof refreshBinding>>,
+  fresh: VerifiedClientAttestationRequest,
+) {
+  const current = await refreshBinding(engine, fresh);
+  return current.clientId === saved.clientId && current.instanceKey === saved.instanceKey;
+}
+```
+
+The Authorization Server stores the binding with the refresh token and redeems it only when the comparison succeeds. Independent DPoP may use a different key. The binding comes from the authenticated Client Attestation’s `cnf.jwk`. A profile that specifies another binding must define how to prove it at redemption. [OAuth Client Attestation draft 12 §§10.3 and 13](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-12#section-10.3)
+
+For a dedicated proof alongside independent DPoP, also pass `dpop: { request }`. At a protected resource, pass the original request headers, including `Authorization: DPoP <access-token>`. The host authenticates that token, authorizes access to the resource and supplies its value and authenticated `cnf.jkt` as `accessToken` and `tokenKeyThumbprint`. Core matches the presented credential, proof key, token hash, HTTP method and target URI. Set `dpop.allowedAlgorithms` for the proof key. If configured, the general `allowedAlgorithms` list also applies. [RFC 9449 §7](https://www.rfc-editor.org/rfc/rfc9449.html#section-7)
+
+DPoP freshness uses the proof's `iat` by default. Add `expectedNonce` to require an exact server nonce as well. To use the server's clock for freshness, pass `dpop: { request, freshness: { mode: "nonce", verify } }`. The host callback authenticates the nonce for this request and returns `ok({ issuedAt, expiresAt })` in Unix seconds. Its expiry and any earlier proof expiry bound acceptance. This mode replaces `expectedNonce` and `maxAgeSeconds`. [RFC 9449 §4.3](https://www.rfc-editor.org/rfc/rfc9449.html#section-4.3)
+
+In draft 12, `acceptClient` returns `true` to accept, `false` to deny, or `{ error: "use_fresh_attestation" }` when the host needs a more recently issued attestation.
+
+Core consumes one-time proofs after verifying the request and applying `acceptClient`. When both proofs are present, it claims the dedicated proof first. That claim remains consumed if the DPoP claim fails. Create fresh proofs for a retry. Choosing `freshness-only` permits reuse within the validity window. A replay-store or crypto-provider failure is a server error.
+
+Use `fetchAttestationChallenges` to read both the dedicated challenge and the DPoP nonce, or `fetchAttestationChallenge` for just the dedicated challenge. Keep the latest values for each server. An authorization server sends a fresh challenge or nonce with its `400` response. A protected resource sends the corresponding header and identifies the error in the `WWW-Authenticate` challenge of its `401` response. [OAuth Client Attestation draft 12 §6](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-12#section-6)
+
+The `client_attestation_pop_methods_supported` field advertises an additional attestation signal at an Authorization Server or resource. Its `none` value allows omission of the signal. Token endpoint client authentication uses `token_endpoint_auth_methods_supported`. [OAuth Client Attestation draft 12 §§7.5–7.6](https://datatracker.ietf.org/doc/html/draft-ietf-oauth-attestation-based-client-auth-12#section-7.5)
+
 ## `authenticateClientAttestation`
 
 [Source](../../../packages/core/src/client-attestation.ts)
 
-Verify an attestation and proof pair with attester trust, audience, freshness, replay, and the optional host acceptance policy. Handle the returned failure before accepting the client.
+Verify an attestation and proof pair with attester trust, audience, freshness, replay, and the required host acceptance policy. Handle the returned failure before accepting the client.
 
 ```typescript signature
 authenticateClientAttestation(attestationJwt: string, popJwt: string, options: AuthenticateClientAttestationOptions): Promise<Result<VerifiedClientAttestation, ClientAttestationError>>;
@@ -131,7 +232,7 @@ Fields (including inherited fields):
 
 [Source](../../../packages/core/src/client-attestation.ts)
 
-Claims carried by a client attestation, including its confirmation key.
+Draft-07 claims, including the confirmation key. For draft 12, `ClientInstanceAttestation` requires `iat` and accepts an optional `iss`.
 
 ```typescript signature
 type ClientAttestation = z.infer<typeof AttestationSchema>;
@@ -154,11 +255,13 @@ Fields (including inherited fields):
 
 [Source](../../../packages/core/src/client-attestation.ts)
 
-Stable failure reason for a host's draft-07 HTTP response policy.
+Protocol error for the host's authentication response.
 
 ```typescript signature
 interface ClientAttestationError extends FederationError {
 	readonly attestationError?:
+		| "invalid_dpop_proof"
+		| "use_dpop_nonce"
 		| "use_attestation_challenge"
 		| "use_fresh_attestation"
 		| "invalid_client_attestation";
@@ -169,7 +272,7 @@ Fields (including inherited fields):
 
 | Field | Declared type | Description |
 |---|---|---|
-| `attestationError?` | `\| "use_attestation_challenge" \| "use_fresh_attestation" \| "invalid_client_attestation"` | Draft-07 error indicating an invalid attestation or the need for a challenge or fresher evidence. |
+| `attestationError?` | `\| "invalid_dpop_proof" \| "use_dpop_nonce" \| "use_attestation_challenge" \| "use_fresh_attestation" \| "invalid_client_attestation"` | Indicates which credential, challenge or DPoP nonce the client needs to replace. |
 | `code` | `FederationErrorCode \| InternalErrorCode` | Error code for the failure; use the declared union for the allowed values. |
 | `description` | `string` | Human-readable explanation or informational description, according to the owning contract. |
 | `cause?` | `unknown` | Original diagnostic cause, when retained. Do not expose it directly in an HTTP error response. |
@@ -211,6 +314,7 @@ Shared federation settings and an optional chain used by client-attestation oper
 
 ```typescript signature
 interface ClientAttestationOptions extends FederationOptions {
+	readonly profile?: "draft-07";
 	readonly trustChain?: readonly string[];
 }
 ```
@@ -338,7 +442,7 @@ Fields (including inherited fields):
 Create a POST-only challenge handler around the host's issuance callback. The callback receives a bounded cancellation signal; issuance failures produce a generic HTTP 500 response. The host owns challenge generation, expiration, and any one-time consumption.
 
 ```typescript signature
-createAttestationChallengeHandler(issue: (request: Request, signal: AbortSignal) => string | Promise<string>, options: FederationOptions): (request: Request) => Promise<Response>;
+createAttestationChallengeHandler(issue: (request: Request, signal: AbortSignal) => string | AttestationChallenges | Promise<string | AttestationChallenges>, options: FederationOptions): (request: Request) => Promise<Response>;
 ```
 
 ## `createAttestationChallengeResponse`
@@ -348,7 +452,7 @@ createAttestationChallengeHandler(issue: (request: Request, signal: AbortSignal)
 Create a JSON response containing the supplied challenge and `Cache-Control: no-store`. Empty challenges and values containing carriage returns or newlines throw `TypeError`. The host generates and tracks the challenge.
 
 ```typescript signature
-createAttestationChallengeResponse(challenge: string): Response;
+createAttestationChallengeResponse(value: string | AttestationChallenges): Response;
 ```
 
 ## `createClientAssertion`
@@ -365,10 +469,11 @@ createClientAssertion(clientId: string, audience: string, signer: KeyringEntry, 
 
 [Source](../../../packages/core/src/client-attestation.ts)
 
-Create a draft-07 attestation using the caller's trusted attester signing key.
+Sign with the attester's key. Draft 12 allows the issuer hint to be omitted and supplies the current issuance time by default.
 
 ```typescript signature
 createClientAttestation(issuer: string, params: CreateClientAttestationParams, signer: KeyringEntry, options: ClientAttestationOptions): Promise<Result<string>>;
+createClientAttestation(issuer: string | undefined, params: CreateClientAttestationParams, signer: KeyringEntry, options: ClientInstanceAttestationOptions): Promise<Result<string>>;
 ```
 
 ## `CreateClientAttestationParams`
@@ -402,7 +507,8 @@ Fields (including inherited fields):
 Each invocation creates a new jti. Reuse the attestation, never its proof.
 
 ```typescript signature
-createClientAttestationProof(params: CreateClientAttestationProofParams, signer: KeyringEntry, options: FederationOptions): Promise<Result<string>>;
+createClientAttestationProof(params: CreateClientAttestationProofParams, signer: KeyringEntry, options: ClientAttestationOptions): Promise<Result<string>>;
+createClientAttestationProof(params: Omit<CreateClientAttestationProofParams, "clientId">, signer: KeyringEntry, options: ClientInstanceAttestationOptions): Promise<Result<string>>;
 ```
 
 ## `CreateClientAttestationProofParams`
@@ -554,8 +660,9 @@ Controlled protocol response from a host authentication verifier.
 ```typescript signature
 interface EndpointAuthenticationError extends FederationError {
 	readonly authenticationResponse?: {
-		readonly error: "invalid_client" | "invalid_client_attestation" | "use_attestation_challenge" | "use_fresh_attestation";
+		readonly error: "invalid_client" | "invalid_client_attestation" | "invalid_dpop_proof" | "use_dpop_nonce" | "use_attestation_challenge" | "use_fresh_attestation";
 		readonly status?: 400 | 401;
+		readonly scheme?: "Bearer" | "DPoP";
 		readonly headers?: Readonly<Record<string, string>>;
 	};
 }
@@ -565,11 +672,13 @@ Fields (including inherited fields):
 
 | Field | Declared type | Description |
 |---|---|---|
-| `authenticationResponse?` | `{ readonly error: \| "invalid_client" \| "invalid_client_attestation" \| "use_attestation_challenge" \| "use_fresh_attestation"; readonly status?: 400 \| 401; readonly headers?: Readonly<Record<string, string>>; }` | Approved authentication error details used when constructing the HTTP response. |
+| `authenticationResponse?` | `{ readonly error: \| "invalid_client" \| "invalid_client_attestation" \| "invalid_dpop_proof" \| "use_dpop_nonce" \| "use_attestation_challenge" \| "use_fresh_attestation"; readonly status?: 400 \| 401; readonly scheme?: "Bearer" \| "DPoP"; readonly headers?: Readonly<Record<string, string>>; }` | Approved authentication error details used when constructing the HTTP response. |
 | `code` | `FederationErrorCode \| InternalErrorCode` | Error code for the failure; use the declared union for the allowed values. |
 | `description` | `string` | Human-readable explanation or informational description, according to the owning contract. |
 | `cause?` | `unknown` | Original diagnostic cause, when retained. Do not expose it directly in an HTTP error response. |
 | `remoteError?` | `{ readonly code: string; readonly status: number }` | Untrusted responder details; code remains a typed local classification. |
+
+A resource advertising both schemes can set `authenticationResponse: { status: 401, scheme: "DPoP", error: "use_fresh_attestation", headers: { "WWW-Authenticate": "Bearer, DPoP" } }` for a request authenticated with DPoP. The result is `Bearer, DPoP error="use_fresh_attestation"`. DPoP proof and nonce errors always use the DPoP challenge.
 
 ## `endpointAuthenticationErrorResponse`
 
@@ -685,7 +794,7 @@ fetchAttestationChallenge(endpoint: string, options: FederationOptions): Promise
 Bound application verification hooks and release the caller promptly on cancellation.
 
 ```typescript signature
-invokeVerificationPolicy<T>(policy: (context: T, signal?: AbortSignal) => boolean | Promise<boolean>, context: T, options: ClientAttestationOptions, operation?: string): Promise<Result<true>>;
+invokeVerificationPolicy<T>(policy: (context: T, signal?: AbortSignal) => boolean | Promise<boolean>, context: T, options: FederationOptions, operation?: string): Promise<Result<true>>;
 ```
 
 ## `parseClientAttestationHeaders`
@@ -835,8 +944,8 @@ Fields (including inherited fields):
 The attestation and proof information returned after successful client authentication.
 
 ```typescript signature
-interface VerifiedClientAttestation {
-	readonly attestation: ClientAttestation;
+interface VerifiedClientAttestation<T = ClientAttestation> {
+	readonly attestation: T;
 	readonly attester: TrustedClientAttester;
 	/** Current verification deadline, including trust and proof freshness where applicable. */
 	readonly expiresAt: number;
@@ -847,7 +956,7 @@ Fields (including inherited fields):
 
 | Field | Declared type | Description |
 |---|---|---|
-| `attestation` | `ClientAttestation` | Verified client-attestation claims and their confirmation key. |
+| `attestation` | `T` | Verified client-attestation claims and their confirmation key. |
 | `attester` | `TrustedClientAttester` | Independently trusted attester identity, public keys, and evidence deadline. |
 | `expiresAt` | `number` | Expiration or eligibility deadline as a NumericDate in seconds; the owning API defines the evidence it bounds. |
 
@@ -869,6 +978,7 @@ Verify the attestation JWT against an independently trusted attester and the con
 
 ```typescript signature
 verifyClientAttestation(jwt: string, options: ClientAttestationVerificationOptions): Promise<Result<VerifiedClientAttestation, ClientAttestationError>>;
+verifyClientAttestation(jwt: string, options: ClientInstanceVerificationOptions): Promise<Result<VerifiedClientAttestation<ClientInstanceAttestation>, ClientAttestationError>>;
 ```
 
 The policies below receive verified caller identity and sanitized parameters. See [the endpoint authentication guide](../../features/7.5.endpoint-authentication.md).

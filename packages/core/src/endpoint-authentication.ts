@@ -9,6 +9,7 @@ import {
 } from "./constants.js";
 import { federationAlgorithms, registryFor } from "./crypto-context.js";
 import { cloneData } from "./data-copy.js";
+import { validDpopNonce } from "./dpop.js";
 import {
 	authorizeFederationEndpoint,
 	type FederationEndpointOperation,
@@ -29,11 +30,52 @@ export interface EndpointAuthenticationError extends FederationError {
 		readonly error:
 			| "invalid_client"
 			| "invalid_client_attestation"
+			| "invalid_dpop_proof"
+			| "use_dpop_nonce"
 			| "use_attestation_challenge"
 			| "use_fresh_attestation";
 		readonly status?: 400 | 401;
+		readonly scheme?: "Bearer" | "DPoP";
 		readonly headers?: Readonly<Record<string, string>>;
 	};
+}
+
+/** RFC 9110 challenges and their parameters both use commas. Quoted commas belong to the value. */
+function resourceChallenge(
+	existing: string | null,
+	error: string,
+	selected?: "Bearer" | "DPoP",
+): string {
+	const challenges: { scheme: string; params: string[] }[] = [];
+	for (const part of existing?.match(/(?:"(?:\\.|[^"\\])*"|[^,"])+/g) ?? []) {
+		const field = part.trim();
+		if (!field) continue;
+		const previous = challenges.at(-1);
+		if (previous && /^[!#$%&'*+.^_`|~\w-]+\s*=/.test(field)) {
+			previous.params.push(field);
+		} else {
+			const space = field.search(/\s/);
+			challenges.push(
+				space < 0
+					? { scheme: field, params: [] }
+					: { scheme: field.slice(0, space), params: [field.slice(space).trim()] },
+			);
+		}
+	}
+	const find = (scheme: string) =>
+		challenges.find((item) => item.scheme.toLowerCase() === scheme.toLowerCase());
+	const scheme = error === "use_dpop_nonce" || error === "invalid_dpop_proof" ? "DPoP" : selected;
+	const target = scheme ? find(scheme) : (find("Bearer") ?? find("DPoP"));
+	const errorParam = `error="${error}"`;
+	if (target) {
+		target.params = target.params.filter((param) => !/^error\s*=/i.test(param));
+		target.params.push(errorParam);
+	} else {
+		challenges.push({ scheme: scheme ?? "Bearer", params: [errorParam] });
+	}
+	return challenges
+		.map(({ scheme, params }) => (params.length ? `${scheme} ${params.join(", ")}` : scheme))
+		.join(", ");
 }
 
 /** Render only approved authentication headers; arbitrary host errors remain private. */
@@ -50,16 +92,21 @@ export function endpointAuthenticationErrorResponse(error: EndpointAuthenticatio
 			![
 				"invalid_client",
 				"invalid_client_attestation",
+				"invalid_dpop_proof",
+				"use_dpop_nonce",
 				"use_attestation_challenge",
 				"use_fresh_attestation",
 			].includes(protocol.error) ||
-			(protocol.status !== undefined && protocol.status !== 400 && protocol.status !== 401)
+			(protocol.status !== undefined && protocol.status !== 400 && protocol.status !== 401) ||
+			(protocol.scheme !== undefined && protocol.scheme !== "Bearer" && protocol.scheme !== "DPoP")
 		)
 			throw new Error();
 		const headers = new Headers();
 		for (const [name, value] of Object.entries(protocol.headers ?? {})) {
 			if (
-				!["oauth-client-attestation-challenge", "www-authenticate"].includes(name.toLowerCase()) ||
+				!["oauth-client-attestation-challenge", "www-authenticate", "dpop-nonce"].includes(
+					name.toLowerCase(),
+				) ||
 				typeof value !== "string"
 			)
 				throw new Error();
@@ -70,6 +117,13 @@ export function endpointAuthenticationErrorResponse(error: EndpointAuthenticatio
 			!headers.get("OAuth-Client-Attestation-Challenge")
 		)
 			throw new Error();
+		if (protocol.error === "use_dpop_nonce" && !validDpopNonce(headers.get("DPoP-Nonce")))
+			throw new Error();
+		if (protocol.status === 401 && protocol.error !== "invalid_client")
+			headers.set(
+				"WWW-Authenticate",
+				resourceChallenge(headers.get("WWW-Authenticate"), protocol.error, protocol.scheme),
+			);
 		const response = errorResponse(
 			protocol.status ?? (protocol.error === "invalid_client" ? 401 : 400),
 			protocol.error,
