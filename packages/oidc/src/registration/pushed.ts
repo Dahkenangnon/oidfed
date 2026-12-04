@@ -25,7 +25,7 @@ import {
 	ok,
 	parseClientAttestationHeaders,
 	type Result,
-	readBodyWithLimit,
+	readFederationRequestBody,
 	requireReplayStorage,
 	runAsyncOperation,
 	selectSigningEntry,
@@ -305,10 +305,10 @@ export async function processPushedAuthorizationRequest(
 		if (!operation.ok) return operation;
 		options = { ...options, ...operation.value.options };
 		const body = await runAsyncOperation(
-			() => readBodyWithLimit(request, DEFAULT_MAX_REQUEST_BODY_BYTES),
+			(signal) => readFederationRequestBody(request, DEFAULT_MAX_REQUEST_BODY_BYTES, signal),
 			options,
 		);
-		if (!body.ok) return invalid("PAR request body exceeds the size limit");
+		if (!body.ok) return invalid(body.description);
 		const form = new URLSearchParams(body.text);
 		if (
 			[...new Set(form.keys())].some(

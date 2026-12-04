@@ -1,5 +1,6 @@
 import {
 	authenticatedEndpointCaller,
+	createFederationRequest,
 	errorResponse,
 	extractRequestParams,
 	fetchSubordinateEvents,
@@ -281,7 +282,7 @@ async function resolveAsClient(
 		},
 		handler,
 		["private_key_jwt"],
-	)(new Request(url, { method: "POST", body: form }));
+	)(createFederationRequest(url, { method: "POST", body: form }));
 }
 
 // ---------------------------------------------------------------------------
@@ -505,7 +506,7 @@ export default (QUnit: QUnit) => {
 			let anchor: TrustAnchor;
 			let externalJwt = "";
 			const httpClient: CorePublic.HttpClient = async (input, init) => {
-				const request = new Request(input, init);
+				const request = createFederationRequest(input, init);
 				if (request.url === `${subject}/.well-known/openid-federation`)
 					return new Response(holderEc, {
 						headers: { "content-type": c.MediaType.EntityStatement },
@@ -1543,7 +1544,7 @@ export default (QUnit: QUnit) => {
 		]) {
 			for (const method of ["GET", "POST"]) {
 				const response = await authority.handleRequest(
-					new Request(
+					createFederationRequest(
 						`${ctx.entityId}/filtered?${query}`,
 						method === "GET"
 							? {}
@@ -1947,7 +1948,7 @@ export default (QUnit: QUnit) => {
 				undefined,
 				{
 					engine: testEngine,
-					httpClient: (input, init) => handler(new Request(String(input), init)),
+					httpClient: (input, init) => handler(createFederationRequest(String(input), init)),
 				},
 			);
 			t.true(result.ok);
@@ -2274,7 +2275,7 @@ export default (QUnit: QUnit) => {
 				}
 				await f.trustMark.issue(iat === 1001 || iat === 1000 ? { ...mark, issuedAt: iat } : mark);
 				const res = await createTrustMarkStatusHandler(f.ctx)(
-					new Request(`${ENTITY_ID}/status`, {
+					createFederationRequest(`${ENTITY_ID}/status`, {
 						method: "POST",
 						body: new URLSearchParams({ trust_mark: mark.jwt }),
 					}),
@@ -2363,7 +2364,8 @@ export default (QUnit: QUnit) => {
 			const remote = await fetchExtendedSubordinatesList(`${ENTITY_ID}/extended`, params, {
 				engine: testEngine,
 				...options,
-				httpClient: async (url, init) => f.authority.handleRequest(new Request(url, init)),
+				httpClient: async (url, init) =>
+					f.authority.handleRequest(createFederationRequest(url, init)),
 			});
 			t.deepEqual(remote, local);
 			const intermediate = await Intermediate.create(
@@ -2777,7 +2779,7 @@ export default (QUnit: QUnit) => {
 			t.equal(get.status, 200);
 			for (const query of ["", "?campus=south"]) {
 				const missingRoute = await authority.handleRequest(
-					new Request(`${ENTITY_ID}/extended${query}`, {
+					createFederationRequest(`${ENTITY_ID}/extended${query}`, {
 						method: "POST",
 						body: new URLSearchParams({ campus: "south", proof: "valid" }),
 					}),
@@ -2787,7 +2789,7 @@ export default (QUnit: QUnit) => {
 			}
 			t.equal(authCalls, 0);
 			const queryOnly = await authority.handleRequest(
-				new Request(`${ENTITY_ID}/extended?campus=north`, {
+				createFederationRequest(`${ENTITY_ID}/extended?campus=north`, {
 					method: "POST",
 					body: new URLSearchParams({ proof: "valid", claims: "" }),
 				}),
@@ -2797,7 +2799,7 @@ export default (QUnit: QUnit) => {
 			t.equal(authCalls, 0);
 			t.equal(parseCalls, 1);
 			const post = await authority.handleRequest(
-				new Request(`${ENTITY_ID}/extended?campus=north`, {
+				createFederationRequest(`${ENTITY_ID}/extended?campus=north`, {
 					method: "POST",
 					body: new URLSearchParams({ campus: "north", proof: "valid", claims: "" }),
 				}),
@@ -2806,7 +2808,7 @@ export default (QUnit: QUnit) => {
 			t.equal(authCalls, 1);
 			t.equal(parseCalls, 2);
 			const conflict = await authority.handleRequest(
-				new Request(`${ENTITY_ID}/extended?campus=north`, {
+				createFederationRequest(`${ENTITY_ID}/extended?campus=north`, {
 					method: "POST",
 					body: new URLSearchParams({ campus: "south", proof: "valid" }),
 				}),
@@ -2825,7 +2827,8 @@ export default (QUnit: QUnit) => {
 						audience: ENTITY_ID,
 						prepare: () => ({ parameters: { proof: "valid" } }),
 					},
-					httpClient: (input, init) => authority.handleRequest(new Request(input, init)),
+					httpClient: (input, init) =>
+						authority.handleRequest(createFederationRequest(input, init)),
 				},
 			);
 			t.true(client.ok);
@@ -4099,7 +4102,7 @@ export default (QUnit: QUnit) => {
 		});
 
 		test("extracts params from POST body", async (t) => {
-			const req = new Request("https://example.com/path", {
+			const req = createFederationRequest("https://example.com/path", {
 				method: "POST",
 				headers: { "Content-Type": "application/x-www-form-urlencoded" },
 				body: "sub=https%3A%2F%2Ffoo.com&type=openid_provider",
@@ -4111,7 +4114,7 @@ export default (QUnit: QUnit) => {
 		});
 
 		test("separates client_assertion fields from POST body", async (t) => {
-			const req = new Request("https://example.com/path", {
+			const req = createFederationRequest("https://example.com/path", {
 				method: "POST",
 				headers: { "Content-Type": "application/x-www-form-urlencoded" },
 				body: "sub=https%3A%2F%2Ffoo.com&client_assertion=jwt.token.here&client_assertion_type=urn%3Aietf%3Aparams%3Aoauth%3Aclient-assertion-type%3Ajwt-bearer",
@@ -7644,7 +7647,7 @@ export default (QUnit: QUnit) => {
 		}
 
 		function postRequest(body: string): Request {
-			return new Request("https://authority.example.com/federation_trust_mark_status", {
+			return createFederationRequest("https://authority.example.com/federation_trust_mark_status", {
 				method: "POST",
 				headers: { "Content-Type": "application/x-www-form-urlencoded" },
 				body,
@@ -7795,7 +7798,7 @@ export default (QUnit: QUnit) => {
 				const handler = createTrustMarkStatusHandler(ctx);
 				const oversized = "x".repeat(65 * 1024);
 				const res = await handler(
-					new Request("https://authority.example.com/federation_trust_mark_status", {
+					createFederationRequest("https://authority.example.com/federation_trust_mark_status", {
 						method: "POST",
 						headers: {
 							"Content-Type": "application/x-www-form-urlencoded",
@@ -7879,7 +7882,7 @@ export default (QUnit: QUnit) => {
 				});
 				const handler = createTrustMarkStatusHandler(ctx);
 				const res = await handler(
-					new Request("https://authority.example.com/federation_trust_mark_status", {
+					createFederationRequest("https://authority.example.com/federation_trust_mark_status", {
 						method: "POST",
 						body: "trust_mark=foo",
 					}),
@@ -8304,11 +8307,14 @@ export default (QUnit: QUnit) => {
 					},
 				);
 				const request = async (extra: string) =>
-					new Request(`${CA_AUTHORITY_ID}/api?tenant=alpha&entity_type=one&entity_type=two`, {
-						method: "POST",
-						headers: { "Content-Type": "application/x-www-form-urlencoded" },
-						body: `client_assertion=${encodeURIComponent(await createClientAssertionJwt())}&client_assertion_type=${encodeURIComponent(JWT_BEARER_TYPE)}&client_id=${encodeURIComponent(CA_CLIENT_ID)}&entity_type=one&entity_type=two${extra}`,
-					});
+					createFederationRequest(
+						`${CA_AUTHORITY_ID}/api?tenant=alpha&entity_type=one&entity_type=two`,
+						{
+							method: "POST",
+							headers: { "Content-Type": "application/x-www-form-urlencoded" },
+							body: `client_assertion=${encodeURIComponent(await createClientAssertionJwt())}&client_assertion_type=${encodeURIComponent(JWT_BEARER_TYPE)}&client_id=${encodeURIComponent(CA_CLIENT_ID)}&entity_type=one&entity_type=two${extra}`,
+						},
+					);
 				const response = await handler(await request(""));
 				t.equal(response.status, 200);
 				await response.body?.cancel();
@@ -8328,7 +8334,7 @@ export default (QUnit: QUnit) => {
 					const url = new URL(input.url);
 					url.searchParams.set(name, "misplaced");
 					const response = await handler(
-						new Request(url, {
+						createFederationRequest(url, {
 							method: "POST",
 							body: new URLSearchParams(await input.text()),
 						}),
@@ -8389,7 +8395,7 @@ export default (QUnit: QUnit) => {
 						405,
 					);
 					const anonymous = await authority.handleRequest(
-						new Request(`${CA_AUTHORITY_ID}/status`, {
+						createFederationRequest(`${CA_AUTHORITY_ID}/status`, {
 							method: "POST",
 							headers: { "Content-Type": "application/x-www-form-urlencoded" },
 							body: new URLSearchParams({ trust_mark: statusJwt }),
@@ -8397,10 +8403,13 @@ export default (QUnit: QUnit) => {
 					);
 					t.equal(anonymous.status, 200);
 					const queryOnly = await authority.handleRequest(
-						new Request(`${CA_AUTHORITY_ID}/status?trust_mark=${encodeURIComponent(statusJwt)}`, {
-							method: "POST",
-							body: new URLSearchParams(),
-						}),
+						createFederationRequest(
+							`${CA_AUTHORITY_ID}/status?trust_mark=${encodeURIComponent(statusJwt)}`,
+							{
+								method: "POST",
+								body: new URLSearchParams(),
+							},
+						),
 					);
 					t.equal(queryOnly.status, 400);
 					t.equal(((await queryOnly.json()) as { error: string }).error, "invalid_request");
@@ -8412,7 +8421,7 @@ export default (QUnit: QUnit) => {
 					t.true(checked.ok);
 					if (checked.ok) t.equal(checked.value.payload.status, "active");
 					const authenticated = await authority.handleRequest(
-						new Request(`${CA_AUTHORITY_ID}/status`, {
+						createFederationRequest(`${CA_AUTHORITY_ID}/status`, {
 							method: "POST",
 							headers: { "Content-Type": "application/x-www-form-urlencoded" },
 							body: new URLSearchParams({
@@ -8498,7 +8507,7 @@ export default (QUnit: QUnit) => {
 				});
 				const controller = new AbortController();
 				const response = await handler(
-					new Request(`${CA_AUTHORITY_ID}/status`, {
+					createFederationRequest(`${CA_AUTHORITY_ID}/status`, {
 						method: "POST",
 						signal: controller.signal,
 						headers: {
@@ -8521,7 +8530,7 @@ export default (QUnit: QUnit) => {
 				t.true(forwardedSignal?.aborted);
 				const assertion = await createClientAssertionJwt();
 				const authenticated = await handler(
-					new Request(`${CA_AUTHORITY_ID}/status`, {
+					createFederationRequest(`${CA_AUTHORITY_ID}/status`, {
 						method: "POST",
 						headers: { "Content-Type": "application/x-www-form-urlencoded" },
 						body: new URLSearchParams({
@@ -8574,7 +8583,7 @@ export default (QUnit: QUnit) => {
 						t.equal(
 							(
 								await handler(
-									new Request(`${CA_AUTHORITY_ID}/endpoint`, {
+									createFederationRequest(`${CA_AUTHORITY_ID}/endpoint`, {
 										method: "POST",
 										headers: { "Content-Type": "application/x-www-form-urlencoded" },
 										body: `trust_mark=mark&${credentials}`,
@@ -8588,7 +8597,7 @@ export default (QUnit: QUnit) => {
 					t.equal(calls, 0);
 					const replay = () =>
 						handler(
-							new Request(`${CA_AUTHORITY_ID}/endpoint`, {
+							createFederationRequest(`${CA_AUTHORITY_ID}/endpoint`, {
 								method: "POST",
 								headers: { "Content-Type": "application/x-www-form-urlencoded" },
 								body: new URLSearchParams({
@@ -8619,7 +8628,7 @@ export default (QUnit: QUnit) => {
 					t.equal(
 						(
 							await handler(
-								new Request(`${CA_AUTHORITY_ID}/endpoint`, {
+								createFederationRequest(`${CA_AUTHORITY_ID}/endpoint`, {
 									method: "POST",
 									headers: { "Content-Type": "application/x-www-form-urlencoded" },
 									body: `trust_mark=${"a".repeat(DEFAULT_MAX_REQUEST_BODY_BYTES + 1)}`,
@@ -8657,7 +8666,7 @@ export default (QUnit: QUnit) => {
 				const { ctx, createClientAssertionJwt } = await setupClientAuthContext();
 				const assertion = await createClientAssertionJwt();
 				const request = () =>
-					new Request(`${CA_AUTHORITY_ID}/fetch`, {
+					createFederationRequest(`${CA_AUTHORITY_ID}/fetch`, {
 						method: "POST",
 						headers: { "Content-Type": "application/x-www-form-urlencoded" },
 						body: new URLSearchParams({
@@ -8730,7 +8739,7 @@ export default (QUnit: QUnit) => {
 					const { ctx } = await setupClientAuthContext();
 					const handler = createAuthenticatedHandler(ctx, echoHandler, ["private_key_jwt"]);
 					const res = await handler(
-						new Request(`${CA_AUTHORITY_ID}/test`, {
+						createFederationRequest(`${CA_AUTHORITY_ID}/test`, {
 							method: "POST",
 							headers: { "Content-Type": "application/x-www-form-urlencoded" },
 							body: "sub=https%3A%2F%2Ffoo.com",
@@ -8748,7 +8757,7 @@ export default (QUnit: QUnit) => {
 					const handler = createAuthenticatedHandler(ctx, echoHandler, ["private_key_jwt"]);
 					const assertion = await createClientAssertionJwt();
 					const res = await handler(
-						new Request(`${CA_AUTHORITY_ID}/test`, {
+						createFederationRequest(`${CA_AUTHORITY_ID}/test`, {
 							method: "POST",
 							headers: { "Content-Type": "application/x-www-form-urlencoded" },
 							body: `sub=test&client_assertion=${encodeURIComponent(assertion)}&client_assertion_type=wrong`,
@@ -8776,7 +8785,7 @@ export default (QUnit: QUnit) => {
 					]);
 					const assertion = await createClientAssertionJwt();
 					const res = await handler(
-						new Request(`${CA_AUTHORITY_ID}/test`, {
+						createFederationRequest(`${CA_AUTHORITY_ID}/test`, {
 							method: "POST",
 							headers: { "Content-Type": "application/x-www-form-urlencoded" },
 							body: `sub=test_value&client_assertion=${encodeURIComponent(assertion)}&client_assertion_type=${encodeURIComponent(JWT_BEARER_TYPE)}`,
@@ -8794,7 +8803,7 @@ export default (QUnit: QUnit) => {
 					const subValue = "https://sub.example.com";
 					const assertion = await createClientAssertionJwt();
 					const res = await handler(
-						new Request(`${CA_AUTHORITY_ID}/test`, {
+						createFederationRequest(`${CA_AUTHORITY_ID}/test`, {
 							method: "POST",
 							headers: { "Content-Type": "application/x-www-form-urlencoded" },
 							body: `sub=${encodeURIComponent(subValue)}&client_assertion=${encodeURIComponent(assertion)}&client_assertion_type=${encodeURIComponent(JWT_BEARER_TYPE)}`,
@@ -8816,7 +8825,7 @@ export default (QUnit: QUnit) => {
 					const now = Math.floor(Date.now() / 1000);
 					const assertion = await createClientAssertionJwt({ exp: now - 120 });
 					const res = await handler(
-						new Request(`${CA_AUTHORITY_ID}/test`, {
+						createFederationRequest(`${CA_AUTHORITY_ID}/test`, {
 							method: "POST",
 							headers: { "Content-Type": "application/x-www-form-urlencoded" },
 							body: `sub=test&client_assertion=${encodeURIComponent(assertion)}&client_assertion_type=${encodeURIComponent(JWT_BEARER_TYPE)}`,
@@ -8830,7 +8839,7 @@ export default (QUnit: QUnit) => {
 					const handler = createAuthenticatedHandler(ctx, echoHandler, ["private_key_jwt"]);
 					const assertion = await createClientAssertionJwt({ aud: "https://wrong.example.com" });
 					const res = await handler(
-						new Request(`${CA_AUTHORITY_ID}/test`, {
+						createFederationRequest(`${CA_AUTHORITY_ID}/test`, {
 							method: "POST",
 							headers: { "Content-Type": "application/x-www-form-urlencoded" },
 							body: `sub=test&client_assertion=${encodeURIComponent(assertion)}&client_assertion_type=${encodeURIComponent(JWT_BEARER_TYPE)}`,
@@ -8846,7 +8855,7 @@ export default (QUnit: QUnit) => {
 						aud: [CA_AUTHORITY_ID, "https://wrong.example.com"],
 					});
 					const res = await handler(
-						new Request(`${CA_AUTHORITY_ID}/test`, {
+						createFederationRequest(`${CA_AUTHORITY_ID}/test`, {
 							method: "POST",
 							headers: { "Content-Type": "application/x-www-form-urlencoded" },
 							body: `sub=test&client_assertion=${encodeURIComponent(assertion)}&client_assertion_type=${encodeURIComponent(JWT_BEARER_TYPE)}`,
@@ -8860,7 +8869,7 @@ export default (QUnit: QUnit) => {
 					const handler = createAuthenticatedHandler(ctx, echoHandler, ["private_key_jwt"]);
 					const assertion = await createClientAssertionJwt({ aud: [CA_AUTHORITY_ID] });
 					const res = await handler(
-						new Request(`${CA_AUTHORITY_ID}/test`, {
+						createFederationRequest(`${CA_AUTHORITY_ID}/test`, {
 							method: "POST",
 							headers: { "Content-Type": "application/x-www-form-urlencoded" },
 							body: `sub=test&client_assertion=${encodeURIComponent(assertion)}&client_assertion_type=${encodeURIComponent(JWT_BEARER_TYPE)}`,
@@ -8878,7 +8887,7 @@ export default (QUnit: QUnit) => {
 						sub: unknownClientId,
 					});
 					const res = await handler(
-						new Request(`${CA_AUTHORITY_ID}/test`, {
+						createFederationRequest(`${CA_AUTHORITY_ID}/test`, {
 							method: "POST",
 							headers: { "Content-Type": "application/x-www-form-urlencoded" },
 							body: `sub=test&client_assertion=${encodeURIComponent(assertion)}&client_assertion_type=${encodeURIComponent(JWT_BEARER_TYPE)}`,
@@ -8908,7 +8917,7 @@ export default (QUnit: QUnit) => {
 						{ typ: "JWT" },
 					);
 					const res = await handler(
-						new Request(`${CA_AUTHORITY_ID}/test`, {
+						createFederationRequest(`${CA_AUTHORITY_ID}/test`, {
 							method: "POST",
 							headers: { "Content-Type": "application/x-www-form-urlencoded" },
 							body: `sub=test&client_assertion=${encodeURIComponent(badAssertion)}&client_assertion_type=${encodeURIComponent(JWT_BEARER_TYPE)}`,
@@ -8930,7 +8939,7 @@ export default (QUnit: QUnit) => {
 					const handler = createAuthenticatedHandler(ctxNoTa, echoHandler, ["private_key_jwt"]);
 					const assertion = await createClientAssertionJwt();
 					const res = await handler(
-						new Request(`${CA_AUTHORITY_ID}/test`, {
+						createFederationRequest(`${CA_AUTHORITY_ID}/test`, {
 							method: "POST",
 							headers: { "Content-Type": "application/x-www-form-urlencoded" },
 							body: `sub=test&client_assertion=${encodeURIComponent(assertion)}&client_assertion_type=${encodeURIComponent(JWT_BEARER_TYPE)}`,
@@ -8956,7 +8965,7 @@ export default (QUnit: QUnit) => {
 					]);
 					const assertion = await createClientAssertionJwt();
 					const res = await handler(
-						new Request(`${CA_AUTHORITY_ID}/test`, {
+						createFederationRequest(`${CA_AUTHORITY_ID}/test`, {
 							method: "POST",
 							headers: { "Content-Type": "application/x-www-form-urlencoded" },
 							body: `sub=test&client_assertion=${encodeURIComponent(assertion)}&client_assertion_type=${encodeURIComponent(JWT_BEARER_TYPE)}`,
@@ -8981,7 +8990,7 @@ export default (QUnit: QUnit) => {
 					]);
 					const assertion = await createClientAssertionJwt();
 					const res = await handler(
-						new Request(`${CA_AUTHORITY_ID}/test`, {
+						createFederationRequest(`${CA_AUTHORITY_ID}/test`, {
 							method: "POST",
 							headers: { "Content-Type": "application/x-www-form-urlencoded" },
 							body: `sub=test&client_assertion=${encodeURIComponent(assertion)}&client_assertion_type=${encodeURIComponent(JWT_BEARER_TYPE)}`,
@@ -9009,7 +9018,7 @@ export default (QUnit: QUnit) => {
 					]);
 					const assertion = await createClientAssertionJwt();
 					const res = await handler(
-						new Request(`${CA_AUTHORITY_ID}/test`, {
+						createFederationRequest(`${CA_AUTHORITY_ID}/test`, {
 							method: "POST",
 							headers: { "Content-Type": "application/x-www-form-urlencoded" },
 							body: `sub=test&client_assertion=${encodeURIComponent(assertion)}&client_assertion_type=${encodeURIComponent(JWT_BEARER_TYPE)}`,
@@ -9026,7 +9035,7 @@ export default (QUnit: QUnit) => {
 						sub: "https://other.example.com",
 					});
 					const res = await handler(
-						new Request(`${CA_AUTHORITY_ID}/test`, {
+						createFederationRequest(`${CA_AUTHORITY_ID}/test`, {
 							method: "POST",
 							headers: { "Content-Type": "application/x-www-form-urlencoded" },
 							body: `sub=test&client_assertion=${encodeURIComponent(assertion)}&client_assertion_type=${encodeURIComponent(JWT_BEARER_TYPE)}`,
@@ -9044,7 +9053,7 @@ export default (QUnit: QUnit) => {
 					});
 					const assertion = await createClientAssertionJwt();
 					const res = await handler(
-						new Request(`${CA_AUTHORITY_ID}/test`, {
+						createFederationRequest(`${CA_AUTHORITY_ID}/test`, {
 							method: "POST",
 							headers: { "Content-Type": "application/x-www-form-urlencoded" },
 							body: `trust_mark=some_trust_mark_jwt&client_assertion=${encodeURIComponent(assertion)}&client_assertion_type=${encodeURIComponent(JWT_BEARER_TYPE)}`,
@@ -9666,7 +9675,7 @@ export default (QUnit: QUnit) => {
 					const handler = (await server).handler();
 					const statusJwt = await (await server).issueTrustMark(SERVER_SUB1, SERVER_MARK_TYPE);
 					const res = await handler(
-						new Request(`${SERVER_AUTHORITY_ID}${FederationEndpoint.TrustMarkStatus}`, {
+						createFederationRequest(`${SERVER_AUTHORITY_ID}${FederationEndpoint.TrustMarkStatus}`, {
 							method: "POST",
 							headers: { "Content-Type": "application/x-www-form-urlencoded" },
 							body: new URLSearchParams({ trust_mark: statusJwt }),
@@ -9932,7 +9941,7 @@ export default (QUnit: QUnit) => {
 					const assertion = await createAssertion();
 					const request = (url: string, sub?: string) =>
 						handler(
-							new Request(url, {
+							createFederationRequest(url, {
 								method: "POST",
 								body: new URLSearchParams({
 									client_assertion: assertion,
@@ -9962,7 +9971,7 @@ export default (QUnit: QUnit) => {
 					const handler = (await server).handler();
 					const assertion = await createAssertion();
 					const res = await handler(
-						new Request(`${SERVER_AUTHORITY_ID}${FederationEndpoint.Fetch}`, {
+						createFederationRequest(`${SERVER_AUTHORITY_ID}${FederationEndpoint.Fetch}`, {
 							method: "POST",
 							headers: { "Content-Type": "application/x-www-form-urlencoded" },
 							body: `sub=${encodeURIComponent(SERVER_SUB1)}&client_assertion=${encodeURIComponent(assertion)}&client_assertion_type=${encodeURIComponent(JWT_BEARER_TYPE)}`,
@@ -9990,7 +9999,7 @@ export default (QUnit: QUnit) => {
 					const handler = (await server).handler();
 					const assertion = await createAssertion();
 					const res = await handler(
-						new Request(`${SERVER_AUTHORITY_ID}${FederationEndpoint.Resolve}`, {
+						createFederationRequest(`${SERVER_AUTHORITY_ID}${FederationEndpoint.Resolve}`, {
 							method: "POST",
 							headers: {
 								"Content-Type": "application/x-www-form-urlencoded",
@@ -10060,7 +10069,7 @@ export default (QUnit: QUnit) => {
 					const handler = (await server).handler();
 					const assertion = await createAssertion();
 					const res = await handler(
-						new Request(`${SERVER_AUTHORITY_ID}${FederationEndpoint.Fetch}`, {
+						createFederationRequest(`${SERVER_AUTHORITY_ID}${FederationEndpoint.Fetch}`, {
 							method: "POST",
 							headers: { "Content-Type": "application/x-www-form-urlencoded" },
 							body: `sub=${encodeURIComponent(SERVER_SUB1)}&client_assertion=${encodeURIComponent(assertion)}&client_assertion_type=${encodeURIComponent(JWT_BEARER_TYPE)}`,
@@ -10090,7 +10099,7 @@ export default (QUnit: QUnit) => {
 					const handler = (await server).handler();
 					const assertion = await createAssertion();
 					const res = await handler(
-						new Request(`${SERVER_AUTHORITY_ID}${FederationEndpoint.Fetch}`, {
+						createFederationRequest(`${SERVER_AUTHORITY_ID}${FederationEndpoint.Fetch}`, {
 							method: "POST",
 							headers: { "Content-Type": "application/x-www-form-urlencoded" },
 							body: `sub=${encodeURIComponent(SERVER_SUB1)}&client_assertion=${encodeURIComponent(assertion)}&client_assertion_type=${encodeURIComponent(JWT_BEARER_TYPE)}`,
@@ -10129,7 +10138,7 @@ export default (QUnit: QUnit) => {
 					t.equal(getRes.status, 200);
 					const assertion = await createAssertion();
 					const postRes = await handler(
-						new Request(`${SERVER_AUTHORITY_ID}${FederationEndpoint.Fetch}`, {
+						createFederationRequest(`${SERVER_AUTHORITY_ID}${FederationEndpoint.Fetch}`, {
 							method: "POST",
 							headers: { "Content-Type": "application/x-www-form-urlencoded" },
 							body: `sub=${encodeURIComponent(SERVER_SUB1)}&client_assertion=${encodeURIComponent(assertion)}&client_assertion_type=${encodeURIComponent(JWT_BEARER_TYPE)}`,
@@ -11811,25 +11820,29 @@ export default (QUnit: QUnit) => {
 					const ac = new AbortController();
 					ac.abort();
 					let cancelled = false;
-					const pending = authority.handleRequest(
-						new Request(`${anchor}/collect`, {
-							method: "POST",
-							headers: { "content-type": "application/x-www-form-urlencoded" },
-							body: new ReadableStream({
-								cancel() {
-									cancelled = true;
-								},
-							}),
-							signal: ac.signal,
-							...({ duplex: "half" } as RequestInit),
+					const request = createFederationRequest(`${anchor}/collect`, {
+						method: "POST",
+						headers: { "content-type": "application/x-www-form-urlencoded" },
+						body: new ReadableStream({
+							cancel() {
+								cancelled = true;
+							},
 						}),
-					);
+						signal: ac.signal,
+						...({ duplex: "half" } as RequestInit),
+					});
+					const exposesStream = !!request.body;
+					const pending = authority.handleRequest(request);
 					assert.true(
 						signal?.aborted ?? false,
 						"the handler must receive the incoming aborted state",
 					);
 					assert.equal((await pending).status, 400);
-					assert.true(cancelled);
+					assert.equal(
+						cancelled,
+						exposesStream,
+						"A readable transport stream receives cancellation",
+					);
 				},
 			);
 		});
@@ -12100,7 +12113,7 @@ export default (QUnit: QUnit) => {
 			}
 			const status = async (jwt: string) => {
 				const response = await createTrustMarkStatusHandler(ctx)(
-					new Request(`${ENTITY_ID}/status`, {
+					createFederationRequest(`${ENTITY_ID}/status`, {
 						method: "POST",
 						body: new URLSearchParams({ trust_mark: jwt }),
 					}),

@@ -1,4 +1,4 @@
-import { assertStorageView } from "@oidfed/core";
+import { assertStorageView, createFederationRequest } from "@oidfed/core";
 import type QUnit from "qunit";
 import { TrustAnchor } from "../../../packages/authority/src/index.js";
 import {
@@ -277,7 +277,7 @@ export default function integrationTests(QUnit: QUnit): void {
 					const query = `${endpoint}&sub=${encodeURIComponent(subject)}`;
 					const signed = await assertion(issuer);
 					const badRequest = await f.authority.handleRequest(
-						new Request(query, {
+						createFederationRequest(query, {
 							method: "POST",
 							body: new URLSearchParams({
 								client_assertion: signed,

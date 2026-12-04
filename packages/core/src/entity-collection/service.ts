@@ -29,7 +29,7 @@ import {
 	endpointParameterValuesMatch,
 } from "../endpoint-parameters.js";
 import { err, ok, type Result } from "../errors.js";
-import { readResponseBody } from "../http/response-body.js";
+import { hasAbsentRequestBody, readFederationRequestBody } from "../http/request.js";
 import { errorResponse, jsonResponse, parseContentTypeHeader, toPublicError } from "../http.js";
 import { splitInformationalClaim } from "../language-tags.js";
 import { safeLogger } from "../logging.js";
@@ -560,10 +560,17 @@ export class EntityCollectionService {
 					this.config.options?.httpTimeoutMs ?? DEFAULT_HTTP_TIMEOUT_MS,
 				);
 				try {
-					const response = new Response(request.body, { headers: request.headers });
-					form = new URLSearchParams(
-						await readResponseBody(response, DEFAULT_MAX_REQUEST_BODY_BYTES, controller.signal),
-					);
+					if (hasAbsentRequestBody(request)) {
+						form = new URLSearchParams();
+					} else {
+						const body = await readFederationRequestBody(
+							request,
+							DEFAULT_MAX_REQUEST_BODY_BYTES,
+							controller.signal,
+						);
+						if (!body.ok) return errorResponse(body.status, "invalid_request", body.description);
+						form = new URLSearchParams(body.text);
+					}
 				} catch {
 					return errorResponse(
 						400,

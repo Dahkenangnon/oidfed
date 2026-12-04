@@ -4,7 +4,7 @@ Build OpenID Federation trust infrastructure in JavaScript and TypeScript. Choos
 
 Attach the protocol roles your application needs to that host. Roles contribute metadata and can provide handlers. `@oidfed/oidc` supplies OpenID Connect and OAuth roles. `@oidfed/wallet` supplies Wallet Provider, Credential Issuer, and Credential Verifier roles. Use `@oidfed/core` on its own for operations such as trust-chain validation, metadata policy, and Trust Mark verification.
 
-The libraries use standard transport APIs such as `Request` and `Response`. Applications supply crypto operations and signing custody through explicit contracts, using Web Crypto or their chosen backend. The same package test suite runs on Node.js, Deno, Bun, workerd (the Cloudflare Workers runtime), Electron, and Chromium.
+The libraries use standard transport APIs such as `Request` and `Response`. Applications supply crypto operations and signing custody through explicit contracts, using Web Crypto or their chosen backend. The same package test suite runs on Node.js, Deno, Bun, workerd (the Cloudflare Workers runtime), Electron, Chromium, Firefox, and WebKit.
 
 ## Implemented specifications and features
 

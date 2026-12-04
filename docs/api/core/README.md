@@ -237,6 +237,8 @@ Signatures preserve optional and read-only declarations. An optional property is
 | [`postFederationEntityStatement`](endpoints.md#postfederationentitystatement) | Function |
 | [`readBytesWithLimit`](endpoints.md#readbyteswithlimit) | Function |
 | [`BodyLimitExceeded`](endpoints.md#readbyteswithlimit) | Error |
+| [`createFederationRequest`](endpoints.md#createfederationrequest) | Function |
+| [`readFederationRequestBody`](endpoints.md#readfederationrequestbody) | Function |
 | [`readBodyWithLimit`](endpoints.md#readbodywithlimit) | Function |
 | [`readStreamWithLimit`](endpoints.md#readstreamwithlimit) | Function |
 | [`requireMethod`](endpoints.md#requiremethod) | Function |

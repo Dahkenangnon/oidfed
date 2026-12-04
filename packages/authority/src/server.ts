@@ -4,6 +4,7 @@ import {
 	bindFederationOptions,
 	cloneData,
 	composeRolePublicationMetadata,
+	createFederationRequest,
 	describeStorageRequirements,
 	federationEntry,
 	fetchStoredSubordinate,
@@ -692,16 +693,17 @@ function createAuthorityServerWithIdentity(
 		// Ignore caller-supplied identity headers; verified caller context is carried separately.
 		const headers = new Headers(request.headers);
 		headers.delete("X-Authenticated-Entity");
-		const init: RequestInit = {
-			method: request.method,
-			signal: request.signal,
-			headers,
-			body: request.body,
-		};
-		if (request.body) {
-			(init as Record<string, unknown>).duplex = "half";
-		}
-		const sanitizedRequest = new Request(request.url, init);
+		// Forward the stream directly so cancellation reaches its producer. A runtime
+		// without request streams inherits the factory's bounded body instead.
+		const sanitizedRequest = request.body
+			? new Request(request.url, {
+					method: request.method,
+					signal: request.signal,
+					headers,
+					body: request.body,
+					duplex: "half",
+				} as RequestInit)
+			: createFederationRequest(request, { headers, signal: request.signal });
 
 		const url = new URL(sanitizedRequest.url);
 		const pathname = url.pathname;
@@ -829,11 +831,14 @@ function createAuthorityServerWithIdentity(
 		async getTrustMarkStatus(trustMark: string): Promise<TrustMarkStatusResponsePayload> {
 			safeLogger(config.options?.logger)?.debug("Starting get trust mark status");
 
-			const req = new Request(new URL(FederationEndpoint.TrustMarkStatus, entityId).toString(), {
-				method: "POST",
-				headers: { "Content-Type": "application/x-www-form-urlencoded" },
-				body: `trust_mark=${encodeURIComponent(trustMark)}`,
-			});
+			const req = createFederationRequest(
+				new URL(FederationEndpoint.TrustMarkStatus, entityId).toString(),
+				{
+					method: "POST",
+					headers: { "Content-Type": "application/x-www-form-urlencoded" },
+					body: `trust_mark=${encodeURIComponent(trustMark)}`,
+				},
+			);
 			const res = await trustMarkStatusHandler(req);
 			if (res.status !== 200) {
 				const body = (await res.json()) as { error: string; error_description?: string };

@@ -14,6 +14,7 @@ import { safeLogger } from "../logging.js";
 import type { FederationOptions } from "../types.js";
 import { fetchFailure } from "./fetch-failure.js";
 import { validateFetchUrl } from "./fetch-url.js";
+import { createFederationRequest } from "./request.js";
 import { readResponseBody } from "./response-body.js";
 
 export interface PerformFetchOptions extends FederationOptions {
@@ -141,7 +142,11 @@ export async function performFetchWithHeaders(
 		} else {
 			const headers = new Headers(init.headers);
 			headers.set("Content-Type", MediaType.EntityStatement);
-			const request = new Request(urlValidation.value, { ...init, headers, body: statement });
+			const request = createFederationRequest(urlValidation.value, {
+				...init,
+				headers,
+				body: statement,
+			});
 			// Release callers at the deadline even when a custom transport ignores the signal.
 			const pending = fetchFn(request);
 			try {

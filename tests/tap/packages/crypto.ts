@@ -94,6 +94,24 @@ export default async (qunit: QUnit) => {
 				}
 			});
 		}
+		(edwards ? test : test.skip)(
+			"imports Ed25519 signing keys with an explicit JOSE use",
+			async (a) => {
+				const f = await cryptoFixture("Ed25519");
+				const signer = new SoftwareSigner({ ...f.privateJwk, use: "sig", key_ops: ["sign"] });
+				const compact = await signCompactJws(payload, header(signer), signer);
+				const engine = createWebCryptoEngine(undefined, { algorithms: ["Ed25519"] });
+				const input = cryptoInput(compact, signer.publicJwk);
+				a.equal(signer.publicJwk.use, "sig");
+				a.true(await engine.verify(input));
+				a.throws(() => new SoftwareSigner({ ...f.privateJwk, use: "enc" }), CryptoError);
+				await a.rejects(
+					engine.verify({ ...input, key: { ...input.key, key_ops: ["encrypt"] } }),
+					CryptoError,
+				);
+			},
+		);
+
 		test("verifies authoritative bytes consistently across adapters", async (a) => {
 			const f = await cryptoFixture();
 			const compact = await signCompactJws(payload, header(f.signer), f.signer);

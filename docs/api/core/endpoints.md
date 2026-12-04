@@ -561,13 +561,27 @@ readBytesWithLimit(
 ): Promise<Uint8Array<ArrayBuffer> | null>;
 ```
 
+## `createFederationRequest`
+
+Use this factory when your application calls a federation handler in process. It returns a native Fetch `Request`. On runtimes that hide the request body stream, it records the encoded size of strings, URL-encoded forms, blobs, array buffers, and buffer views at construction. Pass the original request to the handler, or use the factory again to forward it with different headers.
+
+```ts
+import { createFederationRequest } from "@oidfed/core";
+
+const request = createFederationRequest(statusEndpoint, {
+  method: "POST",
+  body: new URLSearchParams({ trust_mark: trustMark }),
+});
+const response = await authority.handleRequest(request);
+```
+
+## `readFederationRequestBody`
+
+Reads bounded text for an endpoint. A failure includes a `description` and an HTTP `status` of 413 for oversized bodies or 400 for missing, consumed, or inaccessible bodies. When the runtime hides the stream, the reader can only accept a finite body whose size the factory recorded. The reader propagates cancellation and transport errors.
+
 ## `readBodyWithLimit`
 
-[Source](../../../packages/core/src/http.ts)
-
-Stream-read a request body up to maxBytes, aborting if exceeded.
-Checks Content-Length header first to reject oversized bodies early,
-then counts actual bytes to catch a mismatched Content-Length.
+Reads request text up to the byte limit. A declared Content-Length can reject an oversized body early. Acceptance uses the actual bytes or the size established by `createFederationRequest`.
 
 ```typescript signature
 readBodyWithLimit(request: Request, maxBytes: number): Promise<{ ok: true; text: string } | { ok: false }>;

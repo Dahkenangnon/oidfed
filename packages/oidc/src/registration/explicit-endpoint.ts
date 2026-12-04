@@ -16,7 +16,7 @@ import {
 	jwtResponse,
 	MediaType,
 	nowSeconds,
-	readBodyWithLimit,
+	readFederationRequestBody,
 	requireMethod,
 	safeLogger,
 	signEntityStatement,
@@ -108,8 +108,8 @@ export function createExplicitRegistrationHandler(
 			);
 		}
 
-		const read = await readBodyWithLimit(request, DEFAULT_MAX_REQUEST_BODY_BYTES);
-		if (!read.ok) return errorResponse(413, "invalid_request", "Request body too large");
+		const read = await readFederationRequestBody(request, DEFAULT_MAX_REQUEST_BODY_BYTES);
+		if (!read.ok) return errorResponse(read.status, "invalid_request", read.description);
 		const body = read.text;
 		if (!body) return errorResponse(400, "invalid_request", "Missing request body");
 

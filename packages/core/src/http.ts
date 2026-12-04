@@ -8,6 +8,8 @@ import { FederationErrorCode } from "./constants.js";
 import type { FederationError } from "./errors.js";
 import { BodyLimitExceeded, readStreamBytes } from "./http/body-bytes.js";
 
+import { readFederationRequestBody } from "./http/request.js";
+
 /** Standard security headers applied to all federation responses. */
 export const SECURITY_HEADERS: Record<string, string> = {
 	"Cache-Control": "no-store",
@@ -201,10 +203,6 @@ export async function readBodyWithLimit(
 	request: Request,
 	maxBytes: number,
 ): Promise<{ ok: true; text: string } | { ok: false }> {
-	if (!request.body) return { ok: false };
-	const contentLength = request.headers.get("content-length");
-	if (contentLength && Number.parseInt(contentLength, 10) > maxBytes) {
-		return { ok: false };
-	}
-	return readStreamWithLimit(request.body, maxBytes);
+	const result = await readFederationRequestBody(request, maxBytes);
+	return result.ok ? result : { ok: false };
 }

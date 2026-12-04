@@ -1,3 +1,4 @@
+import { createFederationRequest, readFederationRequestBody } from "@oidfed/core";
 import type { KeyringEntry } from "@oidfed/crypto";
 import type { CompactSign, JWK as JoseJWK, JWTHeaderParameters, JWTPayload, SignJWT } from "jose";
 import type QUnit from "qunit";
@@ -762,7 +763,7 @@ export default (QUnit: QUnit) => {
 				trustResolution: source,
 				httpClient: async (input: string | URL | Request, init?: RequestInit) =>
 					new URL(input instanceof Request ? input.url : input.toString()).pathname === "/resolve"
-						? service.handleRequest(new Request(input, init))
+						? service.handleRequest(createFederationRequest(input, init))
 						: f.options.httpClient(input, init),
 			};
 			const delegated = await CorePublic.assessEntity(f.ids.subject, f.anchors, {
@@ -1170,7 +1171,7 @@ export default (QUnit: QUnit) => {
 				["a", "b", "a"],
 			]) {
 				const response = await gate(
-					new Request("https://authority.example/list?entity_type=a&entity_type=b", {
+					createFederationRequest("https://authority.example/list?entity_type=a&entity_type=b", {
 						method: "POST",
 						body: new URLSearchParams([
 							["proof", "ok"],
@@ -1188,7 +1189,7 @@ export default (QUnit: QUnit) => {
 				["future_extension=a", "future_extension=b&proof=ok", 200],
 			] as const) {
 				const response = await gate(
-					new Request(`https://authority.example/list?${query}`, {
+					createFederationRequest(`https://authority.example/list?${query}`, {
 						method: "POST",
 						body: new URLSearchParams(posted),
 					}),
@@ -1736,7 +1737,7 @@ export default (QUnit: QUnit) => {
 									"manual",
 									"edge runtimes need manual mode to reject redirects",
 								);
-								const request = new Request(input, init);
+								const request = createFederationRequest(input, init);
 								t.strictEqual(request.url, endpoint);
 								t.strictEqual(request.method, "POST");
 								const body = new URLSearchParams(await request.text());
@@ -2272,7 +2273,7 @@ export default (QUnit: QUnit) => {
 									"audience is independent of transport origin",
 								);
 						}
-						return handler(new Request(String(input), init));
+						return handler(createFederationRequest(String(input), init));
 					},
 				};
 				const authentication: CorePublic.EndpointClientAuthentication = {
@@ -2395,7 +2396,10 @@ export default (QUnit: QUnit) => {
 				});
 				for (const method of ["GET", "POST"] as const) {
 					const baseline = await service.handleRequest(
-						new Request(endpoint, { method, ...(method === "POST" ? { body: fixed } : {}) }),
+						createFederationRequest(endpoint, {
+							method,
+							...(method === "POST" ? { body: fixed } : {}),
+						}),
 					);
 					t.equal(baseline.status, 200, name);
 					const expected = await baseline.json();
@@ -2407,7 +2411,7 @@ export default (QUnit: QUnit) => {
 							supplied.map((value) => [name, value] as [string, string]),
 						);
 						const response = await service.handleRequest(
-							new Request(`https://collection.example/collect?${form}`, {
+							createFederationRequest(`https://collection.example/collect?${form}`, {
 								method,
 								...(method === "POST" ? { body: form } : {}),
 							}),
@@ -2420,7 +2424,7 @@ export default (QUnit: QUnit) => {
 							supplied.map((value) => [name, value] as [string, string]),
 						);
 						const response = await service.handleRequest(
-							new Request(`https://collection.example/collect?${form}`, {
+							createFederationRequest(`https://collection.example/collect?${form}`, {
 								method,
 								...(method === "POST" ? { body: form } : {}),
 							}),
@@ -2439,7 +2443,7 @@ export default (QUnit: QUnit) => {
 			for (const method of ["GET", "POST"] as const) {
 				const form = new URLSearchParams("limit=10&limit=10");
 				const response = await service.handleRequest(
-					new Request(`https://collection.example/collect?${form}`, {
+					createFederationRequest(`https://collection.example/collect?${form}`, {
 						method,
 						...(method === "POST" ? { body: form } : {}),
 					}),
@@ -2490,7 +2494,7 @@ export default (QUnit: QUnit) => {
 				},
 				httpClient: async (url: string | URL | Request, init?: RequestInit) => {
 					requests.push(`${init?.method} ${new URL(String(url)).pathname}`);
-					return authority.handleRequest(new Request(String(url), init));
+					return authority.handleRequest(createFederationRequest(String(url), init));
 				},
 			};
 			const result = await c.resolveTrustChains(SubordinateEventsFixture.subject, anchors, {
@@ -2580,7 +2584,7 @@ export default (QUnit: QUnit) => {
 				responder: { entityId: EntityCollectionFixture.anchor, isTrustAnchor: true },
 			});
 			const httpClient: HttpClient = async (url, init) =>
-				service.handleRequest(new Request(String(url), init));
+				service.handleRequest(createFederationRequest(String(url), init));
 			for (const method of ["GET", "POST"] as const) {
 				for (const params of [{}, { entityType: ["custom_type"] }]) {
 					const result = await c.fetchEntityCollection(endpoint, params, {
@@ -2620,13 +2624,13 @@ export default (QUnit: QUnit) => {
 				[`${endpoint}&client_id=unexpected`, ""],
 			]) {
 				const response = await service.handleRequest(
-					new Request(url!, { method: "POST", body: new URLSearchParams(body) }),
+					createFederationRequest(url!, { method: "POST", body: new URLSearchParams(body) }),
 				);
 				t.equal(response.status, 400);
 				t.equal(((await response.json()) as { error: string }).error, "invalid_request");
 			}
 			const unknown = await service.handleRequest(
-				new Request(`${endpoint}&future_extension=first`, {
+				createFederationRequest(`${endpoint}&future_extension=first`, {
 					method: "POST",
 					body: new URLSearchParams({ entity_type: "custom_type", future_extension: "second" }),
 				}),
@@ -2642,7 +2646,7 @@ export default (QUnit: QUnit) => {
 				const url = `https://collection.example/collect?entity_type=custom_type${query}`;
 				for (const method of ["GET", "POST"]) {
 					const response = await service.handleRequest(
-						new Request(url, {
+						createFederationRequest(url, {
 							method,
 							...(method === "POST"
 								? { body: new URLSearchParams({ entity_type: "custom_type" }) }
@@ -8918,7 +8922,7 @@ export default (QUnit: QUnit) => {
 		test("extracts body params and client_assertion for POST", async (t) => {
 			const body =
 				"grant_type=client_credentials&client_assertion=jwt123&client_assertion_type=urn%3Aietf%3Aparams%3Aoauth%3Aclient-assertion-type%3Ajwt-bearer";
-			const req = new Request("https://example.com", {
+			const req = createFederationRequest("https://example.com", {
 				method: "POST",
 				body,
 				headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -8983,7 +8987,8 @@ export default (QUnit: QUnit) => {
 
 	module("core / legacy text reader limits", () => {
 		test("preserves fractional and unbounded limits while the byte API rejects them", async (t) => {
-			const request = () => new Request("https://example.test", { method: "POST", body: "ok" });
+			const request = () =>
+				createFederationRequest("https://example.test", { method: "POST", body: "ok" });
 			const stream = () => new Response("ok").body as ReadableStream<Uint8Array>;
 			const signal = new AbortController().signal;
 			for (const limit of [Infinity, NaN, 2.5]) {
@@ -9025,6 +9030,47 @@ export default (QUnit: QUnit) => {
 	});
 
 	module("core / readBodyWithLimit", () => {
+		test("bounds the encoded bytes of local requests and preserves the body when forwarding headers", async (t) => {
+			const url = "https://authority.example/status";
+			const form = new URLSearchParams({ name: "été" });
+			const view = new Uint8Array([0, 97, 98, 0]).subarray(1, 3);
+			for (const [body, expected] of [
+				["é", "é"],
+				[form, form.toString()],
+				[new Blob(["🙂"], { type: "text/plain" }), "🙂"],
+				[view, "ab"],
+				[view.slice().buffer, "ab"],
+				[new DataView(view.buffer, 1, 2), "ab"],
+				["", ""],
+			] as const) {
+				const build = () => createFederationRequest(url, { method: "POST", body });
+				const req = build();
+				const native = new Request(url, { method: "POST", body });
+				t.equal(req.headers.get("content-type"), native.headers.get("content-type"));
+				const forwarded = createFederationRequest(req, { headers: { "x-test": "forwarded" } });
+				const length = new TextEncoder().encode(expected).length;
+				t.deepEqual(await readBodyWithLimit(forwarded, length), { ok: true, text: expected });
+				if (length) {
+					t.false((await readFederationRequestBody(forwarded, length)).ok);
+					const oversized = build();
+					oversized.headers.set("content-length", "0");
+					const read = await readFederationRequestBody(oversized, length - 1);
+					t.equal(!read.ok && read.status, 413);
+				}
+			}
+		});
+
+		test("handles ordinary incoming requests using only bounded reads", async (t) => {
+			const req = new Request("https://entity.example", { method: "POST", body: "external" });
+			const streamVisible = !!req.body;
+			const result = await readFederationRequestBody(req, 8);
+			if (streamVisible) t.deepEqual(result, { ok: true, text: "external" });
+			else {
+				t.equal(!result.ok && result.status, 400);
+				t.false(req.bodyUsed, "Opaque external input is rejected before buffering");
+			}
+		});
+
 		test("returns ok: false for null body", async (t) => {
 			const req = new Request("https://example.com");
 			const result = await readBodyWithLimit(req, 1024);
@@ -9032,13 +9078,16 @@ export default (QUnit: QUnit) => {
 		});
 
 		test("reads body within limit", async (t) => {
-			const req = new Request("https://example.com", { method: "POST", body: "small body" });
+			const req = createFederationRequest("https://example.com", {
+				method: "POST",
+				body: "small body",
+			});
 			const result = await readBodyWithLimit(req, 1024);
 			t.deepEqual(result, { ok: true, text: "small body" });
 		});
 
 		test("rejects via Content-Length early check", async (t) => {
-			const req = new Request("https://example.com", {
+			const req = createFederationRequest("https://example.com", {
 				method: "POST",
 				body: "x",
 				headers: { "Content-Length": "99999" },
@@ -9053,7 +9102,7 @@ export default (QUnit: QUnit) => {
 		});
 
 		test("rejects via streaming when body exceeds limit", async (t) => {
-			const req = new Request("https://example.com", {
+			const req = createFederationRequest("https://example.com", {
 				method: "POST",
 				body: "x".repeat(200),
 			});
@@ -24630,7 +24679,7 @@ export default (QUnit: QUnit) => {
 				async (assert) => {
 					const f = await seed();
 					const client: HttpClient = async (input, init) =>
-						f.service.handleRequest(new Request(String(input), init));
+						f.service.handleRequest(createFederationRequest(String(input), init));
 					for (const method of ["GET", "POST"] as const) {
 						const result = await fetchEntityCollection(
 							endpoint,
@@ -24655,7 +24704,7 @@ export default (QUnit: QUnit) => {
 						assert.equal(typeof body.error_description, "string");
 					}
 					const badPost = await f.service.handleRequest(
-						new Request(endpoint, {
+						createFederationRequest(endpoint, {
 							method: "POST",
 							body: "{}",
 							headers: { "content-type": "application/json" },
@@ -24698,7 +24747,7 @@ export default (QUnit: QUnit) => {
 							const url = new URL(endpoint);
 							if (method === "GET")
 								for (const [name, value] of params) url.searchParams.append(name, value);
-							return new Request(url, {
+							return createFederationRequest(url, {
 								method,
 								...(method === "POST" ? { body: params } : {}),
 							});
@@ -24746,7 +24795,7 @@ export default (QUnit: QUnit) => {
 						},
 					});
 					const client: HttpClient = async (input, init) =>
-						service.handleRequest(new Request(String(input), init));
+						service.handleRequest(createFederationRequest(String(input), init));
 					assert.true(
 						(
 							await fetchEntityCollection(
@@ -24803,7 +24852,7 @@ export default (QUnit: QUnit) => {
 					assert.equal(
 						(
 							await service.handleRequest(
-								new Request(`${endpoint}&client_assertion=invalid`, {
+								createFederationRequest(`${endpoint}&client_assertion=invalid`, {
 									method: "POST",
 									headers: { "content-type": "application/x-www-form-urlencoded" },
 									body: "",
@@ -25053,7 +25102,7 @@ export default (QUnit: QUnit) => {
 						},
 					});
 					const httpClient: HttpClient = async (input, init) =>
-						service.handleRequest(new Request(String(input), init));
+						service.handleRequest(createFederationRequest(String(input), init));
 					assert.false(
 						(await fetchEntityCollection(endpoint, {}, { engine: testEngine, httpClient })).ok,
 					);
@@ -25132,7 +25181,7 @@ export default (QUnit: QUnit) => {
 						},
 					});
 					const response = await unavailable.handleRequest(
-						new Request(endpoint, {
+						createFederationRequest(endpoint, {
 							method: "POST",
 							headers: { "Content-Type": "application/x-www-form-urlencoded" },
 							body: new URLSearchParams({
@@ -25153,8 +25202,22 @@ export default (QUnit: QUnit) => {
 						trustAnchors: f.trustAnchors,
 						options: collectionOptions({ engine: testEngine, httpTimeoutMs: 5 }),
 					});
+					const form = {
+						method: "POST",
+						headers: { "content-type": "application/x-www-form-urlencoded" },
+					};
+					const empty = await service.handleRequest(
+						createFederationRequest(endpoint, { ...form, body: "" }),
+					);
+					const absent = await service.handleRequest(createFederationRequest(endpoint, form));
+					assert.equal(absent.status, empty.status);
+					assert.deepEqual(
+						await absent.json(),
+						await empty.json(),
+						"Omitting the body uses the empty form",
+					);
 					let cancelled = false;
-					const stalled = new Request(endpoint, {
+					const stalled = createFederationRequest(endpoint, {
 						method: "POST",
 						headers: { "content-type": "application/x-www-form-urlencoded" },
 						body: new ReadableStream({
@@ -25164,19 +25227,23 @@ export default (QUnit: QUnit) => {
 						}),
 						...({ duplex: "half" } as RequestInit),
 					});
-					assert.equal((await service.handleRequest(stalled)).status, 400);
-					assert.true(cancelled);
+					const exposesStream = !!stalled.body;
+					const response = await service.handleRequest(stalled);
+					assert.equal(response.status, 400);
+					assert.equal(cancelled, exposesStream);
+					if (!exposesStream)
+						assert.false(stalled.bodyUsed, "An opaque stream is rejected without buffering");
 					assert.equal(
 						(
 							await service.handleRequest(
-								new Request(endpoint, {
+								createFederationRequest(endpoint, {
 									method: "POST",
 									headers: { "content-type": "application/x-www-form-urlencoded" },
 									body: "a".repeat(65537),
 								}),
 							)
 						).status,
-						400,
+						413,
 					);
 					assert.equal(
 						(await service.handleRequest(new Request(`${endpoint}&query=${"a".repeat(65537)}`)))
@@ -26483,7 +26550,7 @@ export default (QUnit: QUnit) => {
 					});
 					for (const method of ["GET", "POST"]) {
 						const response = await service.handleRequest(
-							new Request("https://collection.example?api_key=invalid", {
+							createFederationRequest("https://collection.example?api_key=invalid", {
 								method,
 								...(method === "POST"
 									? { headers: { "content-type": "application/x-www-form-urlencoded" }, body: "" }
@@ -26495,7 +26562,7 @@ export default (QUnit: QUnit) => {
 					assert.equal(verified, 0, "URL credential rejected before verifier");
 					for (const key of ["invalid", "valid"]) {
 						const response = await service.handleRequest(
-							new Request("https://collection.example", {
+							createFederationRequest("https://collection.example", {
 								method: "POST",
 								headers: { "content-type": "application/x-www-form-urlencoded" },
 								body: `api_key=${key}`,
@@ -26505,7 +26572,7 @@ export default (QUnit: QUnit) => {
 					}
 					for (const method of ["GET", "POST"]) {
 						const response = await service.handleRequest(
-							new Request("https://collection.example?unrecognized=value", {
+							createFederationRequest("https://collection.example?unrecognized=value", {
 								method,
 								...(method === "POST"
 									? { headers: { "content-type": "application/x-www-form-urlencoded" }, body: "" }

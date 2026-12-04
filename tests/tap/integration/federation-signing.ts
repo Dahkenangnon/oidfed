@@ -1,3 +1,4 @@
+import { createFederationRequest } from "@oidfed/core";
 /** Verify artifact-specific key selection and algorithm policy through the public federation APIs. */
 import { type KeyringEntry, utf8Encode } from "@oidfed/crypto";
 import { createWebCryptoEngine } from "@oidfed/crypto/web";
@@ -289,7 +290,7 @@ export default function artifactSigningTests(qunit: QUnit): void {
 				...verify,
 				expectedOwner: subject,
 				httpClient(input, init) {
-					const request = new Request(input, init);
+					const request = createFederationRequest(input, init);
 					assert.strictEqual(request.method, "GET");
 					assert.strictEqual(request.url, route);
 					return Promise.resolve(jwtResponse(jwt, MediaType.JwkSet));
@@ -424,7 +425,7 @@ export default function artifactSigningTests(qunit: QUnit): void {
 			});
 			const leafEc = await leaf.getEntityConfiguration();
 			const httpClient: FederationOptions["httpClient"] = (input, init) => {
-				const request = new Request(input, init);
+				const request = createFederationRequest(input, init);
 				return (new URL(request.url).origin === subject ? leaf : authority).handleRequest(request);
 			};
 			const authority = await TrustAnchor.create({
@@ -542,7 +543,7 @@ export default function artifactSigningTests(qunit: QUnit): void {
 				JSON.stringify(delegatedCheck.ok ? undefined : delegatedCheck.error),
 			);
 			const status = await authority.handleRequest(
-				new Request(`${issuer}/mark-status`, {
+				createFederationRequest(`${issuer}/mark-status`, {
 					method: "POST",
 					body: new URLSearchParams({ trust_mark: mark }),
 				}),
@@ -918,7 +919,7 @@ export default function artifactSigningTests(qunit: QUnit): void {
 				engine: testEngine,
 				httpClient: (input, init) => {
 					requests++;
-					return authority.handleRequest(new Request(input, init));
+					return authority.handleRequest(createFederationRequest(input, init));
 				},
 			};
 			const authentication = {

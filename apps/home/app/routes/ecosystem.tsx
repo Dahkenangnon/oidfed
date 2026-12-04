@@ -643,7 +643,7 @@ function OurImplementation() {
 							</div>
 							<p className="text-[14px] leading-relaxed text-muted-foreground">
 								6 libraries, 3 apps, and 17 CLI commands. The library test suite runs on Node.js,
-								Deno, Bun, workerd, Electron, and Chromium. Source at{" "}
+								Deno, Bun, workerd, Electron, Chromium, Firefox, and WebKit. Source at{" "}
 								<a
 									href="https://github.com/Dahkenangnon/oidfed"
 									target="_blank"

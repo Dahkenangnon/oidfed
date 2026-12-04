@@ -243,6 +243,7 @@ export { BodyLimitExceeded, readBytesWithLimit } from "./http/body-bytes.js";
 export { postFederationEntityStatement } from "./http/fetch.js";
 export { validateFetchUrl } from "./http/fetch-url.js";
 // HTTP helpers
+export { createFederationRequest, readFederationRequestBody } from "./http/request.js";
 export {
 	type ExtractedRequestParams,
 	errorResponse,

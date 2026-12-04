@@ -1,3 +1,4 @@
+import { createFederationRequest } from "@oidfed/core";
 /** Exercise request grants, independent Resolve cache partitions, and exact Trust Mark withdrawal. */
 import type QUnit from "qunit";
 import { Intermediate, TrustAnchor } from "../../../packages/authority/src/index.js";
@@ -97,7 +98,7 @@ async function createFixture() {
 	let outbound = 0;
 	const httpClient: HttpClient = (input, init) => {
 		outbound++;
-		const request = new Request(input, init);
+		const request = createFederationRequest(input, init);
 		if (new URL(request.url).origin === subject) return leaf.handleRequest(request);
 		if (new URL(request.url).origin === issuer && anchor) return anchor.handleRequest(request);
 		throw new Error("Unknown fixture endpoint");
@@ -188,11 +189,11 @@ function resolveRequest(
 	for (const type of types) form.append("entity_type", type);
 	if (!jwt) {
 		url.search = form.toString();
-		return new Request(url, extraHeaders ? { headers: extraHeaders } : {});
+		return createFederationRequest(url, extraHeaders ? { headers: extraHeaders } : {});
 	}
 	form.set("client_assertion_type", JWT_BEARER_CLIENT_ASSERTION_TYPE);
 	form.set("client_assertion", jwt);
-	return new Request(url, { method: "POST", body: form });
+	return createFederationRequest(url, { method: "POST", body: form });
 }
 
 function cachePolicy(policyRevision: string): ResolverCacheOptions {
@@ -263,7 +264,7 @@ export default function resolvePolicyTests({ module, test }: QUnit): void {
 				const host = await f.install({
 					maxTotalFetches: budget,
 					async httpClient(input, init) {
-						const request = new Request(input, init);
+						const request = createFederationRequest(input, init);
 						calls++;
 						if (new URL(request.url).pathname === "/optional-issuer-lookup") {
 							refreshes++;
@@ -574,7 +575,7 @@ export default function resolvePolicyTests({ module, test }: QUnit): void {
 					clock: f.clock,
 					resolveResponderEvidenceBudgetMs: 200,
 					httpClient(input, init) {
-						const request = new Request(input, init);
+						const request = createFederationRequest(input, init);
 						if (leaf && new URL(request.url).origin === responder)
 							return leaf.handleRequest(request);
 						return f.httpClient(request);
@@ -644,7 +645,7 @@ export default function resolvePolicyTests({ module, test }: QUnit): void {
 						resolveResponderEvidenceCache: proofCache,
 						httpClient: (input, init) => {
 							outbound++;
-							const request = new Request(input, init);
+							const request = createFederationRequest(input, init);
 							const origin = new URL(request.url).origin;
 							if (leaf && origin === responder) return leaf.handleRequest(request);
 							if (origin === superior) return intermediate.handleRequest(request);
@@ -941,7 +942,7 @@ export default function resolvePolicyTests({ module, test }: QUnit): void {
 							cacheResults.push(result);
 						},
 						httpClient(input, init) {
-							const request = new Request(input, init);
+							const request = createFederationRequest(input, init);
 							return new URL(request.url).origin === responder && published
 								? published.handleRequest(request)
 								: f.httpClient(input, init);
@@ -1050,7 +1051,7 @@ export default function resolvePolicyTests({ module, test }: QUnit): void {
 			let host = await f.install(options);
 			const fetchAsReviewer = async (requested: string) =>
 				host.handleRequest(
-					new Request(`${issuer}/fetch`, {
+					createFederationRequest(`${issuer}/fetch`, {
 						method: "POST",
 						body: new URLSearchParams({
 							sub: requested,
@@ -1279,7 +1280,7 @@ export default function resolvePolicyTests({ module, test }: QUnit): void {
 				},
 				resolveTrustMarkCandidates: ({ held }) => held,
 				async httpClient(input, init) {
-					const request = new Request(input, init);
+					const request = createFederationRequest(input, init);
 					if (request.url !== statusUrl) return f.httpClient(input, init);
 					statusChecks++;
 					const jwt = await signEntityStatement(
@@ -1370,7 +1371,7 @@ export default function resolvePolicyTests({ module, test }: QUnit): void {
 			assert.strictEqual((await f.storage.trustMark.status(older))?.revokedAt, withdrawnAt);
 			assert.true((await f.storage.trustMark.status(replacement))?.active);
 			const oldStatus = await host.handleRequest(
-				new Request(`${issuer}/status`, {
+				createFederationRequest(`${issuer}/status`, {
 					method: "POST",
 					body: new URLSearchParams({ trust_mark: older }),
 				}),
@@ -1423,7 +1424,7 @@ export default function resolvePolicyTests({ module, test }: QUnit): void {
 					options: {
 						clock: f.clock,
 						httpClient(input, init) {
-							const request = new Request(input, init);
+							const request = createFederationRequest(input, init);
 							return new URL(request.url).origin === resolver && leaf
 								? leaf.handleRequest(request)
 								: f.httpClient(input, init);
@@ -1507,7 +1508,7 @@ export default function resolvePolicyTests({ module, test }: QUnit): void {
 					clock: f.clock,
 					authorizeEndpointRequest: () => hostAllows,
 					httpClient: async (input, init) => {
-						const request = new Request(input, init);
+						const request = createFederationRequest(input, init);
 						const url = new URL(request.url);
 						if (url.origin === resolver) return new Response(null, { status: 404 });
 						if (url.href === `${issuer}/status`) {

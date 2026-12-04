@@ -1,3 +1,4 @@
+import { createFederationRequest } from "@oidfed/core";
 import { Intermediate, TrustAnchor } from "../../../packages/authority/src/index.js";
 import {
 	createTrustAnchorSet,
@@ -142,7 +143,7 @@ export async function federation(
 	let failedHost = "";
 	const httpClient: HttpClient = async (input, init) => {
 		requests++;
-		const request = new Request(String(input), init);
+		const request = createFederationRequest(String(input), init);
 		const host = new URL(request.url).hostname;
 		if (host === failedHost) throw new Error("Offline");
 		if (host === "anchor.example") {

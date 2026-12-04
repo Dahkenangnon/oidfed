@@ -1,3 +1,4 @@
+import { createFederationRequest } from "@oidfed/core";
 import type QUnit from "qunit";
 import * as CorePublic from "../../../packages/core/src/index.js";
 import {
@@ -125,7 +126,7 @@ export default (QUnit: QUnit) => {
 			const result = await CorePublic.fetchHistoricalKeys(endpoint, current.publishedJwks, {
 				engine: testEngine,
 				expectedIssuer: leaf.entityId,
-				httpClient: async (input, init) => leaf.handleRequest(new Request(input, init)),
+				httpClient: async (input, init) => leaf.handleRequest(createFederationRequest(input, init)),
 			});
 			t.true(result.ok, JSON.stringify(result));
 			if (result.ok) {
@@ -171,7 +172,8 @@ export default (QUnit: QUnit) => {
 				{
 					engine: testEngine,
 					expectedIssuer: leaf.entityId,
-					httpClient: async (input, init) => leaf.handleRequest(new Request(input, init)),
+					httpClient: async (input, init) =>
+						leaf.handleRequest(createFederationRequest(input, init)),
 				},
 			);
 			t.true(result.ok, JSON.stringify(result));
@@ -275,7 +277,8 @@ export default (QUnit: QUnit) => {
 					{
 						engine: testEngine,
 						expectedIssuer: leaf.entityId,
-						httpClient: async (input, init) => leaf.handleRequest(new Request(input, init)),
+						httpClient: async (input, init) =>
+							leaf.handleRequest(createFederationRequest(input, init)),
 						authentication: {
 							method: "private_key_jwt",
 							audience: leaf.entityId,
@@ -801,7 +804,7 @@ export default (QUnit: QUnit) => {
 					["?version=1", 200],
 				] as const) {
 					const result = await leaf.handleRequest(
-						new Request(`${LEAF_ID}/collect${query}`, {
+						createFederationRequest(`${LEAF_ID}/collect${query}`, {
 							method,
 							...(method === "POST" ? { body: new URLSearchParams() } : {}),
 						}),
@@ -848,18 +851,24 @@ export default (QUnit: QUnit) => {
 				),
 			});
 			const url = `${endpoint}&sub=${encodeURIComponent(OP_ID)}`;
-			const missing = await leaf.handleRequest(new Request(url, { method: "POST", body: form }));
+			const missing = await leaf.handleRequest(
+				createFederationRequest(url, { method: "POST", body: form }),
+			);
 			t.equal(missing.status, 400);
 			t.equal(((await missing.json()) as { error: string }).error, "invalid_request");
 			form.set("sub", OP_ID);
 			form.set("trust_anchor", "https://wrong-anchor.example");
-			const conflict = await leaf.handleRequest(new Request(url, { method: "POST", body: form }));
+			const conflict = await leaf.handleRequest(
+				createFederationRequest(url, { method: "POST", body: form }),
+			);
 			t.equal(conflict.status, 400);
 			await conflict.body?.cancel();
 			t.equal(keyLookups, 0);
 			form.set("trust_anchor", TA_ID);
 			form.append("trust_anchor", TA_ID);
-			const matched = await leaf.handleRequest(new Request(url, { method: "POST", body: form }));
+			const matched = await leaf.handleRequest(
+				createFederationRequest(url, { method: "POST", body: form }),
+			);
 			t.equal(matched.status, 200);
 			const result = decodeEntityStatement(await matched.text());
 			t.true(result.ok);
@@ -1104,7 +1113,7 @@ export default (QUnit: QUnit) => {
 				for (const campus of campuses) form.append("campus", campus);
 				for (const region of regions) form.append("region", region);
 				const result = await leaf.handleRequest(
-					new Request(endpoint, { method: "POST", body: form }),
+					createFederationRequest(endpoint, { method: "POST", body: form }),
 				);
 				t.equal(result.status, expected);
 				await result.body?.cancel();
@@ -1117,7 +1126,7 @@ export default (QUnit: QUnit) => {
 				httpClient: (input, init) => {
 					t.equal(String(input), endpoint);
 					t.false(new URLSearchParams(String(init?.body)).has("locale"));
-					return leaf.handleRequest(new Request(input, init));
+					return leaf.handleRequest(createFederationRequest(input, init));
 				},
 			});
 			t.true(client.ok);
@@ -1157,7 +1166,7 @@ export default (QUnit: QUnit) => {
 				const jwt = await leaf.issueTrustMark(subject, type);
 				const options = {
 					httpClient: async (input: string | URL | Request, init?: RequestInit) =>
-						leaf.handleRequest(new Request(input, init)),
+						leaf.handleRequest(createFederationRequest(input, init)),
 					authentication: {
 						method: "private_key_jwt" as const,
 						audience: issuer,
@@ -1215,7 +1224,7 @@ export default (QUnit: QUnit) => {
 				{
 					engine: testEngine,
 					httpClient: async (input, init) =>
-						(await restricted).handleRequest(new Request(input, init)),
+						(await restricted).handleRequest(createFederationRequest(input, init)),
 					authentication: {
 						method: "private_key_jwt",
 						audience: issuer,
@@ -1263,7 +1272,7 @@ export default (QUnit: QUnit) => {
 			);
 			const jwt = await leaf.issueTrustMark(subject, type, { noExpiry: true });
 			const httpClient: CorePublic.HttpClient = async (url, init) =>
-				leaf.handleRequest(new Request(url, init));
+				leaf.handleRequest(createFederationRequest(url, init));
 			const missing = await CorePublic.fetchTrustMark(
 				`${issuer}/marks`,
 				{ sub: subject, trustMarkType: type },

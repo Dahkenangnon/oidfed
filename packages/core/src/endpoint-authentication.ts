@@ -16,7 +16,8 @@ import {
 } from "./endpoint-authorization.js";
 import { validateEndpointPostParameters } from "./endpoint-parameters.js";
 import { err, type FederationError, ok, type Result } from "./errors.js";
-import { errorResponse, readBodyWithLimit, requireMethods } from "./http.js";
+import { createFederationRequest, readFederationRequestBody } from "./http/request.js";
+import { errorResponse, requireMethods } from "./http.js";
 import { verifyClientAssertion } from "./jose/client-auth.js";
 import { decodeEntityStatement } from "./jose/verify.js";
 import type { JWKSet } from "./schemas/jwk.js";
@@ -515,8 +516,8 @@ export function createEndpointAuthenticatedHandler(
 						"invalid_request",
 						"POST requires application/x-www-form-urlencoded",
 					);
-				const body = await readBodyWithLimit(request, DEFAULT_MAX_REQUEST_BODY_BYTES);
-				if (!body.ok) return errorResponse(413, "invalid_request", "Request body too large");
+				const body = await readFederationRequestBody(request, DEFAULT_MAX_REQUEST_BODY_BYTES);
+				if (!body.ok) return errorResponse(body.status, "invalid_request", body.description);
 				form = new URLSearchParams(body.text);
 				const error = validateEndpointPostParameters(
 					query,
@@ -560,7 +561,7 @@ export function createEndpointAuthenticatedHandler(
 			} else {
 				url.search = "";
 				headers.set("Content-Type", "application/x-www-form-urlencoded");
-				forwarded = new Request(url, {
+				forwarded = createFederationRequest(url, {
 					method: "POST",
 					headers,
 					body: form,

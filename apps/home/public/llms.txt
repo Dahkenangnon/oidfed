@@ -12,7 +12,7 @@
 
 Construct federation hosts with `TrustAnchor.create()`, `Intermediate.create()`, or `Leaf.create()`. Attach roles in `roles`, serve federation routes with the host's `handleRequest(Request)`, and use Core directly when you only need trust discovery and verification. Your application provides HTTPS serving, crypto, signing custody, storage, and its OIDC, OAuth or wallet protocol engine.
 
-OidFed implements [OpenID Federation 1.1](https://openid.net/specs/openid-federation-1_1-final.html) and the [OpenID Connect 1.1 profile](https://openid.net/specs/openid-federation-connect-1_1-final.html). The six libraries use Web APIs and share a test suite across Node.js, Deno, Bun, workerd, Electron, and Chromium.
+OidFed implements [OpenID Federation 1.1](https://openid.net/specs/openid-federation-1_1-final.html) and the [OpenID Connect 1.1 profile](https://openid.net/specs/openid-federation-connect-1_1-final.html). The six libraries use Web APIs and share a test suite across Node.js, Deno, Bun, workerd, Electron, Chromium, Firefox, and WebKit.
 
 ## Packages
 

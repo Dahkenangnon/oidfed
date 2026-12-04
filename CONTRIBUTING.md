@@ -182,7 +182,7 @@ layout and make sure the comments describe the code accurately.
 
 `pnpm typecheck` also checks TAP, E2E, storage contract and conformance tests, and scripts. Use `pnpm typecheck:contracts` to check the storage contract project by itself. `pnpm lint` uses the root Biome configuration. `pnpm test:e2e` runs the HTTPS federation scenarios.
 
-For the full TAP suite, install Bun and Deno and run `pnpm exec playwright install chromium`. On Linux, use `pnpm exec playwright install --with-deps chromium` to install system dependencies too. Electron needs a display. On a headless Linux host, install Xvfb and run `xvfb-run --auto-servernum pnpm test`.
+For the full TAP suite, install Bun and Deno and run `pnpm exec playwright install chromium firefox webkit`. On Linux, use `pnpm exec playwright install --with-deps chromium firefox webkit` to install system dependencies too. Electron needs a display. On a headless Linux host, install Xvfb and run `xvfb-run --auto-servernum pnpm test`.
 
 For E2E tests, install [mkcert](https://github.com/FiloSottile/mkcert#installation) and run `pnpm setup:e2e` to create the local HTTPS certificates before running `pnpm test:e2e`.
 
@@ -201,7 +201,7 @@ configuration changes, run the affected conformance profile.
 | Security tooling (`pnpm security:test`) | Node test runner | `tests/scripts/security/` |
 | E2E | Vitest | `tests/e2e/` (requires `pnpm setup:e2e` first) |
 
-The six libraries are framework-agnostic. Their unit tests use the same TAP suite across Node, Bun, Deno, workerd, Electron, and browsers.
+The six libraries are framework-agnostic. Their unit tests use the same TAP suite across Node, Bun, Deno, workerd, Electron, Chromium, Firefox, and WebKit.
 
 ```bash
 pnpm test                    # published surface: 6 TAP runtimes + tools

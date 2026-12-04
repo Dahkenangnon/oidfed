@@ -17,13 +17,8 @@ import {
 } from "../endpoint-authentication.js";
 import type { Result } from "../errors.js";
 import { selectHistoricalVerificationKey } from "../federation-api/historical-keys.js";
-import {
-	errorResponse,
-	jsonResponse,
-	jwtResponse,
-	readBodyWithLimit,
-	requireMethod,
-} from "../http.js";
+import { readFederationRequestBody } from "../http/request.js";
+import { errorResponse, jsonResponse, jwtResponse, requireMethod } from "../http.js";
 import { signEntityStatement } from "../jose/sign.js";
 import { decodeEntityStatement } from "../jose/verify.js";
 import { safeLogger } from "../logging.js";
@@ -660,8 +655,8 @@ export class TrustMarkIssuerService {
 		try {
 			let params: URLSearchParams;
 			if (kind === "status") {
-				const body = await readBodyWithLimit(request, DEFAULT_MAX_REQUEST_BODY_BYTES);
-				if (!body.ok) return errorResponse(413, "invalid_request", "Request body too large");
+				const body = await readFederationRequestBody(request, DEFAULT_MAX_REQUEST_BODY_BYTES);
+				if (!body.ok) return errorResponse(body.status, "invalid_request", body.description);
 				params = new URLSearchParams(body.text);
 				const trustMark = params.get("trust_mark");
 				if (params.getAll("trust_mark").length !== 1 || !trustMark)

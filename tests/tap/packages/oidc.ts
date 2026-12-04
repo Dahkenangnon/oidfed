@@ -1,4 +1,4 @@
-import { createClientAssertion } from "@oidfed/core";
+import { createClientAssertion, createFederationRequest } from "@oidfed/core";
 import type { KeyringEntry } from "@oidfed/crypto";
 import type QUnit from "qunit";
 import * as CorePublic from "../../../packages/core/src/index.js";
@@ -460,7 +460,7 @@ export default (QUnit: QUnit) => {
 			const options: FederationOptions = {
 				...f.options,
 				httpClient: async (input, init) => {
-					const request = input instanceof Request ? input : new Request(input, init);
+					const request = input instanceof Request ? input : createFederationRequest(input, init);
 					const url = new URL(request.url);
 					url.searchParams.delete("iss");
 					if (url.pathname === "/par") {
@@ -568,7 +568,7 @@ export default (QUnit: QUnit) => {
 					return chains[0]!;
 				},
 				httpClient: async (input, init) => {
-					const request = input instanceof Request ? input : new Request(input, init);
+					const request = input instanceof Request ? input : createFederationRequest(input, init);
 					const url = new URL(request.url);
 					url.searchParams.delete("iss");
 					if (url.pathname === "/registration") {
@@ -728,7 +728,7 @@ export default (QUnit: QUnit) => {
 					metadata,
 				});
 				const response = await f.server.processExplicitRegistration(
-					new Request(`${f.ids.a}/registration`, {
+					createFederationRequest(`${f.ids.a}/registration`, {
 						method: "POST",
 						headers: { "content-type": MediaType.EntityStatement },
 						body: jwt,
@@ -925,7 +925,7 @@ export default (QUnit: QUnit) => {
 					},
 				});
 				const response = await handler(
-					new Request(`${f.ids.anchor}/register`, {
+					createFederationRequest(`${f.ids.anchor}/register`, {
 						method: "POST",
 						headers: { "content-type": MediaType.EntityStatement },
 						body: f.request,
@@ -1103,7 +1103,7 @@ export default (QUnit: QUnit) => {
 					}),
 				);
 				const response = await role.routes.get("/registration")!(
-					new Request(`${f.ids.anchor}/registration`, {
+					createFederationRequest(`${f.ids.anchor}/registration`, {
 						method: "POST",
 						headers: { "content-type": MediaType.EntityStatement },
 						body: f.request,
@@ -1925,7 +1925,7 @@ export default (QUnit: QUnit) => {
 						}),
 					);
 					const res = await role.routes.get("/registration")!(
-						new Request(`${OP_ID}/registration`, {
+						createFederationRequest(`${OP_ID}/registration`, {
 							method: "POST",
 							headers: { "content-type": MediaType.EntityStatement },
 							body: request,
@@ -2422,7 +2422,7 @@ export default (QUnit: QUnit) => {
 				},
 			});
 			const result = await handler(
-				new Request(`${OP_ID}/register`, {
+				createFederationRequest(`${OP_ID}/register`, {
 					method: "POST",
 					headers: { "Content-Type": MediaType.TrustChain },
 					body: JSON.stringify(chain),
@@ -2480,7 +2480,7 @@ export default (QUnit: QUnit) => {
 					},
 				});
 				const response = await handler(
-					new Request(`${OP_ID}/register`, {
+					createFederationRequest(`${OP_ID}/register`, {
 						method: "POST",
 						headers: { "Content-Type": MediaType.TrustChain },
 						body: JSON.stringify(chain),
@@ -2515,7 +2515,7 @@ export default (QUnit: QUnit) => {
 				});
 				const chain = await f.anchorKeyChain(publication, { aud: OP_ID });
 				const response = await handler(
-					new Request(`${OP_ID}/register`, {
+					createFederationRequest(`${OP_ID}/register`, {
 						method: "POST",
 						headers: { "Content-Type": MediaType.TrustChain },
 						body: JSON.stringify(chain),
@@ -2557,7 +2557,7 @@ export default (QUnit: QUnit) => {
 					{ subjectClaims: { aud: OP_ID } },
 				);
 				const response = await handler(
-					new Request(`${OP_ID}/register`, {
+					createFederationRequest(`${OP_ID}/register`, {
 						method: "POST",
 						headers: { "Content-Type": MediaType.TrustChain },
 						body: JSON.stringify(chain),
@@ -4555,7 +4555,7 @@ export default (QUnit: QUnit) => {
 			});
 			let posts = 0;
 			const httpClient: HttpClient = async (input, init) => {
-				const request = new Request(input, init);
+				const request = createFederationRequest(input, init);
 				if (new URL(request.url).pathname === "/federation_registration") {
 					posts++;
 					return handler(request);
@@ -8094,7 +8094,7 @@ export default (QUnit: QUnit) => {
 					rpKeys.publicKey as unknown as Record<string, unknown>,
 				);
 				const res = await handler(
-					new Request(`${HANDLER_ENTITY_ID}/federation_registration`, {
+					createFederationRequest(`${HANDLER_ENTITY_ID}/federation_registration`, {
 						method: "POST",
 						headers: { "Content-Type": MediaType.EntityStatement },
 						body: jwt,
@@ -8136,7 +8136,7 @@ export default (QUnit: QUnit) => {
 					},
 				);
 				const res = await handler(
-					new Request(`${String(HANDLER_ENTITY_ID)}/federation_registration`, {
+					createFederationRequest(`${String(HANDLER_ENTITY_ID)}/federation_registration`, {
 						method: "POST",
 						headers: { "Content-Type": MediaType.EntityStatement },
 						body: jwt,
@@ -8158,7 +8158,7 @@ export default (QUnit: QUnit) => {
 					rpKeys.publicKey as unknown as Record<string, unknown>,
 				);
 				const res = await handler(
-					new Request(`${HANDLER_ENTITY_ID}/federation_registration`, {
+					createFederationRequest(`${HANDLER_ENTITY_ID}/federation_registration`, {
 						method: "POST",
 						headers: { "Content-Type": MediaType.EntityStatement },
 						body: jwt,
@@ -8187,7 +8187,7 @@ export default (QUnit: QUnit) => {
 					rpKeys.publicKey as unknown as Record<string, unknown>,
 				);
 				const res = await handler(
-					new Request(`${HANDLER_ENTITY_ID}/federation_registration`, {
+					createFederationRequest(`${HANDLER_ENTITY_ID}/federation_registration`, {
 						method: "POST",
 						headers: { "Content-Type": MediaType.EntityStatement },
 						body: jwt,
@@ -8269,7 +8269,7 @@ export default (QUnit: QUnit) => {
 							},
 						});
 						const response = await handler(
-							new Request(`${HANDLER_ENTITY_ID}/registration`, {
+							createFederationRequest(`${HANDLER_ENTITY_ID}/registration`, {
 								method: "POST",
 								headers: { "content-type": MediaType.EntityStatement },
 								body: requestJwt,
@@ -8372,7 +8372,7 @@ export default (QUnit: QUnit) => {
 					fed.leafPublicKey,
 				);
 				const response = await handler(
-					new Request(`${HANDLER_ENTITY_ID}/registration`, {
+					createFederationRequest(`${HANDLER_ENTITY_ID}/registration`, {
 						method: "POST",
 						headers: { "content-type": MediaType.EntityStatement },
 						body: request,
@@ -8413,7 +8413,7 @@ export default (QUnit: QUnit) => {
 					rpKeys.publicKey as unknown as Record<string, unknown>,
 				);
 				const res = await handler(
-					new Request(`${HANDLER_ENTITY_ID}/federation_registration`, {
+					createFederationRequest(`${HANDLER_ENTITY_ID}/federation_registration`, {
 						method: "POST",
 						headers: { "Content-Type": MediaType.EntityStatement },
 						body: jwt,
@@ -8437,7 +8437,7 @@ export default (QUnit: QUnit) => {
 				const config = await createHandlerConfig();
 				const handler = createExplicitRegistrationHandler(config);
 				const res = await handler(
-					new Request(`${HANDLER_ENTITY_ID}/federation_registration`, {
+					createFederationRequest(`${HANDLER_ENTITY_ID}/federation_registration`, {
 						method: "POST",
 						headers: { "Content-Type": "application/json" },
 						body: "{}",
@@ -8457,7 +8457,7 @@ export default (QUnit: QUnit) => {
 
 				for (const contentType of cases) {
 					const res = await handler(
-						new Request(`${String(HANDLER_ENTITY_ID)}/federation_registration`, {
+						createFederationRequest(`${String(HANDLER_ENTITY_ID)}/federation_registration`, {
 							method: "POST",
 							headers: { "Content-Type": contentType },
 							body: "ignored",
@@ -8486,7 +8486,7 @@ export default (QUnit: QUnit) => {
 					fed.leafPublicKey as unknown as Record<string, unknown>,
 				);
 				const res = await handler(
-					new Request(`${HANDLER_ENTITY_ID}/federation_registration`, {
+					createFederationRequest(`${HANDLER_ENTITY_ID}/federation_registration`, {
 						method: "POST",
 						headers: { "Content-Type": MediaType.TrustChain },
 						body: JSON.stringify([ecJwt, fed.taSubStatementForLeaf, fed.taEcJwt]),
@@ -8505,7 +8505,7 @@ export default (QUnit: QUnit) => {
 					fed.leafPublicKey as unknown as Record<string, unknown>,
 				);
 				const res = await handler(
-					new Request(`${HANDLER_ENTITY_ID}/federation_registration`, {
+					createFederationRequest(`${HANDLER_ENTITY_ID}/federation_registration`, {
 						method: "POST",
 						headers: { "Content-Type": MediaType.TrustChain },
 						body: JSON.stringify([ecJwt]),
@@ -8520,7 +8520,7 @@ export default (QUnit: QUnit) => {
 				const { config } = await createFederatedHandlerFixture();
 				const handler = createExplicitRegistrationHandler(config);
 				const res = await handler(
-					new Request(`${String(HANDLER_ENTITY_ID)}/federation_registration`, {
+					createFederationRequest(`${String(HANDLER_ENTITY_ID)}/federation_registration`, {
 						method: "POST",
 						headers: { "Content-Type": MediaType.TrustChain },
 						body: JSON.stringify({ trust_chain: [] }),
@@ -8535,7 +8535,7 @@ export default (QUnit: QUnit) => {
 				const { config } = await createFederatedHandlerFixture();
 				const handler = createExplicitRegistrationHandler(config);
 				const res = await handler(
-					new Request(`${HANDLER_ENTITY_ID}/federation_registration`, {
+					createFederationRequest(`${HANDLER_ENTITY_ID}/federation_registration`, {
 						method: "POST",
 						headers: { "Content-Type": MediaType.TrustChain },
 						body: JSON.stringify([{}]),
@@ -8557,7 +8557,7 @@ export default (QUnit: QUnit) => {
 					rpKeys.publicKey as unknown as Record<string, unknown>,
 				);
 				const res = await handler(
-					new Request(`${HANDLER_ENTITY_ID}/federation_registration`, {
+					createFederationRequest(`${HANDLER_ENTITY_ID}/federation_registration`, {
 						method: "POST",
 						headers: { "Content-Type": MediaType.EntityStatement },
 						body: jwt,
@@ -8585,7 +8585,7 @@ export default (QUnit: QUnit) => {
 					{ exp: REG_NOW + 86400 },
 				);
 				const res = await handler(
-					new Request(`${HANDLER_ENTITY_ID}/federation_registration`, {
+					createFederationRequest(`${HANDLER_ENTITY_ID}/federation_registration`, {
 						method: "POST",
 						headers: { "Content-Type": MediaType.EntityStatement },
 						body: jwt,
@@ -8618,7 +8618,7 @@ export default (QUnit: QUnit) => {
 					rpKeys.publicKey as unknown as Record<string, unknown>,
 				);
 				const res = await handler(
-					new Request(`${HANDLER_ENTITY_ID}/federation_registration`, {
+					createFederationRequest(`${HANDLER_ENTITY_ID}/federation_registration`, {
 						method: "POST",
 						headers: { "Content-Type": MediaType.EntityStatement },
 						body: jwt,
@@ -8663,7 +8663,7 @@ export default (QUnit: QUnit) => {
 					{ typ: JwtTyp.EntityStatement, extraHeaders: { trust_chain: [wrongEc] } },
 				);
 				const res = await handler(
-					new Request(`${HANDLER_ENTITY_ID}/federation_registration`, {
+					createFederationRequest(`${HANDLER_ENTITY_ID}/federation_registration`, {
 						method: "POST",
 						headers: { "Content-Type": MediaType.EntityStatement },
 						body: jwt,
@@ -8690,7 +8690,7 @@ export default (QUnit: QUnit) => {
 					rpKeys.publicKey as unknown as Record<string, unknown>,
 				);
 				const res = await handler(
-					new Request(`${HANDLER_ENTITY_ID}/federation_registration`, {
+					createFederationRequest(`${HANDLER_ENTITY_ID}/federation_registration`, {
 						method: "POST",
 						headers: { "Content-Type": MediaType.EntityStatement },
 						body: jwt,
@@ -8726,7 +8726,7 @@ export default (QUnit: QUnit) => {
 					rpKeys.publicKey as unknown as Record<string, unknown>,
 				);
 				const res = await handler(
-					new Request(`${String(HANDLER_ENTITY_ID)}/federation_registration`, {
+					createFederationRequest(`${String(HANDLER_ENTITY_ID)}/federation_registration`, {
 						method: "POST",
 						headers: { "Content-Type": MediaType.EntityStatement },
 						body: jwt,
@@ -8759,7 +8759,7 @@ export default (QUnit: QUnit) => {
 					rpKeys.publicKey as unknown as Record<string, unknown>,
 				);
 				const res = await handler(
-					new Request(`${HANDLER_ENTITY_ID}/federation_registration`, {
+					createFederationRequest(`${HANDLER_ENTITY_ID}/federation_registration`, {
 						method: "POST",
 						headers: { "Content-Type": MediaType.EntityStatement },
 						body: jwt,
@@ -8781,7 +8781,7 @@ export default (QUnit: QUnit) => {
 					rpKeys.publicKey as unknown as Record<string, unknown>,
 				);
 				const res = await handler(
-					new Request(`${HANDLER_ENTITY_ID}/federation_registration`, {
+					createFederationRequest(`${HANDLER_ENTITY_ID}/federation_registration`, {
 						method: "POST",
 						headers: { "Content-Type": MediaType.EntityStatement },
 						body: jwt,
@@ -8811,7 +8811,7 @@ export default (QUnit: QUnit) => {
 					{ typ: JwtTyp.EntityStatement },
 				);
 				const res = await handler(
-					new Request(`${HANDLER_ENTITY_ID}/federation_registration`, {
+					createFederationRequest(`${HANDLER_ENTITY_ID}/federation_registration`, {
 						method: "POST",
 						headers: { "Content-Type": MediaType.EntityStatement },
 						body: jwt,
@@ -8840,7 +8840,7 @@ export default (QUnit: QUnit) => {
 					{ typ: JwtTyp.EntityStatement },
 				);
 				const res = await handler(
-					new Request(`${HANDLER_ENTITY_ID}/federation_registration`, {
+					createFederationRequest(`${HANDLER_ENTITY_ID}/federation_registration`, {
 						method: "POST",
 						headers: { "Content-Type": MediaType.EntityStatement },
 						body: jwt,
@@ -8868,7 +8868,7 @@ export default (QUnit: QUnit) => {
 					rpKeys.publicKey as unknown as Record<string, unknown>,
 				);
 				const res = await handler(
-					new Request(`${HANDLER_ENTITY_ID}/federation_registration`, {
+					createFederationRequest(`${HANDLER_ENTITY_ID}/federation_registration`, {
 						method: "POST",
 						headers: { "Content-Type": MediaType.EntityStatement },
 						body: jwt,
@@ -8910,7 +8910,7 @@ export default (QUnit: QUnit) => {
 						},
 					);
 					const res = await handler(
-						new Request(`${HANDLER_ENTITY_ID}/federation_registration`, {
+						createFederationRequest(`${HANDLER_ENTITY_ID}/federation_registration`, {
 							method: "POST",
 							headers: { "Content-Type": MediaType.EntityStatement },
 							body: jwt,
@@ -8950,7 +8950,7 @@ export default (QUnit: QUnit) => {
 					rpKeys.publicKey as unknown as Record<string, unknown>,
 				);
 				const res = await handler(
-					new Request(`${HANDLER_ENTITY_ID}/federation_registration`, {
+					createFederationRequest(`${HANDLER_ENTITY_ID}/federation_registration`, {
 						method: "POST",
 						headers: { "Content-Type": MediaType.EntityStatement },
 						body: jwt,
@@ -8978,7 +8978,7 @@ export default (QUnit: QUnit) => {
 					rpKeys.publicKey as unknown as Record<string, unknown>,
 				);
 				const res = await handler(
-					new Request(`${HANDLER_ENTITY_ID}/federation_registration`, {
+					createFederationRequest(`${HANDLER_ENTITY_ID}/federation_registration`, {
 						method: "POST",
 						headers: { "Content-Type": MediaType.EntityStatement },
 						body: jwt,
@@ -9007,7 +9007,7 @@ export default (QUnit: QUnit) => {
 					rpKeys.publicKey as unknown as Record<string, unknown>,
 				);
 				const res = await handler(
-					new Request(`${HANDLER_ENTITY_ID}/federation_registration`, {
+					createFederationRequest(`${HANDLER_ENTITY_ID}/federation_registration`, {
 						method: "POST",
 						headers: { "Content-Type": MediaType.EntityStatement },
 						body: jwt,
@@ -9041,7 +9041,7 @@ export default (QUnit: QUnit) => {
 					rpKeys.publicKey as unknown as Record<string, unknown>,
 				);
 				const res = await handler(
-					new Request(`${HANDLER_ENTITY_ID}/federation_registration`, {
+					createFederationRequest(`${HANDLER_ENTITY_ID}/federation_registration`, {
 						method: "POST",
 						headers: { "Content-Type": MediaType.EntityStatement },
 						body: jwt,
@@ -9085,7 +9085,7 @@ export default (QUnit: QUnit) => {
 					},
 				);
 				const res = await handler(
-					new Request(`${HANDLER_ENTITY_ID}/federation_registration`, {
+					createFederationRequest(`${HANDLER_ENTITY_ID}/federation_registration`, {
 						method: "POST",
 						headers: { "Content-Type": MediaType.EntityStatement },
 						body: jwt,
@@ -9122,7 +9122,7 @@ export default (QUnit: QUnit) => {
 					},
 				);
 				const res = await handler(
-					new Request(`${HANDLER_ENTITY_ID}/federation_registration`, {
+					createFederationRequest(`${HANDLER_ENTITY_ID}/federation_registration`, {
 						method: "POST",
 						headers: { "Content-Type": MediaType.EntityStatement },
 						body: jwt,
@@ -9163,7 +9163,7 @@ export default (QUnit: QUnit) => {
 					rpKeys.publicKey as unknown as Record<string, unknown>,
 				);
 				const res = await handler(
-					new Request(`${HANDLER_ENTITY_ID}/federation_registration`, {
+					createFederationRequest(`${HANDLER_ENTITY_ID}/federation_registration`, {
 						method: "POST",
 						headers: { "Content-Type": MediaType.EntityStatement },
 						body: jwt,
@@ -9201,7 +9201,7 @@ export default (QUnit: QUnit) => {
 					rpKeys.publicKey as unknown as Record<string, unknown>,
 				);
 				const res = await handler(
-					new Request(`${HANDLER_ENTITY_ID}/federation_registration`, {
+					createFederationRequest(`${HANDLER_ENTITY_ID}/federation_registration`, {
 						method: "POST",
 						headers: { "Content-Type": MediaType.EntityStatement },
 						body: jwt,
@@ -9235,7 +9235,7 @@ export default (QUnit: QUnit) => {
 					rpKeys.publicKey as unknown as Record<string, unknown>,
 				);
 				const res = await handler(
-					new Request(`${HANDLER_ENTITY_ID}/federation_registration`, {
+					createFederationRequest(`${HANDLER_ENTITY_ID}/federation_registration`, {
 						method: "POST",
 						headers: { "Content-Type": MediaType.EntityStatement },
 						body: jwt,
@@ -9314,7 +9314,7 @@ export default (QUnit: QUnit) => {
 					peerTrustChain: [fed.opEcJwt, fed.taSubStatementForOp, fed.taEcJwt],
 				});
 				const res = await handler(
-					new Request(`${OP_ID}/federation_registration`, {
+					createFederationRequest(`${OP_ID}/federation_registration`, {
 						method: "POST",
 						headers: { "Content-Type": MediaType.EntityStatement },
 						body: jwt,
@@ -9339,7 +9339,7 @@ export default (QUnit: QUnit) => {
 					peerTrustChain: [fed.leafEcJwt, fed.taSubStatementForLeaf, fed.taEcJwt],
 				});
 				const res = await handler(
-					new Request(`${OP_ID}/federation_registration`, {
+					createFederationRequest(`${OP_ID}/federation_registration`, {
 						method: "POST",
 						headers: { "Content-Type": MediaType.EntityStatement },
 						body: jwt,
@@ -9377,7 +9377,7 @@ export default (QUnit: QUnit) => {
 					peerTrustChain: [fed.opEcJwt, otherTaEc],
 				});
 				const res = await handler(
-					new Request(`${OP_ID}/federation_registration`, {
+					createFederationRequest(`${OP_ID}/federation_registration`, {
 						method: "POST",
 						headers: { "Content-Type": MediaType.EntityStatement },
 						body: jwt,
@@ -9413,7 +9413,7 @@ export default (QUnit: QUnit) => {
 				);
 				const chainBody = JSON.stringify([leafEcWithPeer, fed.taSubStatementForLeaf, fed.taEcJwt]);
 				const res = await handler(
-					new Request(`${OP_ID}/federation_registration`, {
+					createFederationRequest(`${OP_ID}/federation_registration`, {
 						method: "POST",
 						headers: { "Content-Type": MediaType.TrustChain },
 						body: chainBody,
@@ -9465,7 +9465,7 @@ export default (QUnit: QUnit) => {
 					},
 				);
 				const res = await handler(
-					new Request(`${OP_ID}/federation_registration`, {
+					createFederationRequest(`${OP_ID}/federation_registration`, {
 						method: "POST",
 						headers: { "Content-Type": MediaType.EntityStatement },
 						body: jwt,
@@ -9517,7 +9517,7 @@ export default (QUnit: QUnit) => {
 					},
 				);
 				const res = await handler(
-					new Request(`${OP_ID}/federation_registration`, {
+					createFederationRequest(`${OP_ID}/federation_registration`, {
 						method: "POST",
 						headers: { "Content-Type": MediaType.EntityStatement },
 						body: jwt,
@@ -9560,7 +9560,7 @@ export default (QUnit: QUnit) => {
 					},
 				);
 				const res = await handler(
-					new Request(`${OP_ID}/federation_registration`, {
+					createFederationRequest(`${OP_ID}/federation_registration`, {
 						method: "POST",
 						headers: { "Content-Type": MediaType.EntityStatement },
 						body: jwt,
@@ -9580,7 +9580,7 @@ export default (QUnit: QUnit) => {
 					peerTrustChain: [fed.opEcJwt, fed.taSubStatementForOp, fed.taEcJwt],
 				});
 				const res = await handler(
-					new Request(`${OP_ID}/federation_registration`, {
+					createFederationRequest(`${OP_ID}/federation_registration`, {
 						method: "POST",
 						headers: { "Content-Type": MediaType.EntityStatement },
 						body: jwt,
@@ -9605,7 +9605,7 @@ export default (QUnit: QUnit) => {
 				const handler = createExplicitRegistrationHandler(config);
 				const body = "x".repeat(64 * 1024);
 				const res = await handler(
-					new Request(`${HANDLER_ENTITY_ID}/federation_registration`, {
+					createFederationRequest(`${HANDLER_ENTITY_ID}/federation_registration`, {
 						method: "POST",
 						headers: { "Content-Type": MediaType.EntityStatement },
 						body,
@@ -9619,7 +9619,7 @@ export default (QUnit: QUnit) => {
 				const handler = createExplicitRegistrationHandler(config);
 				const body = "x".repeat(64 * 1024 + 1);
 				const res = await handler(
-					new Request(`${HANDLER_ENTITY_ID}/federation_registration`, {
+					createFederationRequest(`${HANDLER_ENTITY_ID}/federation_registration`, {
 						method: "POST",
 						headers: { "Content-Type": MediaType.EntityStatement },
 						body,
@@ -9634,7 +9634,7 @@ export default (QUnit: QUnit) => {
 				const handler = createExplicitRegistrationHandler(config);
 				const bigBody = "x".repeat(65 * 1024);
 				const res = await handler(
-					new Request(`${HANDLER_ENTITY_ID}/federation_registration`, {
+					createFederationRequest(`${HANDLER_ENTITY_ID}/federation_registration`, {
 						method: "POST",
 						headers: {
 							"Content-Type": MediaType.EntityStatement,
@@ -10286,7 +10286,7 @@ export default (QUnit: QUnit) => {
 				});
 			const post = (jwt: string, mode = "header") =>
 				createExplicitRegistrationHandler(config)(
-					new Request(`${OP_ID}/federation_registration`, {
+					createFederationRequest(`${OP_ID}/federation_registration`, {
 						method: "POST",
 						headers: {
 							"Content-Type": mode === "body" ? MediaType.TrustChain : MediaType.EntityStatement,
@@ -10333,7 +10333,7 @@ export default (QUnit: QUnit) => {
 					},
 				});
 				const res = await handler(
-					new Request(`${OP_ID}/federation_registration`, {
+					createFederationRequest(`${OP_ID}/federation_registration`, {
 						method: "POST",
 						headers: { "content-type": MediaType.EntityStatement },
 						body: await fx.sign(),
@@ -10438,7 +10438,7 @@ export default (QUnit: QUnit) => {
 							if (failure === "persist") throw original;
 						},
 					});
-					const request = new Request(`${OP_ID}/federation_registration`, {
+					const request = createFederationRequest(`${OP_ID}/federation_registration`, {
 						method: "POST",
 						headers: { "content-type": MediaType.EntityStatement },
 						body: await fx.sign(),
@@ -10545,7 +10545,7 @@ export default (QUnit: QUnit) => {
 				},
 			};
 			const res = await createExplicitRegistrationHandler(config)(
-				new Request(`${OP_ID}/federation_registration`, {
+				createFederationRequest(`${OP_ID}/federation_registration`, {
 					method: "POST",
 					headers: { "Content-Type": MediaType.EntityStatement },
 					body: await fx.sign(),
@@ -10641,7 +10641,7 @@ export default (QUnit: QUnit) => {
 				},
 			});
 			const res = await handler(
-				new Request(`${OP_ID}/federation_registration`, {
+				createFederationRequest(`${OP_ID}/federation_registration`, {
 					method: "POST",
 					headers: { "Content-Type": MediaType.EntityStatement },
 					body: await fx.sign(),
@@ -10903,7 +10903,7 @@ export default (QUnit: QUnit) => {
 				options: { engine: testEngine, httpClient, maxConcurrentFetches: 1 },
 			});
 			const rejectedOldPath = await oldAnchorOnly(
-				new Request(`${OP_ID}/federation_registration`, {
+				createFederationRequest(`${OP_ID}/federation_registration`, {
 					method: "POST",
 					headers: { "Content-Type": MediaType.EntityStatement },
 					body: jwt,
@@ -10916,7 +10916,7 @@ export default (QUnit: QUnit) => {
 			);
 
 			const res = await handler(
-				new Request(`${OP_ID}/federation_registration`, {
+				createFederationRequest(`${OP_ID}/federation_registration`, {
 					method: "POST",
 					headers: { "Content-Type": MediaType.EntityStatement },
 					body: jwt,
@@ -11138,7 +11138,7 @@ export default (QUnit: QUnit) => {
 					},
 				},
 			})(
-				new Request(`${OP_ID}/federation_registration`, {
+				createFederationRequest(`${OP_ID}/federation_registration`, {
 					method: "POST",
 					headers: { "Content-Type": MediaType.EntityStatement },
 					body: jwt,
@@ -11308,7 +11308,7 @@ export default (QUnit: QUnit) => {
 							...fx.config,
 							registrationProtocolAdapter: adapter,
 						})(
-							new Request(`${OP_ID}/federation_registration`, {
+							createFederationRequest(`${OP_ID}/federation_registration`, {
 								method: "POST",
 								headers: { "Content-Type": MediaType.EntityStatement },
 								body: jwt,
@@ -11386,7 +11386,7 @@ export default (QUnit: QUnit) => {
 			});
 			const jwt = await fx.sign({ iat: now - 0.5, exp: now + 500.5 });
 			const response = await handler(
-				new Request(`${OP_ID}/federation_registration`, {
+				createFederationRequest(`${OP_ID}/federation_registration`, {
 					method: "POST",
 					headers: { "Content-Type": MediaType.EntityStatement },
 					body: jwt,

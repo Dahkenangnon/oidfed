@@ -1,4 +1,4 @@
-import { assertStorageView } from "@oidfed/core";
+import { assertStorageView, createFederationRequest } from "@oidfed/core";
 import { MemoryCache } from "../../../packages/core/src/storage/cache.js";
 import { cacheStorage, memoryStorage, replayStorage } from "../../storage-fixtures.js";
 /** Protocol policy regressions exercised through the real injected crypto contracts. */
@@ -370,7 +370,7 @@ export default async function register(qunit: QUnit) {
 				});
 				const submit = (token: string) =>
 					authority.handleRequest(
-						new Request(`${superior}/fetch`, {
+						createFederationRequest(`${superior}/fetch`, {
 							method: "POST",
 							body: new URLSearchParams({
 								sub: id,
