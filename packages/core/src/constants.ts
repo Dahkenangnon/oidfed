@@ -51,6 +51,7 @@ export const EntityType = {
 	OAuthResource: "oauth_resource",
 	OpenIDWalletProvider: "openid_wallet_provider",
 	OpenIDCredentialIssuer: "openid_credential_issuer",
+	OpenIDCredentialVerifierProvider: "openid_credential_verifier_provider",
 	OpenIDCredentialVerifier: "openid_credential_verifier",
 } as const;
 export type EntityType = (typeof EntityType)[keyof typeof EntityType];

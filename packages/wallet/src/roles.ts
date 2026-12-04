@@ -77,12 +77,18 @@ import {
 	trustedEntity,
 	type WalletTrustOptions,
 } from "./trust.js";
+import {
+	issueInstanceAttestation,
+	type VerifierAttestationParams,
+} from "./verifier-attestation.js";
 
 /** Metadata is copied at construction. Instance operations combine host, role, then per-call options; attach the role before operations needing its signing identity. */
 export interface WalletRoleConfig {
-	/** Map walletAttestation and authorizationRequest to the host keyring as needed. */
+	/** Map role signing purposes to the host keyring. */
 	readonly signing?: Readonly<
-		Partial<Record<"walletAttestation" | "authorizationRequest", KeyPurpose>>
+		Partial<
+			Record<"walletAttestation" | "verifierAttestation" | "authorizationRequest", KeyPurpose>
+		>
 	>;
 	readonly options?: BoundFederationOptions<WalletTrustOptions>;
 	readonly metadata?: Readonly<Record<string, unknown>>;
@@ -155,9 +161,11 @@ abstract class WalletRole implements EntityRole {
 			this.config.signing,
 			this.type === "openid_wallet_provider"
 				? ["walletAttestation"]
-				: this.type === "openid_credential_verifier"
-					? ["authorizationRequest"]
-					: [],
+				: this.type === "openid_credential_verifier_provider"
+					? ["verifierAttestation"]
+					: this.type === "openid_credential_verifier"
+						? ["authorizationRequest"]
+						: [],
 		);
 		await signingPublication(context, this.config.signing);
 		this.context = context;
@@ -368,6 +376,66 @@ async function adapterKeys(
 	)
 		? protocolKeys(entity, type, options)
 		: ok(undefined);
+}
+
+/** A federation entity authorized to attest verifier instances (Wallet §6.2). */
+export class CredentialVerifierProviderRole extends WalletRole {
+	readonly type = "openid_credential_verifier_provider";
+
+	static parseMetadata(metadata: unknown, options?: MetadataValidationOptions) {
+		return withMetadataJwkUse(
+			effectiveRoleSchemas.openid_credential_verifier_provider,
+			options,
+		).safeParse(metadata);
+	}
+	static parsePublicationMetadata(metadata: unknown, options?: MetadataValidationOptions) {
+		return withMetadataJwkUse(
+			publicationRoleSchemas.openid_credential_verifier_provider,
+			options,
+		).safeParse(metadata);
+	}
+	static async discover(id: string, anchors: TrustAnchorSet, options: WalletTrustOptions) {
+		const scope = operationOptions(options);
+		return scope.ok
+			? trustedEntity("openid_credential_verifier_provider", id, anchors, scope.value)
+			: scope;
+	}
+	discover(id: string, options: BoundFederationOptions<WalletTrustOptions> = {}) {
+		return CredentialVerifierProviderRole.discover(
+			id,
+			this.anchors(options),
+			this.options(options),
+		);
+	}
+	static async createVerifierAttestation(
+		id: string,
+		params: VerifierAttestationParams,
+		signer: KeyringEntry,
+		anchors: TrustAnchorSet,
+		options: WalletTrustOptions,
+	) {
+		const scope = operationOptions(options);
+		return scope.ok ? issueInstanceAttestation(id, params, signer, anchors, scope.value) : scope;
+	}
+	async createVerifierAttestation(
+		params: VerifierAttestationParams,
+		options: BoundFederationOptions<WalletTrustOptions> = {},
+	) {
+		const purpose = this.config.signing?.verifierAttestation;
+		if (!purpose) return failure("Configure the verifierAttestation signing purpose");
+		const host = this.identity();
+		const signer = await selectSigningEntry(host.crypto, purpose, {
+			issuer: host.entityId,
+			subject: params.sub,
+		});
+		return CredentialVerifierProviderRole.createVerifierAttestation(
+			host.entityId,
+			params,
+			signer,
+			this.anchors(options),
+			this.options(options),
+		);
+	}
 }
 
 export class WalletProviderRole extends WalletRole {
@@ -663,6 +731,19 @@ export class CredentialVerifierRole extends AttestationConsumer {
 		}
 		const scope = operationOptions(options);
 		return scope.ok ? createRequest(id, request, signer, scope.value) : scope;
+	}
+	/** Sign a terminal's Request Object with its own confirmation key and the provider's JWT. */
+	static async createAttestedAuthorizationRequest(
+		id: string,
+		request: Readonly<Record<string, unknown>>,
+		attestation: string,
+		instanceSigner: KeyringEntry,
+		options: AuthorizationRequestCreationOptions,
+	) {
+		if (typeof attestation !== "string")
+			return failure("A signed Verifier Attestation is required");
+		const scope = operationOptions(options);
+		return scope.ok ? createRequest(id, request, instanceSigner, scope.value, attestation) : scope;
 	}
 	/** Check a redirect using current metadata retained for an original validated request result. */
 	static validateResponseRedirect(result: ValidatedWalletRequest, uri: string): Result<true> {

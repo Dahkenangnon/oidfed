@@ -88,6 +88,7 @@ export const FederationMetadataValuesSchema = z
 		oauth_resource: z.record(z.string(), z.unknown()).optional(),
 		openid_wallet_provider: z.record(z.string(), z.unknown()).optional(),
 		openid_credential_issuer: z.record(z.string(), z.unknown()).optional(),
+		openid_credential_verifier_provider: z.record(z.string(), z.unknown()).optional(),
 		openid_credential_verifier: z.record(z.string(), z.unknown()).optional(),
 	})
 	.superRefine((metadata, ctx) => {
@@ -129,6 +130,7 @@ export function getEntityTypes(metadata: FederationMetadata): ReadonlyArray<Enti
 export type EntityTypeMetadataMap = {
 	readonly [EntityType.OpenIDWalletProvider]: Record<string, unknown>;
 	readonly [EntityType.OpenIDCredentialIssuer]: Record<string, unknown>;
+	readonly [EntityType.OpenIDCredentialVerifierProvider]: Record<string, unknown>;
 	readonly [EntityType.OpenIDCredentialVerifier]: Record<string, unknown>;
 	readonly [EntityType.FederationEntity]: FederationEntityMetadata;
 	readonly [EntityType.OpenIDRelyingParty]: OpenIDRelyingPartyMetadata;

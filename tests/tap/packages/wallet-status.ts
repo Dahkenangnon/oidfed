@@ -2,7 +2,6 @@ import { encodeBase64url } from "@oidfed/crypto";
 import type QUnit from "qunit";
 import {
 	type AttestationStatusCache,
-	type AttestationStatusCacheEntry,
 	AttestationStatusClaimSchema,
 	createAttestationStatusValidator,
 } from "../../../packages/wallet/src/index.js";
@@ -12,6 +11,8 @@ import {
 	testEngine,
 } from "../fixtures/software-crypto.js";
 
+import { atomicCache } from "../fixtures/status-cache.js";
+
 const uri = "https://lists.example/status/1";
 const attesterId = "https://provider.example";
 function deferred() {
@@ -20,41 +21,6 @@ function deferred() {
 		resolve = done;
 	});
 	return { resolve, promise };
-}
-
-function atomicCache(clock = { now: () => 100 }) {
-	const entries = new Map<string, AttestationStatusCacheEntry>();
-	let beforeCommit: (() => Promise<void>) | undefined;
-	let retries = 0;
-	const store: AttestationStatusCache = {
-		async get(key) {
-			return entries.get(key);
-		},
-		async transact(key, { signal, deadline }, select) {
-			for (;;) {
-				signal.throwIfAborted();
-				const previous = entries.get(key);
-				const selected = select(previous);
-				await beforeCommit?.();
-				signal.throwIfAborted();
-				if (clock.now() >= deadline) throw new Error("Commit expired");
-				if (entries.get(key) !== previous) {
-					retries++;
-					continue;
-				}
-				if (selected.next) entries.set(key, selected.next);
-				return selected.result;
-			}
-		},
-	};
-	return {
-		entries,
-		store,
-		retries: () => retries,
-		onCommit: (hook: typeof beforeCommit) => {
-			beforeCommit = hook;
-		},
-	};
 }
 
 const mediaType = "application/statuslist+jwt";

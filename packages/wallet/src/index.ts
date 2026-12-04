@@ -35,6 +35,8 @@ export type {
 	CredentialIssuerMetadata,
 	CredentialIssuerPublicationMetadata,
 	CredentialVerifierMetadata,
+	CredentialVerifierProviderMetadata,
+	CredentialVerifierProviderPublicationMetadata,
 	CredentialVerifierPublicationMetadata,
 	DcqlQuery,
 	WalletProviderMetadata,
@@ -47,5 +49,15 @@ export type {
 	DiscoveredCredentialIssuer,
 	WalletRoleConfig,
 } from "./roles.js";
-export { CredentialIssuerRole, CredentialVerifierRole, WalletProviderRole } from "./roles.js";
+export {
+	CredentialIssuerRole,
+	CredentialVerifierProviderRole,
+	CredentialVerifierRole,
+	WalletProviderRole,
+} from "./roles.js";
 export type { TrustedWalletEntity, WalletTrustOptions } from "./trust.js";
+export type {
+	VerifiedVerifierAttestation,
+	VerifierAttestationParams,
+	VerifierAttestationStatusPolicy,
+} from "./verifier-attestation.js";

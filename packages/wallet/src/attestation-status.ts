@@ -237,6 +237,14 @@ function httpFreshUntil(
 export function createAttestationStatusValidator(
 	options: AttestationStatusValidatorOptions,
 ): AttestationStatusValidator {
+	return statusValidatorForSigner(options, "allow-missing");
+}
+
+/** Unlabelled protocol keys are eligible when trust comes from the authenticated provider metadata. */
+export function statusValidatorForSigner(
+	options: AttestationStatusValidatorOptions,
+	keyId: "allow-missing" | "allow-unidentified-keys",
+): AttestationStatusValidator {
 	const transport = options.httpClient;
 	const cacheOnly = options.mode === "cache-only";
 	const expectedAudience = options.expectedAudience;
@@ -412,7 +420,7 @@ export function createAttestationStatusValidator(
 		const verified = await new JwsService({ ...crypto, signal }).verifyJwt(
 			jwt,
 			{ keys: keys.keys.filter((key) => key?.kty !== "oct") },
-			{ typ: { expected: "statuslist+jwt", comparison: "media-type" }, keyId: "allow-missing" },
+			{ typ: { expected: "statuslist+jwt", comparison: "media-type" }, keyId },
 		);
 		if (!verified.ok)
 			return invalid(verified.error.code === "ERR_EXPIRED" ? "expired" : "signature");

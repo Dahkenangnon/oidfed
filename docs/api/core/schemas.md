@@ -392,6 +392,7 @@ Metadata indexed by Entity Type Identifier.
 type EntityTypeMetadataMap = {
 	readonly [EntityType.OpenIDWalletProvider]: Record<string, unknown>;
 	readonly [EntityType.OpenIDCredentialIssuer]: Record<string, unknown>;
+	readonly [EntityType.OpenIDCredentialVerifierProvider]: Record<string, unknown>;
 	readonly [EntityType.OpenIDCredentialVerifier]: Record<string, unknown>;
 	readonly [EntityType.FederationEntity]: FederationEntityMetadata;
 	readonly [EntityType.OpenIDRelyingParty]: OpenIDRelyingPartyMetadata;

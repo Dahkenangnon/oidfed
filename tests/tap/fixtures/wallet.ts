@@ -20,6 +20,7 @@ export async function walletFederation(
 		verifierMetadata?: Record<string, unknown>;
 		verifierOverride?: Record<string, unknown>;
 		issuerMetadata?: Record<string, unknown>;
+		verifierProvider?: "self" | "delegated";
 		providerMetadata?: Record<string, unknown>;
 		issuerServerMetadata?: Record<string, unknown>;
 		serverMetadata?: Record<string, unknown>;
@@ -114,6 +115,16 @@ export async function walletFederation(
 			},
 		},
 	};
+	if (config.verifierProvider) {
+		const owner = config.verifierProvider === "self" ? metadata.verifier : metadata.provider;
+		// Federation §5.2.1 permits an unlabeled protocol key. Exercise both representations.
+		const { kid: _localLabel, ...publicMaterial } = protocol.provider.publicKey;
+		owner.openid_credential_verifier_provider = {
+			jwks: {
+				keys: [config.verifierProvider === "self" ? publicMaterial : protocol.provider.publicKey],
+			},
+		};
+	}
 	const chains = new Map<string, readonly string[]>();
 	const routes = new Map<string, () => Response>();
 	routes.set(

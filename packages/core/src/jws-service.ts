@@ -33,7 +33,12 @@ export interface JwtVerificationProfile {
 	/** Header type rule for this token family; absence is an explicit choice. */
 	readonly typ: JwtTypeRule;
 	/** Header identifier policy, including narrowly scoped single-key and confirmation-key handling. */
-	readonly keyId: "required" | "allow-single-key" | "allow-missing" | "confirmation-key";
+	readonly keyId:
+		| "required"
+		| "allow-single-key"
+		| "allow-missing"
+		| "confirmation-key"
+		| "allow-unidentified-keys";
 	/** Expected recipient and whether additional audience members are permitted. */
 	readonly audience?: { readonly expected: string; readonly mode: "contains" | "only" };
 }
@@ -135,6 +140,7 @@ export class JwsService {
 				if (
 					header.kid !== undefined &&
 					key.kid !== header.kid &&
+					!(profile.keyId === "allow-unidentified-keys" && key.kid === undefined) &&
 					!(profile.keyId === "confirmation-key" && jwks.keys.length === 1 && key.kid === undefined)
 				)
 					continue;

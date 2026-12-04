@@ -23,7 +23,7 @@
 
 Wallet Provider, Credential Issuer, and Credential Verifier roles for [OpenID Federation for Wallet Architectures 1.0, Draft 05](https://openid.net/specs/openid-federation-wallet-1_0-05.html).
 
-> **Warning.** Support for Wallet Architectures Draft 05 is experimental. Adopting a newer draft may require integration changes and affect interoperability.
+> **Warning.** Support for Wallet Architectures drafts is experimental. The Credential Verifier Provider role and verifier instance attestations follow [draft 06 §8.1](https://openid.net/specs/openid-federation-wallet-1_0-06.html#section-8.1). Adopting a newer draft may require integration changes and affect interoperability.
 
 Attach these roles to a `Leaf`, `TrustAnchor`, or `Intermediate` in its `roles` option. Wallet applications can use static discovery and verification methods without a federation identity. For trust discovery, supply a verification engine and pinned Trust Anchors. Core supplies trust-chain validation, metadata policies, key resolution, and replay storage contracts.
 

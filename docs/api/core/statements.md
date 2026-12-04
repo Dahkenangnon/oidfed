@@ -229,7 +229,7 @@ prepareEntityStatementExtensions(options: EntityStatementExtensions): EntityStat
 Sign an application payload with the supplied signer, JWT type, and optional Trust Chain header. The caller supplies the protocol claims.
 
 ```typescript signature
-signApplicationJwt(payload: Record<string, unknown>, typ: string, signer: KeyringEntry, options: FederationOptions, chain?: readonly string[]): Promise<Result<string>>;
+signApplicationJwt(payload: Record<string, unknown>, typ: string, signer: KeyringEntry, options: FederationOptions, chain?: readonly string[], attestationJwt?: string): Promise<Result<string>>;
 ```
 
 ## `signEntityConfiguration`

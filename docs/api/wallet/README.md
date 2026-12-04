@@ -32,6 +32,12 @@ Import [client attestation helpers and types](../core/authentication.md) from `@
 | [`CredentialVerificationOptions`](wallet.md#credentialverificationoptions) | Interface |
 | [`CredentialVerifierMetadata`](wallet.md#credentialverifiermetadata) | Type |
 | [`CredentialVerifierPublicationMetadata`](wallet.md#credentialverifierpublicationmetadata) | Type |
+| [`CredentialVerifierProviderRole`](wallet.md#credentialverifierproviderrole) | Class |
+| [`CredentialVerifierProviderMetadata`](wallet.md#credentialverifierproviderrole) | Type |
+| [`CredentialVerifierProviderPublicationMetadata`](wallet.md#credentialverifierproviderrole) | Type |
+| [`VerifierAttestationParams`](wallet.md#credentialverifierproviderrole) | Type |
+| [`VerifiedVerifierAttestation`](wallet.md#credentialverifierproviderrole) | Interface |
+| [`VerifierAttestationStatusPolicy`](wallet.md#credentialverifierproviderrole) | Type |
 | [`CredentialVerifierRole`](wallet.md#credentialverifierrole) | Class |
 | [`DcqlQuery`](wallet.md#dcqlquery) | Type |
 | [`DiscoveredCredentialIssuer`](wallet.md#discoveredcredentialissuer) | Interface |

@@ -247,6 +247,8 @@ Shared federation and local validation inputs for preparing/completing Request O
 interface AuthorizationRequestOptions extends WalletTrustOptions {
 	/** Wallet metadata issuer when dynamic discovery is used; absent means static discovery. */
 	readonly walletIssuer?: string;
+	readonly attestationStatus?: VerifierAttestationStatusPolicy;
+	readonly allowsAttestedQuery?: (context: { requested: DcqlQuery; allowed: readonly DcqlQuery[] }, signal?: AbortSignal) => boolean | Promise<boolean>;
 	readonly walletNonce?: string;
 	/** Optional local freshness policy; requires iat when configured. */
 	readonly maxRequestAgeSeconds?: number;
@@ -998,6 +1000,7 @@ type CredentialVerifierMetadata = {
 	request_uris?: undefined | Array<string>;
 	response_uris?: undefined | Array<string>;
 	redirect_uris?: undefined | Array<string>;
+	credential_verifier_providers?: string[];
 	dcql_queries?: undefined | Array<DcqlQuery>;
 	jwks_uri?: undefined | string;
 	signed_jwks_uri?: undefined | string;
@@ -1015,6 +1018,7 @@ Fields (including inherited fields):
 | `request_uris?` | `undefined \| Array<string>` | Nonempty list of HTTPS Request Object retrieval URIs. A request_uri must exactly match an entry; retrieval transport belongs to the host. |
 | `response_uris?` | `undefined \| Array<string>` | Nonempty list of HTTPS response POST URIs without fragments. A request response_uri must exactly match an entry. |
 | `redirect_uris?` | `undefined \| Array<string>` | Nonempty list of HTTPS redirect URIs without userinfo. Supplied request redirects must match exactly and cannot contain a fragment. |
+| `credential_verifier_providers?` | `string[]` | Nonempty list of provider Entity IDs. The wallet uses the effective list after policy evaluation. |
 | `dcql_queries?` | `undefined \| Array<DcqlQuery>` | Nonempty list of federation-published query scenarios. Immediate-Superior metadata takes priority over the active request query; policies and the host queryPolicy determine other applicability rules. |
 | `jwks_uri?` | `undefined \| string` | HTTPS source of public protocol keys, without userinfo. Offline verification needs the effective inline jwks instead. |
 | `signed_jwks_uri?` | `undefined \| string` | HTTPS source of a signed protocol key set, authenticated with Federation Entity Keys. Offline verification needs effective inline keys. |
@@ -1035,6 +1039,7 @@ type CredentialVerifierPublicationMetadata = {
 	request_uris?: undefined | Array<string>;
 	response_uris?: undefined | Array<string>;
 	redirect_uris?: undefined | Array<string>;
+	credential_verifier_providers?: string[];
 	dcql_queries?: undefined | Array<DcqlQuery>;
 	jwks_uri?: undefined | string;
 	signed_jwks_uri?: undefined | string;
@@ -1061,10 +1066,27 @@ Fields (including inherited fields):
 | `request_uris?` | `undefined \| Array<string>` | Nonempty list of HTTPS Request Object retrieval URIs. A request_uri must exactly match an entry; retrieval transport belongs to the host. |
 | `response_uris?` | `undefined \| Array<string>` | Nonempty list of HTTPS response POST URIs without fragments. A request response_uri must exactly match an entry. |
 | `redirect_uris?` | `undefined \| Array<string>` | Nonempty list of HTTPS redirect URIs without userinfo. Supplied request redirects must match exactly and cannot contain a fragment. |
+| `credential_verifier_providers?` | `string[]` | Nonempty list of provider Entity IDs. The wallet uses the effective list after policy evaluation. |
 | `dcql_queries?` | `undefined \| Array<DcqlQuery>` | Nonempty list of federation-published query scenarios. Immediate-Superior metadata takes priority over the active request query; policies and the host queryPolicy determine other applicability rules. |
 | `jwks_uri?` | `undefined \| string` | HTTPS source of public protocol keys, without userinfo. Offline verification needs the effective inline jwks instead. |
 | `signed_jwks_uri?` | `undefined \| string` | HTTPS source of a signed protocol key set, authenticated with Federation Entity Keys. Offline verification needs effective inline keys. |
 | `vp_formats_supported?` | `undefined \| Record<string, { [key: string]: unknown; alg_values?: undefined \| Array<string>; proof_type_values?: undefined \| Array<string>; cryptosuite_values?: undefined \| Array<string>; issuerauth_alg_values?: undefined \| Array<string \| number>; deviceauth_alg_values?: undefined \| Array<string \| number>; "sd-jwt_alg_values"?: undefined \| Array<string>; "kb-jwt_alg_values"?: undefined \| Array<string>; }>` | Format identifier to presentation-verification capabilities. Unknown format identifiers and extension fields are preserved. |
+
+## `CredentialVerifierProviderRole`
+
+A provider issues a signed Verifier Attestation to a terminal or mobile reader. Attach the role to a federation host and map the `verifierAttestation` signing purpose to its protocol key. Use a dedicated attestation key and publish it only in the provider role’s `jwks`, as recommended in [§10](https://openid.net/specs/openid-federation-wallet-1_0-06.html#section-10). A provider operating its own terminals can compose this role with `CredentialVerifierRole` on the same host. [Wallet Federation draft 06 §6.2](https://openid.net/specs/openid-federation-wallet-1_0-06.html#section-6.2)
+
+| Operation | Inputs and result |
+|---|---|
+| `parseMetadata` / `parsePublicationMetadata` (static) | Validate effective or publication metadata. `CredentialVerifierProviderMetadata` requires an inline `jwks` with public keys. A superior can supply omitted fields in `CredentialVerifierProviderPublicationMetadata`. |
+| `discover` | Supply the provider ID, pinned anchors and trust options to the static method. The bound method uses the host's anchors. Returns a trusted entity with effective provider metadata. |
+| `createVerifierAttestation` | The static method takes the provider ID, `VerifierAttestationParams`, signer, anchors and trust options. The bound method takes the params and optional trust options. Both check the provider's effective signing keys and the verifier's authorization before returning the signed JWT. |
+
+Supply the terminal public key in `cnf.jwk`, the verifier's Entity ID in `sub` and a NumericDate in `exp`. The provider embeds the exact chain that authorized its signing key, whether supplied locally or discovered online. A declared `cnf.jwk.alg` must match the instance key and satisfy algorithm policy.
+
+Optional claims include `aud`, `iat`, `nbf`, `redirect_uris`, `dcql_queries` and `status`. To restrict an attestation to specific wallets, supply an audience string or a nonempty list of audience strings. Each recipient must explicitly configure a matching `walletIssuer`. Wallet draft 06 recommends including status for longer-lived attestations. Online status verification requires a host-supplied `httpClient` enforcing the deployment’s network policy. An authenticated status refusal ends the entire request, including when several verifier chains qualify.
+
+The terminal calls `CredentialVerifierRole.createAttestedAuthorizationRequest(verifierId, request, attestation, instanceSigner, options)`. The wallet calls `prepareAuthorizationRequest` and `completeAuthorizationRequest` and receives `VerifiedVerifierAttestation` evidence in the successful result. Use the verifier's validated Trust Marks in `queryPolicy` for framework-specific entitlements. [Request validation guide](../../features/16.8.wallet-request-validation.md#verify-a-terminal-request)
 
 ## `CredentialVerifierRole`
 
@@ -1553,6 +1575,7 @@ interface ValidatedWalletRequest {
 	readonly request: Readonly<Record<string, unknown>>;
 	readonly effectiveQueries: readonly DcqlQuery[];
 	readonly querySource: "superior_metadata" | "verifier_metadata" | "metadata_policy" | "request";
+	readonly verifierAttestation?: VerifiedVerifierAttestation;
 	readonly verifierMetadata: Readonly<Record<string, unknown>>;
 	readonly trustChain: ValidatedTrustChain;
 }
@@ -1948,7 +1971,7 @@ Shared role configuration. Initial metadata is deep-copied, while config itself,
 
 ```typescript signature
 interface WalletRoleConfig {
-	readonly signing?: SigningPurposes;
+	readonly signing?: Readonly<Partial<Record<"walletAttestation" | "verifierAttestation" | "authorizationRequest", KeyPurpose>>>;
 	readonly options?: BoundFederationOptions<WalletTrustOptions>;
 	readonly metadata?: Readonly<Record<string, unknown>>;
 	readonly trustAnchors?: TrustAnchorSet;

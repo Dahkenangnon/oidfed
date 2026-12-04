@@ -239,11 +239,22 @@ const WalletProviderMetadataSchema = z.looseObject({
 });
 export type WalletProviderMetadata = z.infer<typeof WalletProviderMetadataSchema>;
 
+const CredentialVerifierProviderMetadataSchema = z.looseObject({
+	jwks: MetadataJWKSetSchema.extend({ keys: MetadataJWKSetSchema.shape.keys.min(1) }),
+});
+export type CredentialVerifierProviderMetadata = z.infer<
+	typeof CredentialVerifierProviderMetadataSchema
+>;
+
 export const CredentialVerifierMetadataSchema = z.looseObject({
 	vp_formats_supported: formatCapabilities,
 	...keyReferences,
 	// Wallet §6.3.1 requires a unique identifier on every verifier key.
 	jwks: JWKSetSchema.optional(),
+	credential_verifier_providers: z
+		.array(z.string().refine((id): boolean => isValidEntityId(id)))
+		.min(1)
+		.optional(),
 	request_uris: z.array(https).min(1).optional(),
 	response_uris: z.array(responseEndpoint).min(1).optional(),
 	redirect_uris: z.array(https).min(1).optional(),
@@ -532,6 +543,7 @@ export function credentialIssuerMetadataFor(registry?: JwsAlgorithmRegistry) {
 
 export const effectiveRoleSchemas = {
 	openid_wallet_provider: WalletProviderMetadataSchema,
+	openid_credential_verifier_provider: CredentialVerifierProviderMetadataSchema,
 	openid_credential_issuer: effectiveCredentialIssuerMetadata,
 	openid_credential_verifier: CredentialVerifierMetadataSchema.extend({
 		dcql_queries: z.array(ReceivedDcqlQuerySchema).min(1).optional(),
@@ -541,6 +553,7 @@ export const effectiveRoleSchemas = {
 /** Federation §5 permits superiors to complete top-level role metadata. */
 export const publicationRoleSchemas = {
 	openid_wallet_provider: WalletProviderMetadataSchema.partial(),
+	openid_credential_verifier_provider: CredentialVerifierProviderMetadataSchema.partial(),
 	openid_credential_issuer: CredentialIssuerMetadataSchema.partial(),
 	openid_credential_verifier: CredentialVerifierMetadataSchema.partial(),
 } as const;
@@ -554,5 +567,8 @@ export type CredentialIssuerPublicationMetadata = z.infer<
 >;
 export type CredentialVerifierPublicationMetadata = z.infer<
 	typeof publicationRoleSchemas.openid_credential_verifier
+>;
+export type CredentialVerifierProviderPublicationMetadata = z.infer<
+	typeof publicationRoleSchemas.openid_credential_verifier_provider
 >;
 export type WalletRoleType = keyof typeof effectiveRoleSchemas;

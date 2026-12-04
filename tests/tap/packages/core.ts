@@ -8571,7 +8571,7 @@ export default (QUnit: QUnit) => {
 		});
 
 		test("EntityType includes protocol roles and wallet roles", (t) => {
-			t.equal(Object.keys(EntityType).length, 9);
+			t.equal(Object.keys(EntityType).length, 10);
 			t.equal(EntityType.FederationEntity, "federation_entity");
 			t.equal(EntityType.OpenIDRelyingParty, "openid_relying_party");
 			t.equal(EntityType.OpenIDProvider, "openid_provider");
@@ -8580,6 +8580,7 @@ export default (QUnit: QUnit) => {
 			t.equal(EntityType.OAuthResource, "oauth_resource");
 			t.equal(EntityType.OpenIDWalletProvider, "openid_wallet_provider");
 			t.equal(EntityType.OpenIDCredentialIssuer, "openid_credential_issuer");
+			t.equal(EntityType.OpenIDCredentialVerifierProvider, "openid_credential_verifier_provider");
 			t.equal(EntityType.OpenIDCredentialVerifier, "openid_credential_verifier");
 		});
 

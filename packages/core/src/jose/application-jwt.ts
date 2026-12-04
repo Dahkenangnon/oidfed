@@ -116,6 +116,7 @@ export async function signApplicationJwt(
 	signer: KeyringEntry,
 	options: FederationOptions,
 	chain?: readonly string[],
+	attestationJwt?: string,
 ): Promise<Result<string>> {
 	if (options.signal?.aborted) return failure("Operation cancelled");
 	try {
@@ -129,6 +130,7 @@ export async function signApplicationJwt(
 				new JwsService(options).signJwt(signer, payload, {
 					typ,
 					...(chain ? { trust_chain: chain } : {}),
+					...(attestationJwt === undefined ? {} : { jwt: attestationJwt }),
 				}),
 			options,
 		);

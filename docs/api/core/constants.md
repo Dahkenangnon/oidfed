@@ -178,6 +178,7 @@ const EntityType: {
 	readonly OAuthResource: "oauth_resource";
 	readonly OpenIDWalletProvider: "openid_wallet_provider";
 	readonly OpenIDCredentialIssuer: "openid_credential_issuer";
+	readonly OpenIDCredentialVerifierProvider: "openid_credential_verifier_provider";
 	readonly OpenIDCredentialVerifier: "openid_credential_verifier";
 };
 type EntityType = (typeof EntityType)[keyof typeof EntityType];
@@ -194,7 +195,7 @@ identifier for an Entity Type"), §5.1 permits identifiers beyond the
 published set ("Additional Entity Type Identifiers MAY be defined to support
 use cases for other protocols"), and §20 establishes no registry — so no
 closed validation set exists. `EntityType` enumerates the identifiers
-published by Federation 1.0 §5.1 and Wallet Architectures Draft 05 §6; this
+published by Federation 1.0 §5.1 and Wallet Architectures draft 06 §6; this
 type additionally admits any other identifier while keeping editor
 completion for the known constants.
 
