@@ -57,6 +57,97 @@ async function fixture() {
 }
 export default (Q: QUnit) => {
 	Q.module("core / client attestation request", () => {
+		for (const profile of ["draft-07", "draft-12"] as const) {
+			Q.test(
+				`${profile} retains a dedicated proof's replay record across attestation renewal`,
+				async (t) => {
+					const f = await fixture();
+					let now = 1500;
+					const clock = { now: () => now };
+					const verifier = {
+						...f.verifier,
+						clock,
+						storage: replayStorage(new MemoryReplayStore({ clock, engine: testEngine })),
+					};
+					const attest = (exp: number) =>
+						f.signed(f.attester, "oauth-client-attestation+jwt", {
+							...f.attestation,
+							...(profile === "draft-07" && { iss: "attester" }),
+							iat: now,
+							exp,
+						});
+					const proof =
+						profile === "draft-07"
+							? await f.signed(f.client, "oauth-client-attestation-pop+jwt", {
+									...f.proof,
+									iss: "instance",
+								})
+							: f.popJwt;
+					const check = (attestationJwt: string) =>
+						profile === "draft-07"
+							? C.authenticateClientAttestation(attestationJwt, proof, { ...verifier, profile })
+							: C.authenticateClientAttestationRequest(
+									value(C.createClientAttestationRequestHeaders({ attestationJwt, popJwt: proof })),
+									verifier,
+								);
+					const first = await check(await attest(1510));
+					t.equal(
+						first.ok && first.value.expiresAt,
+						1510,
+						"authentication ends with the attestation",
+					);
+					now = 1511;
+					const renewed = await check(await attest(1800));
+					t.true(
+						!renewed.ok && renewed.error.description.includes("already used"),
+						"the proof is still consumed",
+					);
+				},
+			);
+		}
+
+		Q.test(
+			"challenge consumption lasts until the earlier proof or challenge deadline, including skew",
+			async (t) => {
+				const f = await fixture();
+				const attestationJwt = await f.signed(f.attester, "oauth-client-attestation+jwt", {
+					...f.attestation,
+					exp: 1510,
+				});
+				for (const [proofExp, challengeExp, expected] of [
+					[1530, 1540, 1535],
+					[1560, 1540, 1545],
+				] as const) {
+					const popJwt = await f.signed(f.client, "oauth-client-attestation-pop+jwt", {
+						...f.proof,
+						challenge: "current",
+						exp: proofExp,
+					});
+					let retainUntil: number | undefined;
+					const verified = await C.authenticateClientAttestationRequest(
+						value(C.createClientAttestationRequestHeaders({ attestationJwt, popJwt })),
+						{
+							...f.verifier,
+							clockSkewSeconds: 5,
+							freshness: {
+								mode: "challenge",
+								verify: () => C.ok({ issuedAt: 1490, expiresAt: challengeExp }),
+							},
+							replay: {
+								mode: "challenge",
+								consume: (_, expiresAt) => {
+									retainUntil = expiresAt;
+									return true;
+								},
+							},
+						},
+					);
+					t.equal(value(verified).expiresAt, 1515);
+					t.equal(retainUntil, expected);
+				}
+			},
+		);
+
 		Q.test(
 			"dedicated proof accepts an independently signed issuerless pair only under the configured profile",
 			async (t) => {

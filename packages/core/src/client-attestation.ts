@@ -126,6 +126,7 @@ export type ClientAttestationReplay =
 	| { readonly mode: "jti" }
 	| {
 			readonly mode: "challenge";
+			/** Atomically consume the challenge until the proof expires (absolute time in epoch seconds). */
 			readonly consume: (
 				challenge: string,
 				expiresAt: number,
@@ -647,11 +648,8 @@ async function authenticateClientAttestationImpl<T extends Claims>(
 			claims.exp ?? Infinity,
 			options.freshness?.mode === "challenge" ? Infinity : freshnessEnd,
 		) + skew;
-	const expiresAt = Math.min(
-		deadlines.attestation,
-		deadlines.challenge ?? Infinity,
-		deadlines.dedicatedProof,
-	);
+	// A renewed attestation may bind the same key while this proof is still valid.
+	const replayExpiresAt = Math.min(deadlines.dedicatedProof, deadlines.challenge ?? Infinity);
 	const expired = () => authenticationExpiry(deadlines, options);
 	const initialExpiry = expired();
 	if (initialExpiry) return initialExpiry;
@@ -697,11 +695,11 @@ async function authenticateClientAttestationImpl<T extends Claims>(
 							issuer: attestation.sub,
 							audience: options.audience,
 							jti: claims.jti,
-							expiresAt,
+							expiresAt: replayExpiresAt,
 						})
 					: claims.challenge === undefined || signal === undefined
 						? false
-						: replay.consume(claims.challenge, expiresAt, signal),
+						: replay.consume(claims.challenge, replayExpiresAt, signal),
 			undefined,
 			options,
 			"Client Attestation PoP replay protection",
@@ -716,7 +714,7 @@ async function authenticateClientAttestationImpl<T extends Claims>(
 			);
 	}
 
-	return ok({ ...verified.value, expiresAt: Math.min(expiresAt, verified.value.expiresAt) });
+	return ok({ ...verified.value, expiresAt: Math.min(verified.value.expiresAt, replayExpiresAt) });
 }
 
 /** Validate the designated PoP key, without tightening received federation JWK Sets. */
