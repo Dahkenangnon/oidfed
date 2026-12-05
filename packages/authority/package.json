@@ -1,6 +1,6 @@
 {
 	"name": "@oidfed/authority",
-	"version": "3.0.0",
+	"version": "3.0.1",
 	"description": "Trust Anchor and Intermediate Authority operations — subordinate management, statement issuance, federation endpoint serving, and policy enforcement for OpenID Federation 1.0 deployments.",
 	"license": "Apache-2.0",
 	"author": "Yamonwan Justin Dah-kenangnon <dah.kenangnon@gmail.com>",
