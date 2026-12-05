@@ -18,6 +18,8 @@ Dependency scans include the published CLI. CodeQL runs in GitHub through the
 custom [security workflow](../workflows/security.yml). Use advanced CodeQL setup
 for that workflow.
 
+The native Jazzer fuzzer uses `cmake-js` to download Node headers. The workspace pins its tar dependency to a patched major and adapts the downloader to the tar 8 file API. When upgrading `cmake-js`, run `node --test tests/scripts/cmake-headers.test.mjs` to check extraction and checksum handling.
+
 ## Targeted checks
 
 | Command | Use it for |

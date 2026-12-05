@@ -71,7 +71,7 @@ chore(deps): update dependencies
 
 For package changes, use the package name without `@oidfed/`, such as `core`, `authority`, or `cli`. For repository changes, use a scope such as `repo`, `deps`, or `ci`. [commitlint.config.js](commitlint.config.js) lists the allowed types and scopes.
 
-Keep the full subject within 72 characters, including the type, scope, spaces, and references. Aim for about 50 characters, including the trailing PR reference, to help it fit in GitHub's file list; the visible length varies with the screen width. Put supporting details in the body and wrap body lines at 120 characters.
+Keep the full subject within 50 characters, including the type, scope, spaces, and any trailing PR reference. Put supporting details in the body and wrap body lines at 120 characters.
 
 The local commit hook and CI check every commit with commitlint, including bot-authored commits. Shorten an overlong subject on the commit itself. PR checks validate individual commit messages even when you plan to squash them.
 
@@ -81,9 +81,9 @@ Development commits do not need a PR number. If a subject includes a numbered re
 
 Keep each PR focused on one change and fill out the [PR template](.github/pull_request_template.md). Include tests for new behavior and update the relevant documentation when behavior changes. Check that the package and tool verification commands pass, along with the application checks when changing `apps/*`.
 
-Use the same conventional title as the linked issue and put `Closes #<issue-number>` in the PR body when the PR resolves it. If the scope changes, update both titles and the issue description to match the final work. Keep the title short enough for the squash subject, including GitHub's trailing PR reference, to fit the 72-character limit.
+Use the same conventional title as the linked issue and put `Closes #<issue-number>` in the PR body when the PR resolves it. If the scope changes, update both titles and the issue description to match the final work. Keep the title short enough for the squash subject, including GitHub's trailing PR reference, to fit the 50-character limit.
 
-For example, issue #123 and its PR can both use `fix(authority): correct endpoint authentication`, with branch `fix/endpoint-authentication-123`. The PR body contains `Closes #123`. If the PR is #124, its squash subject ends in `(#124)`.
+For example, issue #123 and its PR can both use `fix(authority): check endpoint auth`, with branch `fix/endpoint-authentication-123`. The PR body contains `Closes #123`. If the PR is #124, its squash subject ends in `(#124)`.
 
 Submit the PR for review. Before merging, get maintainer approval and wait for the required checks to pass on the latest revision. Maintainers also check the linked issue and branch name; commitlint checks the commit messages.
 
@@ -100,7 +100,7 @@ Keep the PR title conventional and omit its own PR number. Choose **Squash and m
 Use one trailing PR reference:
 
 ```text
-fix(authority): correct endpoint authentication (#124)
+fix(authority): check endpoint auth (#124)
 ```
 
 Keep GitHub's generated `(#124)` suffix and shorten the description if needed. Include the suffix when counting the subject length. Do not add the number after the conventional prefix or repeat it in the PR title.

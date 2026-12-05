@@ -1,0 +1,39 @@
+diff --git a/lib/downloader.js b/lib/downloader.js
+index 6f14b209c04c13fec3b191a11c04e7eb7b97dd07..8b03741fede1e652aa88a31b6620920de07660e5 100644
+--- a/lib/downloader.js
++++ b/lib/downloader.js
+@@ -1,7 +1,8 @@
+ 'use strict'
+ const crypto = require('crypto')
+ const { Readable } = require('node:stream')
+-const zlib = require('zlib')
++const { tmpdir } = require('node:os')
++const { join } = require('node:path')
+ const tar = require('tar')
+ const fs = require('fs')
+ const CMLog = require('./cmLog')
+@@ -79,15 +80,16 @@ class Downloader {
+ 		return sum
+ 	}
+ 	async downloadTgz(url, options) {
+-		if (typeof options === 'string') {
+-			options.cwd = options
++		if (typeof options === 'string') options = { cwd: options }
++		const dir = await fs.promises.mkdtemp(join(tmpdir(), 'cmake-js-'))
++		try {
++			const file = join(dir, 'headers.tgz')
++			const sum = await this.downloadFile(url, { ...options, path: file })
++			await tar.extract({ ...options, file })
++			return sum
++		} finally {
++			await fs.promises.rm(dir, { recursive: true, force: true })
+ 		}
+-		const gunzip = zlib.createGunzip()
+-		const extractor = tar.extract(options)
+-		gunzip.pipe(extractor)
+-		const sum = await this.downloadToStream(url, gunzip, options.hash)
+-		this.testSum(url, sum, options)
+-		return sum
+ 	}
+ 	testSum(url, sum, options) {
+ 		if (options.hash && sum && options.sum && options.sum !== sum) {

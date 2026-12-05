@@ -28,7 +28,7 @@ To test against the local dev federation, start it first; see [development guide
 
 ## Deploy on Cloudflare Pages
 
-Use the repository root as the Pages root directory and set `NODE_VERSION` to the version in `.node-version` for both production and preview. Set the build command to `pnpm exec turbo run build --filter=@oidfed/explorer` and the output directory to `apps/explorer/dist`. Turbo builds Crypto before Core and Explorer, including on a fresh checkout.
+Cloudflare Pages builds Explorer from the repository root on each push to `main`. The [Pages settings](../../../.github/maintainers/development.md#cloudflare-pages) list the build command, output directory, and production branch controls.
 
 ## Routes
 
