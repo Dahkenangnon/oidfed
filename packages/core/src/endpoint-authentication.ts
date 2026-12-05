@@ -37,6 +37,8 @@ export interface EndpointAuthenticationError extends FederationError {
 			| "use_fresh_attestation";
 		readonly status?: 400 | 401;
 		readonly scheme?: "Bearer" | "DPoP";
+		/** Realm of an existing challenge when the same authentication scheme occurs more than once. */
+		readonly realm?: string;
 		readonly headers?: Readonly<Record<string, string>>;
 	};
 }
@@ -46,6 +48,7 @@ function resourceChallenge(
 	existing: string | null,
 	error: string,
 	selected?: "Bearer" | "DPoP",
+	realm?: string,
 ): string {
 	const challenges: { scheme: string; params: string[] }[] = [];
 	for (const part of existing?.match(/(?:"(?:\\.|[^"\\])*"|[^,"])+/g) ?? []) {
@@ -63,24 +66,45 @@ function resourceChallenge(
 			);
 		}
 	}
-	const find = (scheme: string) =>
-		challenges.find((item) => item.scheme.toLowerCase() === scheme.toLowerCase());
-	const scheme = error === "use_dpop_nonce" || error === "invalid_dpop_proof" ? "DPoP" : selected;
-	const target = scheme ? find(scheme) : (find("Bearer") ?? find("DPoP"));
+	let scheme = selected;
+	if (error === "use_dpop_nonce" || error === "invalid_dpop_proof") scheme = "DPoP";
+	if (!scheme) {
+		const offered = challenges.map((item) => item.scheme.toLowerCase());
+		scheme = offered.includes("dpop") && !offered.includes("bearer") ? "DPoP" : "Bearer";
+	}
+	const matches = challenges.filter(
+		(item) =>
+			item.scheme.toLowerCase() === scheme.toLowerCase() &&
+			(realm === undefined ||
+				item.params.some((param) => {
+					const match = /^realm\s*=\s*(?:"((?:\\.|[^"\\])*)"|([^\s",]+))$/i.exec(param);
+					return match !== null && (match[1]?.replace(/\\(.)/g, "$1") ?? match[2]) === realm;
+				})),
+	);
+	if (matches.length > 1 || (realm !== undefined && !matches.length))
+		throw new Error("Select one authentication challenge by realm");
+	const target = matches[0];
 	const errorParam = `error="${error}"`;
 	if (target) {
 		target.params = target.params.filter((param) => !/^error\s*=/i.test(param));
 		target.params.push(errorParam);
 	} else {
-		challenges.push({ scheme: scheme ?? "Bearer", params: [errorParam] });
+		challenges.push({ scheme, params: [errorParam] });
 	}
 	return challenges
 		.map(({ scheme, params }) => (params.length ? `${scheme} ${params.join(", ")}` : scheme))
 		.join(", ");
 }
 
-/** Render only approved authentication headers; arbitrary host errors remain private. */
-export function endpointAuthenticationErrorResponse(error: EndpointAuthenticationError): Response {
+/**
+ * Render approved authentication headers. Pass the endpoint when formatting DPoP nonce errors
+ * to select the AS (400) or protected-resource (401) response. Without context, the adapter’s
+ * explicit status applies, defaulting to the AS nonce response.
+ */
+export function endpointAuthenticationErrorResponse(
+	error: EndpointAuthenticationError,
+	endpoint?: "authorization-server" | "protected-resource",
+): Response {
 	try {
 		const protocol = error.authenticationResponse;
 		if (!protocol)
@@ -120,16 +144,23 @@ export function endpointAuthenticationErrorResponse(error: EndpointAuthenticatio
 			throw new Error();
 		if (protocol.error === "use_dpop_nonce" && !validDpopNonce(headers.get("DPoP-Nonce")))
 			throw new Error();
-		if (protocol.status === 401 && protocol.error !== "invalid_client")
+		const status =
+			protocol.error === "use_dpop_nonce" && endpoint !== undefined
+				? endpoint === "protected-resource"
+					? 401
+					: 400
+				: (protocol.status ?? (protocol.error === "invalid_client" ? 401 : 400));
+		if (status === 401 && protocol.error !== "invalid_client")
 			headers.set(
 				"WWW-Authenticate",
-				resourceChallenge(headers.get("WWW-Authenticate"), protocol.error, protocol.scheme),
+				resourceChallenge(
+					headers.get("WWW-Authenticate"),
+					protocol.error,
+					protocol.scheme,
+					protocol.realm,
+				),
 			);
-		const response = errorResponse(
-			protocol.status ?? (protocol.error === "invalid_client" ? 401 : 400),
-			protocol.error,
-			"Client authentication failed",
-		);
+		const response = errorResponse(status, protocol.error, "Client authentication failed");
 		for (const [name, value] of headers) response.headers.set(name, value);
 		response.headers.set("Cache-Control", "no-store");
 		return response;
@@ -533,7 +564,8 @@ export function createEndpointAuthenticatedHandler(
 				if (error) return errorResponse(400, "invalid_request", error);
 			} else form = new URLSearchParams(query);
 			const checked = await authenticateEndpointRequest(request, form, captured, options);
-			if (!checked.ok) return endpointAuthenticationErrorResponse(checked.error);
+			if (!checked.ok)
+				return endpointAuthenticationErrorResponse(checked.error, "protected-resource");
 			if (request.method === "POST" && nativeMethod === "GET" && checked.value === undefined)
 				return errorResponse(401, "invalid_client", "Authenticated POST required");
 			if (checked.value === undefined) for (const name of credentialNames) form.delete(name);

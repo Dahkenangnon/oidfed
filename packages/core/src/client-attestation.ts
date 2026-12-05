@@ -180,6 +180,7 @@ export interface AuthenticateClientAttestationOptions
 	/** Proof allowlist. An explicit general protocol policy further restricts it. */
 	readonly allowedProofAlgorithms?: readonly string[];
 	readonly audience: string;
+	/** At a token endpoint, bind a present form client_id to the signed attestation subject. */
 	readonly clientId?: string;
 	readonly expectedChallenge?: string;
 	readonly maxProofAgeSeconds?: number;

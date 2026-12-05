@@ -247,6 +247,21 @@ export default (Q: QUnit) => {
 					);
 					return C.authenticateClientAttestationRequest(headers, verifier);
 				};
+				const { kid: _kid, ...wireKey } = f.client.signer.publicJwk;
+				const external = await f.signed(
+					f.client,
+					"dpop+jwt",
+					{ ...claims, jti: "kidless" },
+					{ jwk: wireKey },
+				);
+				const fields = value(
+					C.createClientAttestationRequestHeaders({
+						attestationJwt: f.attestationJwt,
+						proofMethod: "dpop_combined",
+						dpopJwt: external,
+					}),
+				);
+				t.true((await C.authenticateClientAttestationRequest(fields, verifier)).ok);
 				for (const overrides of [
 					{ htm: "GET" },
 					{ htu: `${audience}/other` },
@@ -859,6 +874,68 @@ export default (Q: QUnit) => {
 				'Bearer realm="other", DPoP realm="one,two", algs="ES256", error="use_dpop_nonce"',
 			);
 			t.equal(response.headers.get("DPoP-Nonce"), "fresh");
+		});
+		Q.test("a resource nonce challenge can select a realm when schemes repeat", (t) => {
+			for (const swapped of [false, true]) {
+				const challenges = ['DPoP realm="one"', 'DPoP realm="two,three", error="old"'];
+				if (swapped) challenges.reverse();
+				const protocol = {
+					error: "use_dpop_nonce" as const,
+					headers: {
+						"DPoP-Nonce": "fresh",
+						"WWW-Authenticate": challenges.join(", "),
+					},
+				};
+				const error = { code: "invalid_request" as const, description: "nonce required" };
+				const result = C.endpointAuthenticationErrorResponse(
+					{
+						...error,
+						authenticationResponse: { ...protocol, realm: "two,three" },
+					},
+					"protected-resource",
+				);
+				t.equal(result.status, 401);
+				t.equal(result.headers.get("DPoP-Nonce"), "fresh");
+				t.equal(
+					result.headers.get("WWW-Authenticate"),
+					challenges.join(", ").replace('error="old"', 'error="use_dpop_nonce"'),
+				);
+				const ambiguous = C.endpointAuthenticationErrorResponse(
+					{ ...error, authenticationResponse: protocol },
+					"protected-resource",
+				);
+				t.strictEqual(ambiguous.headers.get("WWW-Authenticate"), null);
+				const token = C.endpointAuthenticationErrorResponse(
+					{
+						...error,
+						authenticationResponse: { error: "use_dpop_nonce", headers: { "DPoP-Nonce": "fresh" } },
+					},
+					"authorization-server",
+				);
+				t.equal(token.status, 400);
+				t.strictEqual(token.headers.get("WWW-Authenticate"), null);
+			}
+		});
+		Q.test("token form client_id binds both proof methods when present", async (t) => {
+			for (const combined of [false, true])
+				for (const clientId of ["instance", "different", undefined]) {
+					const f = await fixture();
+					const { clientId: _id, ...receiver } = f.verifier;
+					const policy = { ...receiver, ...(clientId !== undefined && { clientId }) };
+					const proofMethod = "dpop_combined" as const;
+					const fields = combined
+						? {
+								attestationJwt: f.attestationJwt,
+								proofMethod,
+								dpopJwt: value(await C.createDpopProof(request, f.client, options)),
+							}
+						: f;
+					const result = await C.authenticateClientAttestationRequest(
+						value(C.createClientAttestationRequestHeaders(fields)),
+						combined ? { ...policy, proofMethod, dpop: { request } } : policy,
+					);
+					t.equal(result.ok, clientId !== "different");
+				}
 		});
 		Q.test(
 			"a protected resource attaches the error to the request's authentication scheme",

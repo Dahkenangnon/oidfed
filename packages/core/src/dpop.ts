@@ -120,7 +120,7 @@ function validMethod(method: string) {
 	return typeof method === "string" && /^[!#$%&'*+.^_`|~A-Za-z0-9-]+$/.test(method);
 }
 
-/** Create a fresh proof for the actual outgoing request. For a resource, hash its access token. */
+/** Create a fresh proof with a named signing binding (kid and alg). For a protected resource, include the access-token hash. */
 export async function createDpopProof(
 	request: DpopRequest,
 	signer: KeyringEntry,

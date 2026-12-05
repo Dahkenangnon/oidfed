@@ -646,7 +646,8 @@ export class EntityCollectionService {
 				this.config.options,
 				request,
 			);
-			if (!authenticated.ok) return endpointAuthenticationErrorResponse(authenticated.error);
+			if (!authenticated.ok)
+				return endpointAuthenticationErrorResponse(authenticated.error, "protected-resource");
 			for (const name of credentialNames) form.delete(name);
 			const params = parseCollectionParams(form);
 			if (!params.ok) return failure(params.error);
