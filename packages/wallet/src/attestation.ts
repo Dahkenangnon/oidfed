@@ -13,6 +13,7 @@ import {
 	createClientAttestation,
 	type DedicatedProofAuthenticationOptions,
 	type DpopVerificationPolicy,
+	decodeEntityConfiguration,
 	err,
 	FederationErrorCode,
 	isValidEntityId,
@@ -289,13 +290,26 @@ function draftProviderTrust(
 	let provider: TrustedWalletEntity | undefined;
 	const protocolSigner = options.providerKeySource !== "federation";
 	const keysByPath = new WeakMap<TrustedWalletEntity, JWKSet>();
+	/** Resolve the attester on a path whose published keys verify this JWT. */
 	async function resolve(
 		issuer: string | undefined,
 		header: Readonly<Record<string, unknown>>,
 		signal: AbortSignal,
 	) {
+		// The protected leaf supplies a routing hint. Only the validated chain and signature establish identity.
+		if (
+			issuer === undefined &&
+			Array.isArray(header.trust_chain) &&
+			typeof header.trust_chain[0] === "string"
+		) {
+			const leaf = decodeEntityConfiguration(header.trust_chain[0], options);
+			if (!leaf.ok) return leaf;
+			issuer = leaf.value.payload.sub;
+		}
 		if (!issuer || !isValidEntityId(issuer))
-			return failure("Wallet Attestation requires a Wallet Provider Entity Identifier in iss");
+			return failure(
+				"Wallet Attestation requires a provider identity in iss or its protected trust_chain",
+			);
 		const scoped = { ...options, ...(signal && { signal }) };
 		const selected = await trustedEntity("openid_wallet_provider", issuer, anchors, scoped, {
 			chain: header.trust_chain as readonly string[] | undefined,
@@ -337,11 +351,15 @@ function draftProviderTrust(
 				})
 			: failure("Missing Wallet Provider signing keys");
 	}
+	/** Apply status and host policy to the authenticated claims and cap the receipt at the earliest evidence expiry. */
 	async function evaluate(
 		value: VerifiedClientAttestation<ClientInstanceAttestation>,
 		signal?: AbortSignal,
 	): Promise<Result<AuthenticatedWalletRequest>> {
-		if (!provider || value.attestation.iss !== provider.entityId)
+		if (
+			!provider ||
+			(value.attestation.iss !== undefined && value.attestation.iss !== provider.entityId)
+		)
 			return failure("Wallet Provider identity mismatch");
 		const claims = walletClaims.safeParse(value.attestation);
 		if (!claims.success) return failure("Invalid Wallet Attestation claims");
@@ -403,7 +421,11 @@ function current(expiresAt: number, options: WalletTrustOptions) {
 	return !operationExhausted(options) && expiresAt > nowSeconds(options.clock);
 }
 
-/** Wallet §8.5.1 uses a dedicated PoP JWT at the PAR or Token endpoint. */
+/** Authenticate a Wallet Draft 06 request at the receiving Authorization Server's PAR or Token
+ * endpoint (§8.5.1). Supply the AS audience, trusted anchors, acceptance and replay policies.
+ * The receipt binds the wallet proof to the trusted provider attestation until expiresAt.
+ * The endpoint makes its own authorization decision.
+ */
 export async function authenticateWalletRequest(
 	headers: Headers,
 	anchors: TrustAnchorSet,

@@ -1,10 +1,13 @@
 /** Wallet Federation §8.1 binds a verifier instance to a separately authorized provider. */
 import {
 	checkApplicationJwtHeader,
+	cloneData,
 	DEFAULT_CLOCK_SKEW_SECONDS,
 	decodeApplicationJwt,
 	InternalErrorCode,
+	isJsonData,
 	isValidEntityId,
+	type JsonObject,
 	type JWK,
 	JWKSchema,
 	type JWKSet,
@@ -61,26 +64,61 @@ const claimsSchema = z.object({
 	redirect_uris: CredentialVerifierMetadataSchema.shape.redirect_uris,
 	dcql_queries: z.array(ReceivedDcqlQuerySchema).min(1).optional(),
 });
+const issuanceSchema = claimsSchema
+	.omit({ iss: true })
+	.extend({
+		dcql_queries: z.array(DcqlQuerySchema).min(1).optional(),
+		additionalClaims: z
+			.custom<JsonObject>(
+				(value) =>
+					value !== null && typeof value === "object" && !Array.isArray(value) && isJsonData(value),
+			)
+			.optional(),
+	})
+	.strict();
+
 type Claims = z.infer<typeof claimsSchema>;
+/**
+ * Claims a provider signs for a verifier instance. The subject identifies the verifier and
+ * cnf.jwk binds the instance key. Optional audience, redirect URIs and queries restrict its use.
+ */
 export interface VerifierAttestationParams
 	extends Omit<Claims, "iss" | "aud" | "cnf" | "dcql_queries" | "redirect_uris"> {
+	/** Profile-defined JSON claims to include in the signed payload. Standard claims use their named fields. */
+	readonly additionalClaims?: JsonObject;
 	readonly aud?: string | readonly string[];
 	readonly cnf: { readonly jwk: JWK };
 	readonly redirect_uris?: readonly string[];
 	readonly dcql_queries?: readonly DcqlQuery[];
 }
+/**
+ * Verified provider and signed claims binding a verifier instance's confirmation key. When status
+ * is present, inspect its outcome alongside the provider evidence.
+ */
 export interface VerifiedVerifierAttestation {
+	/** Provider path used to authenticate the Verifier Attestation. */
 	readonly provider: TrustedWalletEntity;
-	readonly claims: Readonly<Claims>;
+	/** Authenticated claims, including extensions understood by the receiving framework. */
+	readonly claims: Readonly<Claims & Record<string, unknown>>;
+	/** Status List outcome when the attestation carried a status reference. */
 	readonly status?: AttestationStatusResult;
 }
 
+/**
+ * Status List signer, freshness, cache and availability policy applied when a wallet checks a
+ * provider-issued Verifier Attestation.
+ */
 export type VerifierAttestationStatusPolicy = AttestationStatusPolicy;
 
-function permitsProvider(id: string, subject: string, verifier: ValidatedTrustChain): boolean {
+function permitsProvider(
+	id: string,
+	subject: string,
+	verifier: ValidatedTrustChain,
+	options: WalletTrustOptions,
+): boolean {
 	const metadata = verifier.resolvedMetadata.openid_credential_verifier;
 	return (
-		(id === subject && roleMetadata(type, subject, verifier).ok) ||
+		(id === subject && roleMetadata(type, subject, verifier, options).ok) ||
 		(Array.isArray(metadata?.credential_verifier_providers) &&
 			metadata.credential_verifier_providers.includes(id))
 	);
@@ -142,7 +180,7 @@ export function inspectInstanceAttestation(
 		.optional()
 		.safeParse(decoded.value.header.trust_chain);
 	if (!evidence.success) return failure("Invalid provider trust_chain");
-	return ok({ jwt, claims: parsed.data, chain: evidence.data });
+	return ok({ jwt, claims: { ...decoded.value.payload, ...parsed.data }, chain: evidence.data });
 }
 
 export function instanceSignerMatches(
@@ -153,23 +191,38 @@ export function instanceSignerMatches(
 	return signerMatches(signer, { keys: [claims.cnf.jwk] }, options);
 }
 
+/**
+ * Issue a Verifier Attestation using the provider’s validated federation path. Include the path
+ * by default so an offline wallet can validate the provider.
+ */
+export interface VerifierAttestationCreationOptions extends WalletTrustOptions {
+	/** Embed the validated provider path for offline recipients. Defaults to true. */
+	readonly includeTrustChain?: boolean;
+}
+
+/** Bind the instance key to its verifier identity in a provider-signed attestation, including requested status and profile claims. */
 export async function issueInstanceAttestation(
 	id: string,
 	params: VerifierAttestationParams,
 	signer: KeyringEntry,
 	anchors: TrustAnchorSet,
-	options: WalletTrustOptions,
+	options: VerifierAttestationCreationOptions,
 ): Promise<Result<string>> {
-	const parsed = claimsSchema
-		.extend({ dcql_queries: z.array(DcqlQuerySchema).min(1).optional() })
-		.safeParse({ ...params, iss: id });
+	const parsed = issuanceSchema.safeParse(params);
+	if (!parsed.success) {
+		if (parsed.error.issues.some((issue) => issue.code === "unrecognized_keys"))
+			return failure("Use additionalClaims for profile-defined Verifier Attestation claims");
+		return failure("Invalid Verifier Attestation claims");
+	}
+	const { additionalClaims, ...standard } = parsed.data;
 	if (
-		!parsed.success ||
-		!usableInstanceKey(parsed.data, options) ||
-		(parsed.data.nbf ?? -Infinity) >= parsed.data.exp
+		additionalClaims &&
+		Object.keys(additionalClaims).some((key) => Object.hasOwn(claimsSchema.shape, key))
 	)
+		return failure("Additional claims cannot replace standard Verifier Attestation claims");
+	const claims = { ...cloneData(additionalClaims ?? {}), ...standard, iss: id };
+	if (!usableInstanceKey(claims, options) || (claims.nbf ?? -Infinity) >= claims.exp)
 		return failure("Invalid Verifier Attestation claims or confirmation key");
-	const claims = parsed.data;
 	const { trustChain: _providerChain, ...independent } = options;
 	const unauthorized = () => failure("The verifier has not authorized this attestation provider");
 	const provider = await trustedPath(type, id, anchors, options, {
@@ -195,7 +248,9 @@ export async function issueInstanceAttestation(
 			independent,
 			{
 				accept: (entity) =>
-					permitsProvider(id, claims.sub, entity.trustChain) ? ok(true) : unauthorized(),
+					permitsProvider(id, claims.sub, entity.trustChain, independent)
+						? ok(true)
+						: unauthorized(),
 			},
 		);
 		if (!verifier.ok) return verifier;
@@ -203,7 +258,13 @@ export async function issueInstanceAttestation(
 	}
 	if (deadline <= nowSeconds(options.clock))
 		return failure("Verifier Attestation signing evidence expired");
-	const signed = await signApplicationJwt(claims, typ, signer, options, provider.value.statements);
+	const signed = await signApplicationJwt(
+		claims,
+		typ,
+		signer,
+		options,
+		options.includeTrustChain === false ? undefined : provider.value.statements,
+	);
 	return deadline > nowSeconds(options.clock) && !operationExhausted(options)
 		? signed
 		: failure("Verifier Attestation signing evidence expired or was cancelled");
@@ -219,6 +280,7 @@ function timeFailure(claims: Claims, options: WalletTrustOptions) {
 	return undefined;
 }
 
+/** Authenticate the provider independently of the verifier, then evaluate the signed instance binding and its status. */
 export async function verifyInstanceAttestation(
 	attestation: { jwt: string; claims: Claims; chain: readonly string[] | undefined },
 	verifier: ValidatedTrustChain,
@@ -237,7 +299,7 @@ export async function verifyInstanceAttestation(
 		return failure(
 			"An audience-restricted Verifier Attestation requires a configured walletIssuer",
 		);
-	if (!permitsProvider(claims.iss, claims.sub, verifier))
+	if (!permitsProvider(claims.iss, claims.sub, verifier, options))
 		return failure("The verifier has not authorized this attestation provider");
 	// options.trustChain belongs to the verifier; the inner JOSE header identifies the provider's chain.
 	const { trustChain: _verifierChain, ...independent } = options;

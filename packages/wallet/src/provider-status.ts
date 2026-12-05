@@ -1,3 +1,5 @@
+/** Apply provider signing-key and availability policies when checking attestation status. */
+
 import { ok, type Result } from "@oidfed/core";
 import {
 	type AttestationStatusClaim,
@@ -7,6 +9,7 @@ import {
 } from "./attestation-status.js";
 import { failure, hasExplicitTransport, type WalletTrustOptions } from "./trust.js";
 
+/** Status List signer, freshness and availability policy for authenticated attestations. */
 export type AttestationStatusPolicy = Pick<
 	AttestationStatusValidatorOptions,
 	| "expectedAudience"
@@ -16,7 +19,9 @@ export type AttestationStatusPolicy = Pick<
 	| "cache"
 > & {
 	readonly resolveSignerKeys?: AttestationStatusValidatorOptions["resolveSignerKeys"];
-	/** Applies only when retrieval or cached evidence is unavailable. */
+	/** Defaults to false. Permit unavailable status evidence only when the Trust Framework allows it.
+	 * Invalid lists and revoked or suspended attestations still fail. A usable cached list can be checked locally. Online retrieval requires an explicit httpClient.
+	 */
 	readonly allowUnavailable?: boolean;
 };
 
@@ -29,15 +34,14 @@ export async function checkProviderStatus(
 	statusPolicy?: AttestationStatusPolicy,
 ): Promise<Result<AttestationStatusResult>> {
 	const { httpClient, expectedAudience: _attestationAudience, ...settings } = options;
-	if (!options.offline && !hasExplicitTransport(options))
-		return failure("An online status check needs an explicit httpClient");
+	const transport = !options.offline && hasExplicitTransport(options) ? httpClient : undefined;
 	try {
 		const validator = statusValidatorForSigner(
 			{
 				...settings,
 				...statusPolicy,
-				...(httpClient && !options.offline
-					? { mode: "online" as const, httpClient }
+				...(transport
+					? { mode: "online" as const, httpClient: transport }
 					: { mode: "cache-only" as const }),
 				resolveSignerKeys:
 					statusPolicy?.resolveSignerKeys ??
@@ -48,14 +52,20 @@ export async function checkProviderStatus(
 			},
 			statusPolicy?.resolveSignerKeys ? "allow-missing" : "allow-unidentified-keys",
 		);
-		return ok(
-			await validator.check({
-				attesterId,
-				status,
-				...(options.offline !== undefined ? { offline: options.offline } : {}),
-				...(options.signal ? { signal: options.signal } : {}),
-			}),
-		);
+		const result = await validator.check({
+			attesterId,
+			status,
+			offline: !transport,
+			...(options.signal ? { signal: options.signal } : {}),
+		});
+		if (
+			!options.offline &&
+			!transport &&
+			result.kind === "unavailable" &&
+			result.reason === "cache_miss"
+		)
+			return failure("An online status check needs an explicit httpClient");
+		return ok(result);
 	} catch {
 		return failure("Invalid attestation status verification configuration");
 	}

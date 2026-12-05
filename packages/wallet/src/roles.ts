@@ -88,6 +88,7 @@ import {
 } from "./trust.js";
 import {
 	issueInstanceAttestation,
+	type VerifierAttestationCreationOptions,
 	type VerifierAttestationParams,
 } from "./verifier-attestation.js";
 
@@ -504,7 +505,7 @@ export class CredentialVerifierProviderRole extends WalletRole<CredentialVerifie
 		params: VerifierAttestationParams,
 		signer: KeyringEntry,
 		anchors: TrustAnchorSet,
-		options: WalletTrustOptions,
+		options: VerifierAttestationCreationOptions,
 	) {
 		const scope = operationOptions(options);
 		return scope.ok ? issueInstanceAttestation(id, params, signer, anchors, scope.value) : scope;
@@ -512,7 +513,7 @@ export class CredentialVerifierProviderRole extends WalletRole<CredentialVerifie
 	/** Issue a Verifier Attestation using this host’s verifierAttestation signing purpose. The wallet verifies the attestation and the terminal’s signed request on receipt. */
 	async createVerifierAttestation(
 		params: VerifierAttestationParams,
-		options: BoundFederationOptions<WalletTrustOptions> = {},
+		options: BoundFederationOptions<VerifierAttestationCreationOptions> = {},
 	) {
 		const purpose = this.config.signing?.verifierAttestation;
 		if (!purpose) return failure("Configure the verifierAttestation signing purpose");

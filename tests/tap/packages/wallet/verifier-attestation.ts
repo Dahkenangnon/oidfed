@@ -159,8 +159,10 @@ export default (QUnit: QUnit) => {
 			const jwt = value(
 				await Provider.createVerifierAttestation(provider, params, issuer, f.anchors, {
 					...options,
+					includeTrustChain: false,
 				}),
 			);
+			t.false(Object.hasOwn(decodeCompactJws(jwt).header, "trust_chain"));
 			const terminal = new CredentialVerifierInstance(options);
 			const signature = value(
 				await terminal.createDcApiSignature({
@@ -313,6 +315,49 @@ export default (QUnit: QUnit) => {
 				{ ...options, offline: false, entityChains: new Map() },
 			);
 			t.true(discovered.ok, JSON.stringify(discovered));
+			t.true(
+				f.requests.some((uri) => uri.startsWith(`${provider}/`)),
+				"the omitted provider chain was discovered online",
+			);
+		});
+		test("profile claims survive issuance and are available to wallet policy after authentication", async (t) => {
+			const { issue, sign, validate, issuer, params, provider } = await setup();
+			const extension = { example_assurance: { level: "reviewed" } };
+			const issued = value(await issue({ additionalClaims: extension }));
+			t.deepEqual(decodeCompactJws(issued).payload.example_assurance, extension.example_assurance);
+			const { header, payload } = decodeCompactJws(issued);
+			// A peer can define a claim without using our issuance options.
+			const peer = await issuer.signJwt(
+				new TextEncoder().encode(
+					JSON.stringify({
+						...payload,
+						example_region: "north",
+					}),
+				),
+				header,
+			);
+			const jwt = value(await sign(peer));
+			const result = await validate(jwt, {
+				queryPolicy: ({ verifierAttestation }) =>
+					verifierAttestation?.provider.entityId === provider &&
+					verifierAttestation.claims.example_region === "north",
+			});
+			t.deepEqual(
+				value(result).verifierAttestation?.claims.example_assurance,
+				extension.example_assurance,
+			);
+			t.false(
+				(
+					await validate(jwt, {
+						queryPolicy: ({ verifierAttestation }) =>
+							verifierAttestation?.claims.example_region === "south",
+					})
+				).ok,
+			);
+			for (const key of ["iss", "sub", "cnf", "exp", "status", "dcql_queries", "redirect_uris"]) {
+				t.false((await issue({ additionalClaims: { [key]: "replacement" } })).ok, key);
+			}
+			t.false((await issue({ ...params, ...extension })).ok, "unknown issuance option");
 		});
 		test("two independent chains authorize delegated and self-issued attestations offline", async (t) => {
 			for (const self of [false, true]) {
@@ -412,6 +457,35 @@ export default (QUnit: QUnit) => {
 				t.equal(cached.ok, idx === 0);
 				if (cached.ok)
 					t.propContains(cached.value.verifierAttestation?.status, { source: "cache" });
+				const checkLocal = () =>
+					validate(request, {
+						offline: false,
+						httpClient: undefined,
+						entityChains: f.chains,
+						attestationStatus: { cache, allowUnavailable: true },
+					});
+				const local = await checkLocal();
+				if (idx === 0)
+					t.propContains(value(local).verifierAttestation?.status, {
+						kind: "checked",
+						source: "cache",
+						expiresAt: 1700,
+					});
+				else t.true(!local.ok && local.error.description.includes("status: 1"));
+				const damaged = await validate(request, {
+					offline: false,
+					httpClient: undefined,
+					entityChains: f.chains,
+					attestationStatus: {
+						cache: { ...cache, store: { ...cache.store, get: async () => ({ broken: true }) } },
+						allowUnavailable: true,
+					},
+				});
+				t.true(!damaged.ok && damaged.error.description.includes("ordering_unavailable"));
+				f.setTime(1700);
+				const expired = await checkLocal();
+				t.true(!expired.ok && expired.error.description.includes("explicit httpClient"));
+				f.setTime(1500);
 				t.equal(f.requests.length, reads);
 				t.false((await validate(request)).ok, "cache miss fails by default");
 				t.true((await validate(request, { attestationStatus: { allowUnavailable: true } })).ok);
@@ -1050,7 +1124,6 @@ export default (QUnit: QUnit) => {
 			};
 			t.false((await validate(value(await sign(jwt, { dcql_query: changed })))).ok);
 		});
-
 		test("query refinement and Trust Mark policies cannot widen the verifier's configured permissions", async (t) => {
 			const f = await walletFederation({
 				verifierProvider: "self",

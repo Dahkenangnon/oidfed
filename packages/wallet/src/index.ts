@@ -88,6 +88,7 @@ export {
 export type { ProviderKeySource, TrustedWalletEntity, WalletTrustOptions } from "./trust.js";
 export type {
 	VerifiedVerifierAttestation,
+	VerifierAttestationCreationOptions,
 	VerifierAttestationParams,
 	VerifierAttestationStatusPolicy,
 } from "./verifier-attestation.js";

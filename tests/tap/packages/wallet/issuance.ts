@@ -103,7 +103,6 @@ export default (QUnit: QUnit) => {
 			t.false((await wallet.createWalletAuthenticationHeaders({ ...input, audience: "" })).ok);
 			t.deepEqual(f.requests, []);
 		});
-
 		test("Wallet §7.1 Example 1 supplies partial verifier metadata", (t) => {
 			const metadata = {
 				jwks: {
@@ -299,7 +298,7 @@ export default (QUnit: QUnit) => {
 			}
 		});
 		test("both attestations reject a bad embedded chain despite valid local provider evidence", async (t) => {
-			const { f, sign, options, keyClaims, params } = await setup();
+			const { f, sign, headers, options, keyClaims, params } = await setup();
 			const claims = {
 				iss: f.ids.provider,
 				iat: 1500,
@@ -321,11 +320,23 @@ export default (QUnit: QUnit) => {
 					).ok,
 				);
 			}
+			// The protected chain can identify an issuer-less attestation only after its provider path validates.
 			const { iss: _, ...issless } = claims;
 			const jwt = await sign("oauth-client-attestation+jwt", issless, {
 				trust_chain: f.chains.get(f.ids.provider),
 			});
-			t.false((await Issuer.verifyWalletAttestation(jwt, f.anchors, options)).ok);
+			const verified = value(await Issuer.verifyWalletAttestation(jwt, f.anchors, options));
+			t.equal(verified.provider.entityId, f.ids.provider);
+			t.false(Object.hasOwn(verified.attestation, "iss"), "preserve the signed claims");
+			const auth = await Issuer.authenticateWalletRequest(await headers(jwt), f.anchors, {
+				...options,
+				audience: f.ids.server,
+				replay: { mode: "freshness-only" },
+				acceptWallet: ({ provider }) => provider.entityId === f.ids.provider,
+			});
+			t.true(auth.ok, JSON.stringify(auth));
+			const unidentified = await sign("oauth-client-attestation+jwt", issless);
+			t.false((await Issuer.verifyWalletAttestation(unidentified, f.anchors, options)).ok);
 			t.deepEqual(f.requests, []);
 		});
 		test("using a Federation Entity Key for Wallet Attestation requires an explicit choice", async (t) => {
@@ -406,6 +417,7 @@ export default (QUnit: QUnit) => {
 				() => new Response(list, { headers: { "content-type": "application/statuslist+jwt" } }),
 			);
 			const cache = { store: atomicCache(f.clock).store, scope: "wallet-instances" };
+			// The same signed list covers both indices, so online and cached checks see identical status data.
 			const issue = (idx: number) =>
 				Provider.createWalletAttestation(
 					f.ids.provider,
@@ -432,7 +444,50 @@ export default (QUnit: QUnit) => {
 					})
 				).ok,
 			);
+			const { iss: _issuer, ...claimsWithoutIssuer } = value(
+				decodeApplicationJwt(valid, {}),
+			).payload;
+			const withChain = await sign("oauth-client-attestation+jwt", claimsWithoutIssuer, {
+				trust_chain: f.chains.get(f.ids.provider),
+			});
+			const authenticated = value(
+				await Issuer.authenticateWalletRequest(await headers(withChain), f.anchors, {
+					...options,
+					attestationStatus: { cache },
+					audience: f.ids.server,
+					replay: { mode: "freshness-only" },
+					acceptWallet: ({ provider }) => provider.entityId === f.ids.provider,
+				}),
+			);
+			t.equal(authenticated.status?.kind, "checked");
+			t.false(Object.hasOwn(authenticated.attestation, "iss"));
 			const revoked = value(await issue(1));
+			const localOptions = {
+				...options,
+				offline: false,
+				httpClient: undefined,
+				attestationStatus: { cache, allowUnavailable: true },
+			};
+			const before = f.requests.length;
+			const reused = value(await Issuer.verifyWalletAttestation(valid, f.anchors, localOptions));
+			t.propContains(reused.status, { kind: "checked", source: "cache", expiresAt: 1700 });
+			t.equal(reused.expiresAt, 1700);
+			const denied = await Issuer.verifyWalletAttestation(revoked, f.anchors, localOptions);
+			t.true(!denied.ok && denied.error.description.includes("status: 1"));
+			const brokenCache = {
+				...cache,
+				store: { ...cache.store, get: async () => ({ broken: true }) },
+			};
+			const corrupt = await Issuer.verifyWalletAttestation(valid, f.anchors, {
+				...localOptions,
+				attestationStatus: { cache: brokenCache, allowUnavailable: true },
+			});
+			t.true(!corrupt.ok && corrupt.error.description.includes("ordering_unavailable"));
+			f.setTime(1700);
+			const expired = await Issuer.verifyWalletAttestation(valid, f.anchors, localOptions);
+			t.true(!expired.ok && expired.error.description.includes("explicit httpClient"));
+			f.setTime(1500);
+			t.equal(f.requests.length, before);
 			let calls = 0;
 			let consumed = false;
 			const challenged = value(
