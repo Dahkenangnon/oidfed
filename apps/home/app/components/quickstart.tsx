@@ -91,7 +91,7 @@ export async function createIntermediate(
 		title: "Publish a Leaf’s federation identity",
 		description:
 			"Publish a signed Entity Configuration that points to the authority that enrolled you. Add protocol roles as your application needs them.",
-		guide: "/docs/api/leaf/hosts",
+		guide: "/docs/api/leaf/reference/classes/Leaf",
 		guideLabel: "Read the Leaf API",
 		install: "npm install @oidfed/leaf @oidfed/core @oidfed/crypto",
 		code: `import { Leaf } from "@oidfed/leaf";

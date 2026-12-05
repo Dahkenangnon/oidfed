@@ -1,5 +1,7 @@
-import { cloneData } from "../data-copy.js";
 /** Application of resolved metadata policies with isolated operator callbacks. */
+
+// biome-ignore assist/source/organizeImports: Preserve dependency evaluation order.
+import { cloneData } from "../data-copy.js";
 
 import { callSynchronous, setOwn } from "../callbacks.js";
 import { EntityType, InternalErrorCode } from "../constants.js";

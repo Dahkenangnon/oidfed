@@ -1,3 +1,5 @@
+/** Wrap Explorer routes with shared navigation and layout controls. */
+
 import { OidfedLogo, Separator, SidebarInset, SidebarProvider, SidebarTrigger } from "@oidfed/ui";
 import { Link, Outlet } from "react-router";
 import { AppSidebar } from "./app-sidebar";

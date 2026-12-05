@@ -1,3 +1,5 @@
+/** Create the CLI logger from the selected verbosity settings. */
+
 import { colors } from "../output/colors.js";
 
 export interface LoggerOptions {

@@ -1,6 +1,7 @@
-import { getCacheStorage } from "../storage/capabilities.js";
-
 /** Trust chain refresh with fresh statement retrieval when required or explicitly requested. */
+
+// biome-ignore assist/source/organizeImports: Preserve dependency evaluation order.
+import { getCacheStorage } from "../storage/capabilities.js";
 
 import { CachePrefix, InternalErrorCode } from "../constants.js";
 import { err, federationError, ok, type Result } from "../errors.js";
@@ -20,6 +21,7 @@ import { resolveTrustChains } from "./resolve.js";
 import { selectTrustChain } from "./selection.js";
 import { isChainExpired, validateTrustChain } from "./validate.js";
 
+/** Controls for refreshing a previously validated trust chain. */
 export interface RefreshOptions extends FederationOptions {
 	/** Retrieve fresh ECs and Subordinate Statements, bypassing pre-existing statement cache entries. */
 	forceRefresh?: boolean;

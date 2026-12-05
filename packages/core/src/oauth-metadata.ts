@@ -24,6 +24,60 @@ const signingAlgorithms = strings.refine(
 	"none MUST NOT be used",
 );
 
+const names = z.array(
+	z.string().refine((name) => name.trim().length > 0, "Expected a nonblank identifier"),
+);
+const proofAlgorithms = names.refine(
+	(values) => !values.some((value) => ["none", "HS256", "HS384", "HS512"].includes(value)),
+	"Proof of possession requires asymmetric signing algorithms",
+);
+const proofMethods = names;
+/** Capability advertisements are case sensitive and may include registered extensions. */
+export const ClientAttestationMetadataSchema = z.looseObject({
+	client_attestation_signing_alg_values_supported: names
+		.refine((values) => !values.includes("none"), "none MUST NOT be used")
+		.optional(),
+	client_attestation_pop_signing_alg_values_supported: proofAlgorithms.optional(),
+	client_attestation_pop_methods_supported: proofMethods.optional(),
+});
+/** Validates the authorization server's advertised client attestation settings. */
+export const AttestationServerMetadataSchema = ClientAttestationMetadataSchema.extend({
+	client_attestation_pop_methods_supported: proofMethods.min(1).optional(),
+	dpop_signing_alg_values_supported: proofAlgorithms.optional(),
+	challenge_endpoint: endpoint
+		.refine((value) => {
+			if (!URL.canParse(value)) return false;
+			const { username, password } = new URL(value);
+			return !username && !password;
+		}, "challenge_endpoint must not contain credentials")
+		.optional(),
+});
+/** Apply these dependencies to effective AS and resource metadata after federation policy. */
+export function checkAttestationServerMetadata(
+	meta: Record<string, unknown>,
+	ctx: z.RefinementCtx,
+) {
+	const auth = meta.token_endpoint_auth_methods_supported;
+	const methods = meta.client_attestation_pop_methods_supported;
+	const advertises = (tokenMethod: string, proof: string) =>
+		(Array.isArray(auth) && auth.includes(tokenMethod)) ||
+		(Array.isArray(methods) && methods.includes(proof));
+	const requireAlgorithms = (field: string, method: string) => {
+		if (!Array.isArray(meta[field]) || !meta[field].length)
+			ctx.addIssue({
+				code: "custom",
+				path: [field],
+				message: `${method} requires supported signing algorithms`,
+			});
+	};
+	if (advertises("attest_jwt_client_auth", "attestation_pop_jwt")) {
+		requireAlgorithms("client_attestation_signing_alg_values_supported", "Dedicated proof");
+		requireAlgorithms("client_attestation_pop_signing_alg_values_supported", "Dedicated proof");
+	}
+	if (advertises("attest_jwt_client_auth_dpop", "dpop_combined"))
+		requireAlgorithms("dpop_signing_alg_values_supported", "Combined DPoP");
+}
+
 const shape = {
 	issuer,
 	authorization_endpoint: endpoint.optional(),
@@ -37,9 +91,7 @@ const shape = {
 	jwks: z.looseObject(MetadataJWKSetSchema.shape).optional(),
 	registration_endpoint: endpoint.optional(),
 	token_endpoint_auth_methods_supported: strings.optional(),
-	client_attestation_signing_alg_values_supported: signingAlgorithms.optional(),
-	client_attestation_pop_signing_alg_values_supported: signingAlgorithms.optional(),
-	challenge_endpoint: z.url().optional(),
+	...AttestationServerMetadataSchema.shape,
 	token_endpoint_auth_signing_alg_values_supported: signingAlgorithms.optional(),
 	revocation_endpoint: endpoint.optional(),
 	revocation_endpoint_auth_methods_supported: strings.optional(),
@@ -95,12 +147,6 @@ const shape = {
 	pushed_authorization_request_endpoint: endpoint.optional(),
 	require_pushed_authorization_requests: z.boolean().optional(),
 	require_signed_request_object: z.boolean().optional(),
-	dpop_signing_alg_values_supported: strings
-		.refine(
-			(values) => !values.some((value) => ["none", "HS256", "HS384", "HS512"].includes(value)),
-			"DPoP requires asymmetric signing algorithms",
-		)
-		.optional(),
 	authorization_response_iss_parameter_supported: z.boolean().optional(),
 	authorization_details_types_supported: strings.optional(),
 	protected_resources: z.array(z.url()).optional(),
@@ -141,17 +187,7 @@ function requirements(meta: Record<string, unknown>, ctx: z.RefinementCtx, publi
 		if (!publication && meta[field] === undefined)
 			ctx.addIssue({ code: "custom", path: [field], message });
 	};
-	if (
-		(meta.token_endpoint_auth_methods_supported as string[] | undefined)?.includes(
-			"attest_jwt_client_auth",
-		)
-	) {
-		for (const field of [
-			"client_attestation_signing_alg_values_supported",
-			"client_attestation_pop_signing_alg_values_supported",
-		])
-			requireField(field, `${field} is REQUIRED for attest_jwt_client_auth`);
-	}
+	if (!publication) checkAttestationServerMetadata(meta, ctx);
 	const grants = (meta.grant_types_supported as string[] | undefined) ?? [
 		"authorization_code",
 		"implicit",
@@ -235,18 +271,40 @@ const publication = z
 	.partial()
 	.superRefine((meta, ctx) => requirements(meta, ctx, true));
 
+/**
+ * Effective OAuth authorization-server metadata, checked after Superior metadata and policy have been
+ * applied.
+ */
 export type OAuthAuthorizationServerMetadata = z.infer<typeof effective>;
+/**
+ * OAuth authorization-server metadata suitable for publication before a Superior completes missing
+ * fields.
+ */
 export type OAuthAuthorizationServerPublicationMetadata = z.infer<typeof publication>;
 
-/** Parse effective protocol metadata. This does not authenticate its issuer or signed_metadata. */
+/**
+ * Validate effective OAuth Authorization Server metadata. An omitted profile selects OAuth.
+ * @returns A safe-parse result with the parsed metadata or validation issues. Issuer
+ * authentication and signed_metadata verification are separate steps.
+ */
 export function parseOAuthAuthorizationServerMetadata(
 	metadata: unknown,
 	options?: MetadataValidationOptions & { profile?: "oauth" },
 ): ReturnType<typeof effective.safeParse>;
+/**
+ * Validate effective Authorization Server metadata using the OpenID4VCI profile.
+ * @returns A safe-parse result with the parsed metadata or validation issues. Issuer
+ * authentication and signed_metadata verification are separate steps.
+ */
 export function parseOAuthAuthorizationServerMetadata(
 	metadata: unknown,
 	options: MetadataValidationOptions & { profile: "openid4vci" },
 ): ReturnType<typeof vciEffective.safeParse>;
+/**
+ * Validate metadata under the OAuth or OpenID4VCI profile selected by the caller.
+ * @returns A safe-parse result with the parsed metadata or validation issues. Issuer
+ * authentication and signed_metadata verification are separate steps.
+ */
 export function parseOAuthAuthorizationServerMetadata(
 	metadata: unknown,
 	options: MetadataValidationOptions & { profile?: "oauth" | "openid4vci" },

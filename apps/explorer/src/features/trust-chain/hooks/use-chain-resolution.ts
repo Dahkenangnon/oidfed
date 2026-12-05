@@ -1,3 +1,5 @@
+/** Discover Trust Chains for the selected entity and anchors. */
+
 import {
 	type FederationError,
 	resolveTrustChains,

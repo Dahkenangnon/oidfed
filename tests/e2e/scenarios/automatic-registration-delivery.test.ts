@@ -6,7 +6,7 @@ import { singleAnchorTopology } from "../topologies/single-anchor.js";
 
 /**
  * Per-delivery-mode end-to-end exercises against a real federation OP.
- * The TAP unit tests in `tests/tap/packages/oidc.ts` pin the lib contract for
+ * The TAP unit tests in `tests/tap/packages/oidc/automatic-client.ts` pin the lib contract for
  * each mode with a mocked httpClient; these tests prove the same lib also
  * composes correctly against a real OP test bed.
  */

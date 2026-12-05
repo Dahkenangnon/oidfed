@@ -34,6 +34,7 @@ import type { TrustMarkProfile } from "./trust-marks/profiles.js";
 export type { DecodedFederationJwtPayload } from "./schemas/index.js";
 
 declare const EntityIdBrand: unique symbol;
+/** An Entity Identifier validated by the library and represented as a branded string. */
 export type EntityId = string & { readonly [EntityIdBrand]: true };
 
 function entityIdError(value: string): string | undefined {
@@ -59,7 +60,11 @@ function entityIdError(value: string): string | undefined {
 	return undefined;
 }
 
-/** Validate an HTTPS Entity Identifier and return the original string. */
+/**
+ * Validate an HTTPS Entity Identifier and return the original string.
+ * Use {@link isValidEntityId} when a boolean result is sufficient.
+ * @throws TypeError if the identifier is invalid.
+ */
 export function entityId(value: string): EntityId {
 	const error = entityIdError(value);
 	if (error) throw new TypeError(error);
@@ -72,17 +77,25 @@ export function isValidEntityId(value: string): value is EntityId {
 }
 
 declare const Unverified: unique symbol;
+/**
+ * Decoded JWT header and payload. This structure does not contain the original compact JWT and does not
+ * itself establish signature or chain validity; its verification state comes from the operation
+ * returning it.
+ */
 export type ParsedEntityStatement<Payload = DecodedFederationJwtPayload> = {
 	readonly header: Record<string, unknown>;
 	readonly payload: Payload;
 };
+/** A decoded Entity Statement whose claims and signature have not established trust. */
 export type UnverifiedEntityStatement<Payload = DecodedFederationJwtPayload> =
 	ParsedEntityStatement<Payload> & {
 		readonly [Unverified]: true;
 	};
 
+/** The host-supplied HTTP transport used by federation clients. */
 export type HttpClient = (input: string | URL | Request, init?: RequestInit) => Promise<Response>;
 
+/** The time source used by operations that evaluate timestamps and expiry. */
 export interface Clock {
 	/** Current Unix time as a NumericDate in seconds. */
 	now(): number;
@@ -132,6 +145,11 @@ export type BoundFederationOptions<Options extends FederationOptions = Federatio
 	"engine" | "algorithmRegistry" | "storage"
 >;
 
+/**
+ * Services and policy for standalone federation operations. Supply the crypto engine and
+ * configure evidence acquisition, validation and resource limits here. An initialized host
+ * supplies its bound services to role operations.
+ */
 export interface FederationOptions {
 	/** Explicit cryptographic backend. No global backend is selected by the library. */
 	readonly engine: CryptoEngine;
@@ -153,6 +171,10 @@ export interface FederationOptions {
 	trustResolution?: TrustResolutionSource;
 	/** Select among validated candidates eligible for the current operation. */
 	chainSelection?: ChainSelectionStrategy;
+	/**
+	 * Credentials for outgoing federation endpoint calls. Use getEndpointAuthentication when
+	 * credentials depend on the destination.
+	 */
 	authentication?: EndpointClientAuthentication;
 	/** Select authentication for each outgoing federation endpoint request. Mutually exclusive with authentication. */
 	getEndpointAuthentication?: EndpointAuthenticationProvider;
@@ -176,28 +198,40 @@ export interface FederationOptions {
 	resolveTrustMarkCandidates?: ResolveTrustMarkCandidates;
 	/** Bound the age of exact issuer status evidence used for Resolve disclosure. */
 	resolveTrustMarkStatusMaxAge?: ResolveTrustMarkStatusMaxAge;
+	/** Transport for network operations. Enforce destination and DNS policy in the transport. */
 	httpClient?: HttpClient;
 	/** Signed subject ECs keyed by exact Entity Identifier. Each is validated against the chain. */
 	entityConfigurations?: ReadonlyMap<string, string> | undefined;
+	/** Time source for validation and expiry checks, in Unix seconds. */
 	clock?: Clock;
 	/** Optional storage supplied by the standalone caller or bound by its host. */
 	readonly storage?: FederationStorage | undefined;
 	logger?: Logger;
+	/** Timeout per bounded HTTP call or callback, in milliseconds. Defaults to 10,000. */
 	httpTimeoutMs?: number;
+	/** Tolerance in seconds when validating signed timestamps. Defaults to 60. */
 	clockSkewSeconds?: number;
+	/** Maximum depth explored during Trust Chain discovery. Defaults to 8. */
 	maxChainDepth?: number;
 	/** Maximum statements in a validated chain, including both ECs. Default: 100; resource policy, not a protocol limit. */
 	maxChainLength?: number;
 	/** Maximum eligible branch expansions per resolution, including reused statements. Default: 1000. */
 	maxResolutionSteps?: number;
+	/** Maximum number of authority hints considered per entity during discovery. Defaults to 10. */
 	maxAuthorityHints?: number;
+	/** Maximum concurrent fetches during discovery. */
 	maxConcurrentFetches?: number;
 	/** Fetched statement cache retention cap in seconds. Defaults to 3600, bounded by the statement's exp. */
 	cacheMaxTtlSeconds?: number;
+	/** Abort in-flight work when the caller cancels the operation. */
 	signal?: AbortSignal;
+	/** Maximum response body size for bounded HTTP reads. Defaults to 512 KiB. */
 	maxResponseBytes?: number;
+	/** Additional IPv4 ranges to reject when checking destination URLs. */
 	blockedCIDRs?: string[];
+	/** Restrict outgoing requests to the listed hostnames. */
 	allowedHosts?: string[];
+	/** Return true to follow this Superior hint during discovery for the given subject. */
 	authorityHintFilter?: (hint: URL, subject: EntityId) => boolean;
 	understoodCriticalClaims?: ReadonlySet<string>;
 	/** Maximum HTTP client calls; discovery helpers share the allowance across discovery and candidate validation. Cached and supplied statements use no allowance. Core accepts zero. Default: 50. */
@@ -212,15 +246,30 @@ export interface FederationOptions {
 	customConstraintChecks?: readonly ConstraintCheckDefinition[];
 }
 
+/**
+ * Read-only-typed mapping of independently trusted Entity Identifiers to their public Federation Entity
+ * Keys. The type alone does not freeze a supplied Map or clone its values.
+ */
 export type TrustAnchorSet = ReadonlyMap<string, Readonly<{ jwks: JWKSet }>>;
 
-/** Create a TrustAnchorSet from a list of trust anchor configurations. */
+/**
+ * Build the local trust store used to validate chains against independently trusted anchor keys.
+ * @param anchors - Entries of the form `{ entityId, jwks }` pairing each HTTPS Entity Identifier
+ * with its public Federation Entity Keys. A later entry for the same identifier replaces the earlier one.
+ * @returns A map retaining the supplied JWK Sets by reference.
+ * @throws TypeError if an Entity Identifier is invalid.
+ */
 export function createTrustAnchorSet(
 	anchors: ReadonlyArray<{ readonly entityId: string; readonly jwks: JWKSet }>,
 ): TrustAnchorSet {
 	return new Map(anchors.map((a) => [entityId(a.entityId), { jwks: a.jwks }]));
 }
 
+/**
+ * A discovered candidate containing leaf-first compact Entity Statement JWTs and its proposed anchor
+ * and expiration. It is distinct from `ValidatedTrustChain`; discovery alone does not establish
+ * complete trust or effective protocol metadata.
+ */
 export interface TrustChain {
 	readonly statements: ReadonlyArray<string>;
 	/** ECs retrieved while resolving this candidate; pass as validation options to avoid refetching. */
@@ -231,6 +280,7 @@ export interface TrustChain {
 	readonly resolvedMetadata?: Readonly<Record<string, unknown>>;
 }
 
+/** The candidates and discovery information returned by trust-chain resolution. */
 export interface TrustChainResult {
 	readonly chains: ReadonlyArray<TrustChain>;
 	readonly errors: ReadonlyArray<FederationError>;
@@ -238,6 +288,7 @@ export interface TrustChainResult {
 	readonly incomplete?: true;
 }
 
+/** A validated chain, its resolved metadata, selected anchor, and evidence lifetime. */
 export interface ValidatedTrustChain {
 	readonly statements: ReadonlyArray<ParsedEntityStatement>;
 	readonly entityId: EntityId;
@@ -249,6 +300,7 @@ export interface ValidatedTrustChain {
 	readonly trustMarkEvaluations: ReadonlyArray<TrustMarkEvaluation>;
 }
 
+/** A validation outcome and any errors explaining rejection. */
 export type ValidationResult =
 	| {
 			readonly valid: true;
@@ -261,6 +313,7 @@ export type ValidationResult =
 			readonly errors: ReadonlyArray<ValidationError>;
 	  };
 
+/** The location and reason for a validation failure. */
 export interface ValidationError {
 	readonly code: InternalErrorCode;
 	readonly message: string;
@@ -284,6 +337,11 @@ export type TrustMarkEvaluation = Readonly<{
 		  }>
 	);
 
+/**
+ * Verified Trust Mark evidence with a required original JWT, verified claims, and the key's current or
+ * historical source. It also retains the supporting issuer context and evidence deadline when
+ * available.
+ */
 export interface TrustMarkEvidence extends ValidatedTrustMark {
 	readonly jwt: string;
 	readonly claims: Readonly<Record<string, unknown>>;
@@ -294,6 +352,7 @@ export interface TrustMarkEvidence extends ValidatedTrustMark {
 	}>;
 }
 
+/** A verified Trust Mark and the evidence associated with its validation. */
 export interface ValidatedTrustMark {
 	/** Authenticated issuer context retained for subsequent status checks; federation provenance is runtime-bound. */
 	readonly issuerEvidence?: TrustMarkIssuerContext;
@@ -310,6 +369,7 @@ export interface ValidatedTrustMark {
 	readonly delegation?: Readonly<ValidatedTrustMarkDelegation>;
 }
 
+/** A verified owner's delegation to a Trust Mark Issuer. */
 export interface ValidatedTrustMarkDelegation {
 	readonly issuer: string;
 	readonly subject: string;
@@ -338,6 +398,7 @@ export interface ConstraintCheckDefinition {
 	check(value: unknown, context: ConstraintCheckContext): Result<void, FederationError>;
 }
 
+/** A custom operator's name, ordering, combination rules, and merge/application callbacks. */
 export interface PolicyOperatorDefinition {
 	name: string;
 	order: number;
@@ -347,14 +408,21 @@ export interface PolicyOperatorDefinition {
 	canCombineWith(otherOperator: string, thisValue: unknown, otherValue: unknown): boolean;
 }
 
+/** Success or failure from applying a metadata-policy operator to a parameter value. */
 export type PolicyOperatorResult =
 	| { ok: true; value: unknown; removed?: boolean }
 	| { ok: false; error: string };
 
+/** Success or failure from combining two values of a metadata-policy operator. */
 export type PolicyMergeResult = { ok: true; value: unknown } | { ok: false; error: string };
 
+/** The metadata policy produced by combining the applicable declarations. */
 export type ResolvedMetadataPolicy = Record<string, Record<string, Record<string, unknown>>>;
 
+/** Choose one of the supplied validated candidates synchronously. Candidate evidence is detached
+ * and frozen. Return an original candidate. An asynchronous, foreign or copied result fails.
+ * A custom selector requires complete discovery within the operation's fetch budget.
+ */
 export type ChainSelectionStrategy = (chains: ValidatedTrustChain[]) => ValidatedTrustChain;
 
 declare const _discoveryBrand: unique symbol;
@@ -371,6 +439,7 @@ export type DiscoveryResult = {
 	readonly trustMarks: ReadonlyArray<ValidatedTrustMark>;
 };
 
+/** The parent entity's identity, keys, and shared settings made available to a composed role. */
 export interface EntityContext {
 	readonly entityId: string;
 	readonly crypto: CryptoContext;
@@ -380,6 +449,7 @@ export interface EntityContext {
 	readonly authorityHints?: readonly EntityId[];
 }
 
+/** The contract for adding protocol metadata, validation, and routes to an entity host. */
 export interface EntityRole {
 	readonly type: string;
 	readonly metadata: Record<string, unknown>;

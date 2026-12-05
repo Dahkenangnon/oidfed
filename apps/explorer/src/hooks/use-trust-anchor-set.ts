@@ -1,3 +1,5 @@
+/** Assemble configured anchor keys and report anchors that could not be loaded. */
+
 import {
 	decodeEntityStatement,
 	type EntityId,

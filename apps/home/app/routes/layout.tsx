@@ -1,7 +1,7 @@
 import { GitHubIcon, OidfedLogo } from "@oidfed/ui";
 import { ArrowRight, Menu, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
-import { Link, NavLink, Outlet, useLocation } from "react-router";
+import { Link, NavLink, Outlet, useLocation, useMatch } from "react-router";
 import { InstallCommand } from "../components/copy-button";
 import { ThemeToggle } from "../components/theme-toggle";
 import { DOCS, EXPLORER, FEDERATIONS, LEARN, REPOSITORY } from "../lib/links";
@@ -18,8 +18,8 @@ const footerGroups = [
 		links: [
 			{ label: "Quickstart", href: "/#quickstart" },
 			{ label: "API reference", href: `${DOCS}/api` },
-			{ label: "Migrate to v3", href: `${DOCS}/api/migration-v3` },
-			{ label: "React Native", href: `${DOCS}/api/react-native` },
+			{ label: "Migrate to v3", href: `${DOCS}/features/11.9.migration-v3` },
+			{ label: "React Native", href: `${DOCS}/features/11.10.react-native` },
 		],
 	},
 	{
@@ -55,6 +55,7 @@ const footerGroups = [
 ];
 
 export default function SiteLayout() {
+	const docs = useMatch(`${DOCS}/*`);
 	return (
 		<div className="flex min-h-screen flex-col">
 			<a
@@ -67,7 +68,13 @@ export default function SiteLayout() {
 			<main id="main-content" tabIndex={-1} className="flex-1">
 				<Outlet />
 			</main>
-			<SiteFooter />
+			{docs ? (
+				<footer className="border-t border-border px-5 py-2 text-center text-xs text-muted-foreground">
+					<CopyrightNotice />
+				</footer>
+			) : (
+				<SiteFooter />
+			)}
 		</div>
 	);
 }
@@ -174,6 +181,10 @@ function PrimaryLinks({ mobile = false }: { mobile?: boolean }) {
 	));
 }
 
+function CopyrightNotice() {
+	return <span>© {new Date().getFullYear()} Yamonwan Justin Dah-kenangnon</span>;
+}
+
 function SiteFooter() {
 	return (
 		<footer className="site-footer">
@@ -226,7 +237,7 @@ function SiteFooter() {
 				</div>
 				<div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border pt-3">
 					<p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground sm:text-sm">
-						<span>© {new Date().getFullYear()} Yamonwan Justin Dah-kenangnon</span>
+						<CopyrightNotice />
 						<a className="site-link" href={`${REPOSITORY}/blob/main/LICENSE`}>
 							Libraries: Apache-2.0
 						</a>

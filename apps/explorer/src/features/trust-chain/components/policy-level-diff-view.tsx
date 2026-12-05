@@ -1,3 +1,5 @@
+/** Show how metadata policy changes across chain levels. */
+
 import { AlertTriangle } from "lucide-react";
 import { ResolvedMetadataDiff } from "../../../components/shared/resolved-metadata-diff";
 import type { PolicyLevel } from "../hooks/use-policy-level-diff";

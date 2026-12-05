@@ -1,8 +1,9 @@
+/** Stable builders for normal Entity Configuration and Subordinate Statement payloads. */
+
+// biome-ignore assist/source/organizeImports: Preserve dependency evaluation order.
 import type { JwsAlgorithmRegistry } from "@oidfed/crypto";
 import { federationSigningOptions } from "./crypto-context.js";
 import { cloneData } from "./data-copy.js";
-
-/** Stable builders for normal Entity Configuration and Subordinate Statement payloads. */
 
 import type { KeyringEntry } from "@oidfed/crypto";
 import { isJsonData, isObject } from "./callbacks.js";
@@ -32,12 +33,15 @@ import type { TrustMarkOwner, TrustMarkRef } from "./schemas/trust-mark.js";
 import { assertPositiveTtlSeconds } from "./ttl.js";
 import { type Clock, type EntityId, entityId, nowSeconds } from "./types.js";
 
+/** Distinguishes a self-issued Entity Configuration from a Subordinate Statement. */
 export type EntityStatementKind = "entity-configuration" | "subordinate-statement";
 
+/** Statement kind, identity, time, and understood-critical-claim settings for claim validation. */
 export interface ValidateEntityStatementClaimsOptions {
 	readonly kind: EntityStatementKind;
 }
 
+/** Metadata claims supplied when building an Entity Statement. */
 export type EntityStatementMetadata = Readonly<Record<string, Readonly<Record<string, unknown>>>>;
 
 interface StatementTimeOptions {
@@ -47,6 +51,7 @@ interface StatementTimeOptions {
 	readonly ttlSeconds?: number;
 }
 
+/** Additional Entity Statement claims and critical-claim declarations. */
 export interface EntityStatementExtensions {
 	/** Custom top-level claims; standard Entity Statement claims cannot be overridden. */
 	readonly additionalClaims?: Readonly<Record<string, unknown>> | undefined;
@@ -80,6 +85,7 @@ export function prepareEntityStatementExtensions(
 	};
 }
 
+/** Identity, keys, metadata, and timing inputs for building an Entity Configuration payload. */
 export interface BuildEntityConfigurationPayloadOptions
 	extends StatementTimeOptions,
 		EntityStatementExtensions {
@@ -93,6 +99,10 @@ export interface BuildEntityConfigurationPayloadOptions
 	readonly trustMarkOwners?: Readonly<Record<string, TrustMarkOwner>>;
 }
 
+/**
+ * Superior and subordinate identities, keys, policy, and timing inputs for a Subordinate Statement
+ * payload.
+ */
 export interface BuildSubordinateStatementPayloadOptions
 	extends StatementTimeOptions,
 		EntityStatementExtensions {
@@ -106,6 +116,7 @@ export interface BuildSubordinateStatementPayloadOptions
 	readonly metadataPolicyCrit?: readonly string[];
 }
 
+/** Payload and signing options for a self-issued Entity Configuration. */
 export interface SignEntityConfigurationOptions
 	extends Omit<BuildEntityConfigurationPayloadOptions, "jwks"> {
 	readonly signer: KeyringEntry;
@@ -116,6 +127,7 @@ export interface SignEntityConfigurationOptions
 	readonly alg?: string;
 }
 
+/** Payload and signing options for a Superior's Subordinate Statement. */
 export interface SignSubordinateStatementOptions extends BuildSubordinateStatementPayloadOptions {
 	readonly signer: KeyringEntry;
 	/** Maximum encoded size of the signed statement. */

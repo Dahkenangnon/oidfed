@@ -1,7 +1,7 @@
+/** In-memory replay claims scoped by issuer, audience, and JWT identifier. */
+
 import type { CryptoEngine } from "@oidfed/crypto";
 import { sha256Hex } from "../crypto-runtime.js";
-
-/** In-memory replay claims scoped by issuer, audience, and JWT identifier. */
 
 import { type Clock, nowSeconds } from "../types.js";
 import { JtiReplayClaimSchema, parseStorageRecord } from "./record-schemas.js";

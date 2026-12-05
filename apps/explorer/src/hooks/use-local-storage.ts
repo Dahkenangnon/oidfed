@@ -1,3 +1,5 @@
+/** Keep React state synchronized with a value in local storage. */
+
 import { useCallback, useState } from "react";
 
 /**

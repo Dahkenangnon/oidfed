@@ -1,3 +1,5 @@
+/** Display the result of querying a Trust Mark’s status. */
+
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from "@oidfed/ui";
 import { RefreshCw } from "lucide-react";
 import { useTrustMarkStatus } from "../hooks/use-trust-mark-status";

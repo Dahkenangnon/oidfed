@@ -1,3 +1,5 @@
+/** Apply the selected Explorer theme and persist the preference. */
+
 import { useCallback, useEffect } from "react";
 import type { Theme } from "@/types";
 import { useSettings } from "./use-settings";

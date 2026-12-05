@@ -1,3 +1,5 @@
+/** Display progress and results for a batch of entity health checks. */
+
 import { Badge, Collapsible, CollapsibleContent, CollapsibleTrigger, Progress } from "@oidfed/ui";
 import { CheckCircle, XCircle } from "lucide-react";
 import type { BatchHealthResult } from "../hooks/use-batch-health";

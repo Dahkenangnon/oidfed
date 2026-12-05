@@ -1,3 +1,4 @@
+import { createFederationRequest } from "@oidfed/core";
 import type QUnit from "qunit";
 import { TrustAnchor } from "../../../packages/authority/src/index.js";
 import {
@@ -153,7 +154,7 @@ export default function integrationTests(QUnit: QUnit): void {
 								trust_anchor: anchor,
 								entity_claims: "entity_id",
 							});
-							const request = new Request(
+							const request = createFederationRequest(
 								`${anchor}/collect${method === "GET" ? `?${params}` : ""}`,
 								{
 									method,

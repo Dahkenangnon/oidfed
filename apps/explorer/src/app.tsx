@@ -1,3 +1,5 @@
+/** Map Explorer routes to federation tools within the shared layout. */
+
 import { HashRouter, Route, Routes } from "react-router";
 import { RootLayout } from "./components/layout/root-layout";
 import { MetadataDiffPage } from "./features/diff/page";

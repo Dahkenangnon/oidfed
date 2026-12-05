@@ -132,6 +132,7 @@ export async function fetchEntityConfiguration(
 	return result;
 }
 
+/** Transport, authentication, and caching settings for fetching a Subordinate Statement. */
 export interface FetchSubordinateStatementOptions extends FederationOptions {
 	/** Actual issuer identifier for isolating cached attestations when it is known. */
 	issuer?: EntityId;

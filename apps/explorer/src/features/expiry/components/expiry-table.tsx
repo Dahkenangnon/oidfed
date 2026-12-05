@@ -1,3 +1,5 @@
+/** Sort and display expiration scan results by entity. */
+
 import { Badge, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@oidfed/ui";
 import { AlertTriangle, CheckCircle, Clock, XCircle } from "lucide-react";
 import { useMemo, useState } from "react";

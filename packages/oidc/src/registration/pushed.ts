@@ -25,7 +25,7 @@ import {
 	ok,
 	parseClientAttestationHeaders,
 	type Result,
-	readBodyWithLimit,
+	readFederationRequestBody,
 	requireReplayStorage,
 	runAsyncOperation,
 	selectSigningEntry,
@@ -61,6 +61,14 @@ import {
 
 const invalid = (description: string): Result<never> =>
 	err({ code: FederationErrorCode.InvalidRequest, description });
+/**
+ * Client-side proof selection for prepared PAR. request_object signs the Request Object;
+ * private_key_jwt creates a published-key assertion; self_signed_tls_client_auth checks that the
+ * supplied base64 DER certificate appears in the resolved protocol JWKS, while the host supplies the
+ * actual TLS connection. attest_jwt_client_auth supplies an attestation/proof pair and also includes a
+ * signed Request Object. Preparation checks client/server binding and declared algorithms, without
+ * substituting for receiver-side authentication.
+ */
 export type PushedAuthorizationProof =
 	| { readonly mode: "request_object" }
 	| { readonly mode: "private_key_jwt" }
@@ -72,11 +80,15 @@ export type PushedAuthorizationProof =
 	  };
 /** Prepared POST. The host supplies the transport, including its TLS client certificate. */
 export interface PreparedPushedAuthorizationRequest {
+	/** Validated server endpoint to receive the prepared POST. */
 	readonly endpoint: string;
 	/** Complete form body, including repeated resource parameters. */
 	readonly parameters: URLSearchParams;
+	/** HTTP headers to send with the prepared form. */
 	readonly headers: Headers;
+	/** Validated server chain used to prepare the request. */
 	readonly trustChain: ValidatedTrustChain;
+	/** Signed Request Object when the chosen request method uses one. */
 	readonly requestObjectJwt?: string;
 }
 export interface PushedAuthorizationProcessingInput
@@ -95,6 +107,11 @@ export interface PushedAuthorizationProcessingInput
 		"audience" | "clientId" | "engine" | "algorithmRegistry" | "storage"
 	>;
 }
+/**
+ * Validated PAR parameters plus the selected client registration evidence and authentication deadline.
+ * Repeated resource values are preserved. The provider role can run its persistence callback before
+ * returning; the host still creates the PAR success response and stores the pushed request.
+ */
 export interface ProcessedPushedAuthorizationRequest extends ProcessedAutomaticRegistration {
 	readonly parameters: Readonly<Record<string, unknown>>;
 }
@@ -305,10 +322,10 @@ export async function processPushedAuthorizationRequest(
 		if (!operation.ok) return operation;
 		options = { ...options, ...operation.value.options };
 		const body = await runAsyncOperation(
-			() => readBodyWithLimit(request, DEFAULT_MAX_REQUEST_BODY_BYTES),
+			(signal) => readFederationRequestBody(request, DEFAULT_MAX_REQUEST_BODY_BYTES, signal),
 			options,
 		);
-		if (!body.ok) return invalid("PAR request body exceeds the size limit");
+		if (!body.ok) return invalid(body.description);
 		const form = new URLSearchParams(body.text);
 		if (
 			[...new Set(form.keys())].some(

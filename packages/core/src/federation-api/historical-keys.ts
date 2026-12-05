@@ -89,7 +89,13 @@ export function createHistoricalKeysHandler(
 }
 
 /**
- * Verify and validate a Historical Keys Response JWT.
+ * Authenticate a Historical Keys Response with the expected issuer’s Federation Entity Keys and
+ * validate its payload. Use selectHistoricalVerificationKey to check a former key for a
+ * particular signing time.
+ * @param jwt - The signed Historical Keys Response in compact JWT form.
+ * @param issuerJwks - Independently trusted verification keys for the response issuer.
+ * @param options - The expected issuer and JWT verification settings.
+ * @returns The authenticated historical key records, or a verification error.
  */
 export async function verifyHistoricalKeysResponse(
 	jwt: string,
@@ -116,6 +122,7 @@ export async function verifyHistoricalKeysResponse(
 
 const SECURITY_REVOCATION_REASONS = new Set(["compromised", "keyCompromise", "key_compromise"]);
 
+/** Time and revocation policy used to select a historical verification key. */
 export interface SelectHistoricalVerificationKeyOptions {
 	readonly kid: string;
 	readonly validAt: number;
@@ -160,6 +167,11 @@ export function selectHistoricalVerificationKey(
 	return ok(cloneData(key));
 }
 
+/**
+ * Verification and transport settings for retrieving historical federation keys. Inherited
+ * chain-operation fields have the scope described at the top of this reference; they do not start
+ * discovery or validation here.
+ */
 export interface FetchHistoricalKeysOptions extends FederationOptions, VerifyOptions {
 	clockSkewSeconds?: number;
 	clock?: Clock;

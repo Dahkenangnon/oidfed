@@ -1,3 +1,5 @@
+/** Display differences between candidate Trust Chains. */
+
 import type { TrustChain } from "@oidfed/core";
 import ReactDiffViewer from "react-diff-viewer-continued";
 import { useSettings } from "@/hooks/use-settings";

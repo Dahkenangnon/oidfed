@@ -1,3 +1,5 @@
+/** Render metadata policy fields and operators in a tree. */
+
 import { operators, type PolicyOperatorDefinition } from "@oidfed/core";
 import { OperatorBadge } from "./operator-badge";
 

@@ -78,6 +78,7 @@ import {
 } from "./assessment-cache.js";
 import { ResolveFetchBudgetExhausted, resolveActiveTrustMarks } from "./mark-disclosure.js";
 
+/** Identity, signing, trust, caching, and authentication settings for a hosted Resolve service. */
 export interface FederationResolverConfig {
 	readonly entityId: EntityId | string;
 	readonly crypto: CryptoContext;
@@ -89,6 +90,7 @@ export interface FederationResolverConfig {
 		jwt: string,
 	) => Promise<TrustMarkStatusAssessment | undefined>;
 }
+/** Configuration for composing a Resolve service into an entity host. */
 export type FederationResolverIntegration = Omit<
 	FederationResolverConfig,
 	"entityId" | "crypto" | "options"
@@ -96,6 +98,10 @@ export type FederationResolverIntegration = Omit<
 type ResolverContext = Omit<FederationResolverConfig, "entityId"> & { readonly entityId: EntityId };
 type ResolveMode = "http" | "local" | "prime";
 
+/**
+ * Subject, candidate anchors and optional entity-type filter for warming the anonymous Resolve
+ * cache.
+ */
 export interface PrimeAnonymousResolveInput {
 	readonly subject: string;
 	readonly trustAnchor: string | readonly string[];

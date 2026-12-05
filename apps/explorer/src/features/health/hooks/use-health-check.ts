@@ -1,3 +1,5 @@
+/** Load an entity’s configuration and probe its advertised endpoints. */
+
 import {
 	decodeEntityStatement,
 	fetchEntityConfiguration,

@@ -1,5 +1,6 @@
-import type { CryptoEngine, JwsAlgorithmRegistry } from "@oidfed/crypto";
 /** Comparison of complete Trust Anchor key sets from independent sources. */
+
+import type { CryptoEngine, JwsAlgorithmRegistry } from "@oidfed/crypto";
 
 import { jwkThumbprint } from "../jose/keys.js";
 import { preparePublicJwkSet } from "../jwks/public-material.js";

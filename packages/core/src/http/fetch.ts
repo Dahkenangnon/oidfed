@@ -14,6 +14,7 @@ import { safeLogger } from "../logging.js";
 import type { FederationOptions } from "../types.js";
 import { fetchFailure } from "./fetch-failure.js";
 import { validateFetchUrl } from "./fetch-url.js";
+import { createFederationRequest } from "./request.js";
 import { readResponseBody } from "./response-body.js";
 
 export interface PerformFetchOptions extends FederationOptions {
@@ -66,6 +67,15 @@ export async function performFetch(
 	url: string,
 	options: PerformFetchOptions,
 ): Promise<Result<string, FederationError>> {
+	const response = await performFetchWithHeaders(url, options);
+	return response.ok ? ok(response.value.body) : response;
+}
+
+/** Preserve response fields for protocols that deliver a nonce alongside the response body. */
+export async function performFetchWithHeaders(
+	url: string,
+	options: PerformFetchOptions,
+): Promise<Result<{ body: string; headers: Headers }, FederationError>> {
 	if (options?.offline) {
 		safeLogger(options.logger)?.warn(
 			"Supply the missing federation evidence or protocol keys for offline trust evaluation",
@@ -132,7 +142,11 @@ export async function performFetch(
 		} else {
 			const headers = new Headers(init.headers);
 			headers.set("Content-Type", MediaType.EntityStatement);
-			const request = new Request(urlValidation.value, { ...init, headers, body: statement });
+			const request = createFederationRequest(urlValidation.value, {
+				...init,
+				headers,
+				body: statement,
+			});
 			// Release callers at the deadline even when a custom transport ignores the signal.
 			const pending = fetchFn(request);
 			try {
@@ -244,7 +258,7 @@ export async function performFetch(
 				),
 			);
 		const body = await readResponseBody(response, maxResponseBytes, controller.signal);
-		return ok(body);
+		return ok({ body, headers: response.headers });
 	} catch (cause) {
 		if (
 			controller.signal.aborted ||

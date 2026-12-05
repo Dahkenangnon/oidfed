@@ -250,8 +250,7 @@ export default function Lesson14() {
 					Wallet Architectures Draft 06
 				</a>{" "}
 				describes how a wallet can evaluate a Verifier Attestation and check that a presentation
-				request is signed with the attested key. OidFed v3 targets{" "}
-				<a href="https://openid.net/specs/openid-federation-wallet-1_0-05.html">Draft 05</a>.
+				request is signed with the attested key.
 			</p>
 
 			<Tabs defaultValue="healthcare">

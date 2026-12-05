@@ -1,3 +1,5 @@
+/** Choose a Trust Chain from discovery results. */
+
 import { Badge, Button } from "@oidfed/ui";
 import { ArrowDown, ArrowUp, Star } from "lucide-react";
 

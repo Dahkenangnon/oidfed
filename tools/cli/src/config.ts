@@ -1,3 +1,5 @@
+/** Load and validate CLI settings, including trust anchors and discovery limits. */
+
 import { readFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { join } from "node:path";

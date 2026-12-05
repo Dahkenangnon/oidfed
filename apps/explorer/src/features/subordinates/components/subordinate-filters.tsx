@@ -1,3 +1,5 @@
+/** Edit the filters sent to a Subordinate Listing endpoint. */
+
 import { Button, Checkbox, Input, Label } from "@oidfed/ui";
 import { useCallback, useState } from "react";
 import type { SubordinateFilters } from "../hooks/use-subordinate-list";

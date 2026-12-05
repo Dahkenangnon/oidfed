@@ -1,3 +1,5 @@
+/** Export federation topology graphs as Mermaid or Graphviz DOT. */
+
 import type { GraphEdge, GraphNode } from "@/features/topology/types";
 
 function shortLabel(entityId: string): string {

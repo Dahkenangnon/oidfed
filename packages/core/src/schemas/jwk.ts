@@ -1,11 +1,17 @@
-import { assertPublicJwk, DEFAULT_JWS_REGISTRY, type JwsAlgorithmRegistry } from "@oidfed/crypto";
 /** Structural schemas for public JSON Web Keys and federation JWK Sets. */
+
+import { assertPublicJwk, DEFAULT_JWS_REGISTRY, type JwsAlgorithmRegistry } from "@oidfed/crypto";
 
 import { z } from "zod";
 import { validateJwkSetUseRequirement } from "../jwks/use-requirement.js";
 
 const PRIVATE_KEY_FIELDS = ["d", "p", "q", "dp", "dq", "qi", "oth", "k"] as const;
 
+/**
+ * Parse public JWK fields and preserve extensions and unsupported key types for later selection. Known
+ * private-key parameters are rejected. Parsing does not prove key material is complete, usable,
+ * trusted, or supported by the active cryptographic backend.
+ */
 export const JWKSchema = z
 	.looseObject({
 		// RFC 7517 §5: received sets may include key types this implementation cannot use.
@@ -55,7 +61,9 @@ export const JWKSetSchema = MetadataJWKSetSchema.extend({
 		{ message: "Every JWK kid MUST be unique within the set", path: ["keys"] },
 	);
 
+/** A JSON Web Key, including its algorithm and intended-use metadata where supplied. */
 export type JWK = import("@oidfed/crypto").Jwk;
+/** A set of public federation signing keys. */
 export type JWKSet = { readonly keys: readonly JWK[] };
 
 /** Options for validating protocol metadata containing inline JWK Sets. */

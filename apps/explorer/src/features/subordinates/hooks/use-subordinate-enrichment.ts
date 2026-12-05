@@ -1,3 +1,5 @@
+/** Load additional entity details for a subordinate listing. */
+
 import { decodeEntityStatement, fetchEntityConfiguration, validateEntityId } from "@oidfed/core";
 import { useEffect, useState } from "react";
 import { useSettings } from "@/hooks/use-settings";

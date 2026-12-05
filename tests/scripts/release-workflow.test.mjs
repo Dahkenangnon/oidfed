@@ -25,8 +25,8 @@ function ciApi({ failure, pending = false, foreign = false, missing } = {}) {
 		...Object.values(ci.jobs)
 			.map((j) => j.name)
 			.filter((name) => !name.startsWith("Apps ")),
-		"Scoped source, dependencies, and artifacts",
-		"CodeQL security-extended (six packages)",
+		security.jobs.checks.name,
+		security.jobs.codeql.name,
 	];
 	return async (path) =>
 		path.includes("/jobs?")
@@ -57,7 +57,7 @@ test("release CI gate is exact-commit and rejects failed, foreign or incomplete 
 	assert.equal(await checkSourceCi(SHA, ciApi()), true);
 	assert.equal(await checkSourceCi(SHA, ciApi({ pending: true })), false);
 	await assert.rejects(
-		checkSourceCi(SHA, ciApi({ failure: "CodeQL security-extended (six packages)" })),
+		checkSourceCi(SHA, ciApi({ failure: "CodeQL scan (SDK packages)" })),
 		/blocked/,
 	);
 	await assert.rejects(checkSourceCi(SHA, ciApi({ foreign: true })), /Missing/);
@@ -68,14 +68,14 @@ test("release CI gate is exact-commit and rejects failed, foreign or incomplete 
 });
 
 test("publication requires the exact source storage job", async () => {
-	const name = "Storage contract (memory and PostgreSQL)";
+	const name = "Storage contracts (memory and PostgreSQL)";
 	await assert.rejects(checkSourceCi(SHA, ciApi({ failure: name })), /Release blocked.*Storage contract/);
 	await assert.rejects(checkSourceCi(SHA, ciApi({ missing: name })), /Missing required CI jobs.*Storage contract/);
 	assert.equal(await checkSourceCi(SHA, ciApi({ pending: true })), false);
 });
 
 test("completed CI runs identify missing required jobs without waiting", async () => {
-	const missing = "Scoped source, dependencies, and artifacts";
+	const missing = "Package security checks";
 	await assert.rejects(
 		waitForSourceCi(SHA, {
 			api: ciApi({ missing }),
@@ -86,7 +86,7 @@ test("completed CI runs identify missing required jobs without waiting", async (
 });
 
 test("CI timeouts distinguish missing jobs from pending jobs and allow jobs to appear", async () => {
-	const missing = "Scoped source, dependencies, and artifacts";
+	const missing = "Package security checks";
 	await assert.rejects(
 		waitForSourceCi(SHA, {
 			api: ciApi({ pending: true, missing }),
@@ -96,7 +96,7 @@ test("CI timeouts distinguish missing jobs from pending jobs and allow jobs to a
 		(error) =>
 			error.message.includes(`Missing jobs: security.yml run 1: ${missing}`) &&
 			error.message.includes("Pending jobs:") &&
-			error.message.includes("ci.yml run 1: Node"),
+			error.message.includes("ci.yml run 1: SDK tests (Node.js)"),
 	);
 	let ready = false;
 	await waitForSourceCi(SHA, {
@@ -263,7 +263,7 @@ test("workflow preserves permission boundaries and triggers releases on main", (
 	assert.equal(document.jobs.publish.concurrency.queue, "max");
 	assert.equal(document.jobs.publish.concurrency["cancel-in-progress"], false);
 	assert.equal(document.jobs.publish.environment, "npm");
-	assert.equal(security.jobs.codeql.name, "CodeQL security-extended (six packages)");
+	assert.equal(security.jobs.codeql.name, "CodeQL scan (SDK packages)");
 	assert.ok(
 		security.jobs.checks.steps.some((step) => step.run?.includes("--filter @oidfed/crypto build")),
 	);

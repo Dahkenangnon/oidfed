@@ -1,3 +1,5 @@
+/** Organize Explorer tools and external resources in the navigation sidebar. */
+
 import {
 	GitHubIcon,
 	Menu,

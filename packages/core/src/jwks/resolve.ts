@@ -25,8 +25,10 @@ import { fetchJwkSet } from "./jwks-uri.js";
 import { fetchSignedJwkSet } from "./signed-jwks-uri.js";
 import { validateJwkSetUseRequirement } from "./use-requirement.js";
 
+/** The metadata key source selected during protocol-key resolution. */
 export type EntityKeysSource = "jwks" | "jwks_uri" | "signed_jwks_uri";
 
+/** Key-source selection, fallback, verification, and transport settings. */
 export interface ResolveEntityKeysOptions extends FederationOptions, VerifySignedJwkSetOptions {
 	clockSkewSeconds?: number;
 	clock?: Clock;
@@ -34,12 +36,21 @@ export interface ResolveEntityKeysOptions extends FederationOptions, VerifySigne
 	allowFallback?: boolean;
 }
 
+/** Protocol keys together with the source from which they were resolved. */
 export interface ResolvedEntityKeys {
 	keys: JWK[];
 	source: EntityKeysSource;
 }
 
-/** Resolve an entity's public keys from its entity-type metadata. */
+/**
+ * Resolve an entity’s protocol keys from its effective metadata. Try signed_jwks_uri first, then
+ * inline jwks, then jwks_uri.
+ * @param entityMetadata - Effective metadata containing the entity’s protocol keys or their location.
+ * @param federationEntityKeys - Trusted public keys used to verify a signed JWK Set.
+ * @param options - Supply the expected signer and key owner. Enable allowFallback to try another
+ * source after an availability failure.
+ * @returns Public keys with the source that supplied them, or the resolution error.
+ */
 export async function resolveEntityKeys(
 	entityMetadata: Record<string, unknown>,
 	federationEntityKeys: JWKSet,

@@ -1,3 +1,5 @@
+/** Display the Superiors named in an entity’s authority hints. */
+
 import { Card, CardContent, CardHeader, CardTitle } from "@oidfed/ui";
 import { ArrowUpRight } from "lucide-react";
 import { EntityLink } from "@/components/shared/entity-link";

@@ -18,6 +18,10 @@ const httpsUrlNoFragment = z.url().refine(
 	{ message: "URL must use https scheme and must not contain a fragment" },
 );
 
+/**
+ * Validates the `FederationEntityMetadata` data shape. Use `safeParse` to receive a success/error
+ * result, or `parse` when a thrown validation error is appropriate.
+ */
 export const FederationEntityMetadataSchema = z.looseObject({
 	federation_fetch_endpoint: httpsUrlNoFragment.optional(),
 	federation_list_endpoint: httpsUrlNoFragment.optional(),
@@ -88,6 +92,7 @@ export const FederationMetadataValuesSchema = z
 		oauth_resource: z.record(z.string(), z.unknown()).optional(),
 		openid_wallet_provider: z.record(z.string(), z.unknown()).optional(),
 		openid_credential_issuer: z.record(z.string(), z.unknown()).optional(),
+		openid_credential_verifier_provider: z.record(z.string(), z.unknown()).optional(),
 		openid_credential_verifier: z.record(z.string(), z.unknown()).optional(),
 	})
 	.superRefine((metadata, ctx) => {
@@ -103,6 +108,10 @@ export const FederationMetadataValuesSchema = z
 		}
 	});
 
+/**
+ * Validates the `FederationMetadata` data shape. Use `safeParse` to receive a success/error result, or
+ * `parse` when a thrown validation error is appropriate.
+ */
 export const FederationMetadataSchema = FederationMetadataValuesSchema.superRefine(
 	(metadata, ctx) => {
 		if (Object.keys(metadata).length === 0) {
@@ -114,21 +123,28 @@ export const FederationMetadataSchema = FederationMetadataValuesSchema.superRefi
 	},
 );
 
+/** Federation endpoints, authentication methods, and informational metadata published by an entity. */
 export type FederationEntityMetadata = z.infer<typeof FederationEntityMetadataSchema>;
 /** Federation-layer RP metadata (loose record). For typed OIDC fields, use `@oidfed/oidc`. */
 type OpenIDRelyingPartyMetadata = Record<string, unknown>;
 /** Federation-layer OP metadata (loose record). For typed OIDC fields, use `@oidfed/oidc`. */
 type OpenIDProviderMetadata = Record<string, unknown>;
+/** Metadata blocks indexed by Entity Type Identifier. */
 export type FederationMetadata = z.infer<typeof FederationMetadataSchema>;
 
-/** Federation §5.1 allows framework-defined entity type identifiers. */
+/**
+ * List the identifiers of defined entity-type metadata blocks, including framework-defined types
+ * (OpenID Federation §5.1). This inspects block presence only.
+ */
 export function getEntityTypes(metadata: FederationMetadata): ReadonlyArray<EntityTypeIdentifier> {
 	return Object.keys(metadata).filter((type) => metadata[type] !== undefined);
 }
 
+/** Metadata indexed by Entity Type Identifier. */
 export type EntityTypeMetadataMap = {
 	readonly [EntityType.OpenIDWalletProvider]: Record<string, unknown>;
 	readonly [EntityType.OpenIDCredentialIssuer]: Record<string, unknown>;
+	readonly [EntityType.OpenIDCredentialVerifierProvider]: Record<string, unknown>;
 	readonly [EntityType.OpenIDCredentialVerifier]: Record<string, unknown>;
 	readonly [EntityType.FederationEntity]: FederationEntityMetadata;
 	readonly [EntityType.OpenIDRelyingParty]: OpenIDRelyingPartyMetadata;

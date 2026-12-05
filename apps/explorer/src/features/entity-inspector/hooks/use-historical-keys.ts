@@ -1,3 +1,5 @@
+/** Load an inspected entity’s historical key response. */
+
 import type { HistoricalKeyEntry, JWKSet } from "@oidfed/core";
 import { verifyHistoricalKeysResponse } from "@oidfed/core";
 import { useCallback, useRef, useState } from "react";

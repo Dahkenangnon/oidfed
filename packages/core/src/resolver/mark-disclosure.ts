@@ -30,11 +30,19 @@ const MAX_RESOLVE_TRUST_MARK_CANDIDATES = 100;
 /** A Resolve network request was declined before it reached the transport. */
 export class ResolveFetchBudgetExhausted extends Error {}
 
+/**
+ * Limits on candidate count and bytes applied before Resolve verifies Trust Marks proposed by the
+ * host.
+ */
 export interface ResolveTrustMarkCandidateLimits {
 	readonly maxCandidates: number;
 	readonly maxBytes: number;
 }
 
+/**
+ * Evidence and remaining resources supplied to the host when choosing Trust Mark JWTs for a
+ * Resolve response.
+ */
 export interface ResolveTrustMarkCandidateInput {
 	readonly caller: string | undefined;
 	readonly subject: EntityId;
@@ -54,9 +62,17 @@ export interface ResolveTrustMarkCandidateInput {
 	readonly signal: AbortSignal;
 }
 
+/**
+ * Choose candidate Trust Mark JWTs for this caller, subject and anchor. Resolve checks the
+ * candidates before disclosure.
+ */
 export type ResolveTrustMarkCandidates = (
 	input: Readonly<ResolveTrustMarkCandidateInput>,
 ) => readonly string[] | Promise<readonly string[]>;
+/**
+ * Maximum age in seconds of issuer status evidence for a given Trust Mark type. Returning
+ * undefined adds no age limit from this policy.
+ */
 export type ResolveTrustMarkStatusMaxAge = (trustMarkType: string) => number | undefined;
 
 interface ResolveMarkContext {

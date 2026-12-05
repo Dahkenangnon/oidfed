@@ -1,3 +1,5 @@
+/** Render structured JSON as an expandable tree. */
+
 import JsonView from "@uiw/react-json-view";
 import { darkTheme } from "@uiw/react-json-view/dark";
 import { lightTheme } from "@uiw/react-json-view/light";

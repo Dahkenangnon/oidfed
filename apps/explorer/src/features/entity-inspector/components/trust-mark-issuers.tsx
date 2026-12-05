@@ -1,3 +1,5 @@
+/** Display an entity’s Trust Mark issuer declarations. */
+
 import {
 	Badge,
 	Card,

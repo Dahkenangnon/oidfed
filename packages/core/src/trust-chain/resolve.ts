@@ -23,6 +23,7 @@ import { authorityMetadataErrors } from "./authority-metadata.js";
 import { fetchEntityConfiguration, fetchSubordinateStatement } from "./fetch.js";
 import { calculateChainExpiration, validateEntityConfigurationPublication } from "./validate.js";
 
+/** Inputs and limits for discovering candidate trust chains. */
 export interface ResolveTrustChainsOptions extends FederationOptions {
 	/** Start with this signed EC; its hints are traversed without fetching or caching a replacement. */
 	readonly entityConfigurationJwt?: string;

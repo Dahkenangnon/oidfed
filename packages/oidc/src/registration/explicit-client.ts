@@ -55,6 +55,12 @@ export interface ExplicitRegistrationConfig {
 	readonly includePeerTrustChain?: boolean;
 }
 
+/**
+ * Verified provider registration response, selected client metadata, and credentials when returned.
+ * expiresAt bounds the signed response and trustChainExpiresAt bounds the provider evidence; use the
+ * registration only until the earlier deadline. Registration persistence and any later renewal are host
+ * responsibilities.
+ */
 export interface ExplicitRegistrationResult {
 	readonly registrationStatement: ParsedEntityStatement;
 	readonly clientId: string;

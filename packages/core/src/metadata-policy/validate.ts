@@ -1,5 +1,7 @@
-import { cloneData } from "../data-copy.js";
 /** Metadata policy declaration checks and protected operator-combination validation. */
+
+// biome-ignore assist/source/organizeImports: Preserve dependency evaluation order.
+import { cloneData } from "../data-copy.js";
 
 import { callSynchronous, freezeSnapshot, isJsonData, isObject } from "../callbacks.js";
 import { InternalErrorCode } from "../constants.js";

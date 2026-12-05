@@ -10,5 +10,4 @@ set -e
   --outfile=tests/tap/.build/run-browser.js \
   tests/tap/run-browser.ts
 
-: "${BROWSER:=chromium}"
-npx playwright test --project="$BROWSER"
+pnpm exec playwright test --workers=1

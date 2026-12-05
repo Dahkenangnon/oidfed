@@ -1,4 +1,4 @@
-import { createHighlighterCoreSync } from "shiki/core";
+import { createHighlighterCoreSync, type DecorationItem } from "shiki/core";
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript";
 import bash from "shiki/langs/bash.mjs";
 import json from "shiki/langs/json.mjs";
@@ -17,12 +17,18 @@ const highlighter = createHighlighterCoreSync({
 const languages = new Set(highlighter.getLoadedLanguages());
 
 /** Empty output asks MarkdownIt to render an escaped plaintext block. */
-export function highlightCode(code: string, language: string, label?: string): string {
+export function highlightCode(
+	code: string,
+	language: string,
+	label?: string,
+	decorations: DecorationItem[] = [],
+): string {
 	if (!languages.has(language)) return "";
 	return highlighter.codeToHtml(code.replace(/\n$/, ""), {
 		lang: language,
 		themes: { light: "github-light", dark: "github-dark-dimmed" },
 		defaultColor: false,
+		decorations,
 		transformers: [
 			{
 				pre(node) {

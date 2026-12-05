@@ -1,3 +1,5 @@
+/** Display differences between sets of federation metadata. */
+
 import ReactDiffViewer from "react-diff-viewer-continued";
 import { useSettings } from "@/hooks/use-settings";
 

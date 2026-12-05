@@ -1,3 +1,5 @@
+/** Display progress toward completion with a track and indicator. */
+
 "use client";
 
 import { Progress as ProgressPrimitive } from "@base-ui/react/progress";

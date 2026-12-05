@@ -1,3 +1,5 @@
+/** Arrange the statements in a Trust Chain as a timeline. */
+
 import type { ValidatedTrustChain, ValidationError } from "@oidfed/core";
 import { ChainStep } from "./chain-step";
 

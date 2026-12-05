@@ -1,3 +1,5 @@
+/** Group toggle controls with shared selection state and styling. */
+
 "use client";
 
 import type { Toggle as TogglePrimitive } from "@base-ui/react/toggle";

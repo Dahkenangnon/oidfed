@@ -1,3 +1,5 @@
+/** Retrieve and filter an authority’s subordinate listing. */
+
 import { decodeEntityStatement, fetchEntityConfiguration, validateEntityId } from "@oidfed/core";
 import { useCallback, useEffect, useState } from "react";
 import { useSettings } from "@/hooks/use-settings";

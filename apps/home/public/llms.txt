@@ -8,11 +8,11 @@
 - [TypeScript quickstart](https://oidfed.com/#quickstart): Create a Trust Anchor, an Intermediate, or a Leaf. A fourth example composes an OIDC Relying Party and a wallet Credential Verifier on one Leaf.
 - [Choose a federation host](https://oidfed.com/docs/features/1.1.entity-roles): Create a host, attach protocol roles, and enroll participants with their immediate superior.
 - [OIDC and OAuth workflows](https://oidfed.com/docs/features/15.oidc-and-oauth): OpenID Providers and Relying Parties, OAuth clients, authorization servers, and protected resources. Use automatic or explicit client registration with your protocol engine.
-- [Wallet workflows](https://oidfed.com/docs/features/16.wallet): Wallet Providers, Credential Issuers, and Credential Verifiers. Establish trust, verify Wallet Attestations, and prepare or check presentation requests with the application's credential engine.
+- [Wallet workflows](https://oidfed.com/docs/features/16.wallet): Discover issuers, authenticate a wallet for issuance, and validate a request from an organization or an attested terminal.
 
 Construct federation hosts with `TrustAnchor.create()`, `Intermediate.create()`, or `Leaf.create()`. Attach roles in `roles`, serve federation routes with the host's `handleRequest(Request)`, and use Core directly when you only need trust discovery and verification. Your application provides HTTPS serving, crypto, signing custody, storage, and its OIDC, OAuth or wallet protocol engine.
 
-OidFed implements [OpenID Federation 1.1](https://openid.net/specs/openid-federation-1_1-final.html) and the [OpenID Connect 1.1 profile](https://openid.net/specs/openid-federation-connect-1_1-final.html). The six libraries use Web APIs and share a test suite across Node.js, Deno, Bun, workerd, Electron, and Chromium.
+OidFed implements [OpenID Federation 1.1](https://openid.net/specs/openid-federation-1_1-final.html) and the [OpenID Connect 1.1 profile](https://openid.net/specs/openid-federation-connect-1_1-final.html). The six libraries use Web APIs and share a test suite across Node.js, Deno, Bun, workerd, Electron, Chromium, Firefox, and WebKit.
 
 ## Packages
 
@@ -21,7 +21,7 @@ OidFed implements [OpenID Federation 1.1](https://openid.net/specs/openid-federa
 - [@oidfed/authority](https://oidfed.com/docs/api/authority): Trust Anchor and Intermediate Authority operations: subordinate management, statement issuance, and federation endpoint handlers, including fetch, list, resolve, Extended Listing, Subordinate Events, and Entity Collection.
 - [@oidfed/leaf](https://oidfed.com/docs/api/leaf): Leaf Entity toolkit — Entity Configuration serving, authority discovery, and trust chain participation for any entity at the edge of a federation (typically RPs or OPs that don't issue subordinate statements).
 - [@oidfed/oidc](https://oidfed.com/docs/api/oidc): OpenID Connect and OAuth 2.0 federation flows — automatic and explicit client registration, Request Object validation, and typed RP/OP metadata processing as defined in OpenID Federation 1.0 §12.
-- [@oidfed/wallet](https://oidfed.com/docs/api/wallet): Wallet Provider, Credential Issuer, and Credential Verifier roles, federation trust checks, JWT Wallet Attestations, and protocol-engine integrations.
+- [@oidfed/wallet](https://oidfed.com/docs/api/wallet): Wallet Provider, Credential Verifier Provider, Credential Issuer and Credential Verifier roles. Wallet and verifier instances use standalone clients.
 
 ## Tools
 
@@ -36,8 +36,8 @@ OidFed implements [OpenID Federation 1.1](https://openid.net/specs/openid-federa
 ## Documentation
 
 - [Trust Journal](https://oidfed.com/trust-journal) collects standards updates, guides, deployment reports, and related digital trust resources.
-- [v3 Migration](https://oidfed.com/docs/api/migration-v3) covers dependency, crypto, storage, and public API changes.
-- [React Native Compatibility](https://oidfed.com/docs/api/react-native) covers Metro, URL parsing, and streaming HTTP setup for mobile apps using Core or Wallet.
+- [v3 Migration](https://oidfed.com/docs/features/11.9.migration-v3) covers dependency, crypto, storage, and public API changes.
+- [React Native Compatibility](https://oidfed.com/docs/features/11.10.react-native) covers Metro, URL parsing, and streaming HTTP setup for mobile apps using Core or Wallet.
 - [Wiring Guide](https://oidfed.com/docs/features/11.5.http-wiring): End-to-end integration with Express.js and `panva/node-oidc-provider`. Worked eduGAIN-topology example covering Trust Anchor, Intermediate, OP, and RP.
 - [Storage Guide](https://oidfed.com/docs/features/11.6.storage-adapters): Configure one storage adapter for subordinate records, events, Trust Marks, collection snapshots, replay protection, and caching.
 - [SECURITY](https://github.com/Dahkenangnon/oidfed/blob/main/SECURITY.md): Vulnerability disclosure policy.
@@ -49,7 +49,7 @@ OidFed implements [OpenID Federation 1.1](https://openid.net/specs/openid-federa
 - [Extended Subordinate Listing 1.0](https://openid.net/specs/openid-federation-extended-listing-1_0-ID1.html) *(Implementer’s Draft 1)* adds paginated listings, audit timestamps, and selected Subordinate Statement claims. OidFed provides server, client, and CLI support.
 - [Subordinate Events 1.0](https://openid.net/specs/openid-federation-subordinate-events-1_0-ID1.html) *(Implementer’s Draft 1)* defines signed authority histories. OidFed supports transactional event recording and verified retrieval.
 - [Entity Collection Endpoint 1.0](https://openid.net/specs/openid-federation-entity-collection-1_0-01.html) *(Draft 01 implemented)* covers filterable discovery of direct and indirect subordinates. [Draft 02](https://openid.net/specs/openid-federation-entity-collection-1_0-02.html) is a separate standards update.
-- [Wallet Architectures 1.0](https://openid.net/specs/openid-federation-wallet-1_0-05.html) *(Draft 05 implemented)* covers federation trust for Wallet Providers, Credential Issuers, and Credential Verifiers. Applications supply their OpenID4VCI and OpenID4VP engines. [Draft 06](https://openid.net/specs/openid-federation-wallet-1_0-06.html) adds federation processing for Verifier Attestations.
+- [Wallet Architectures draft 06](https://openid.net/specs/openid-federation-wallet-1_0-06.html) provides experimental federation support for wallet and verifier providers, credential issuers and verifiers. Applications supply the OpenID4VCI and OpenID4VP protocol engines.
 - [ACME with OpenID Federation 1.0](https://datatracker.ietf.org/doc/draft-ietf-acme-openid-federation/) *(Expired Internet-Draft)* proposed using federation to establish trust in certificate issuance.
 
 ## Federation Operator Notes

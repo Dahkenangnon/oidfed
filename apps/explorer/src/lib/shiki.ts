@@ -1,3 +1,5 @@
+/** Share the syntax highlighter used for Explorer code blocks. */
+
 import type { createHighlighter } from "shiki";
 
 type Highlighter = Awaited<ReturnType<typeof createHighlighter>>;

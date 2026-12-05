@@ -15,6 +15,10 @@ import type { CacheStore } from "../storage/contracts.js";
 import { isStoredTrustMarkEligible } from "../storage/trust-mark-eligibility.js";
 import { type EntityId, type FederationOptions, nowSeconds } from "../types.js";
 
+/**
+ * Request context used by the host to partition reusable Resolve assessments by caller and
+ * policy.
+ */
 export interface ResolveCacheScopeInput {
 	readonly caller: string | undefined;
 	readonly subject: EntityId;
@@ -23,6 +27,10 @@ export interface ResolveCacheScopeInput {
 	readonly signal: AbortSignal;
 }
 
+/**
+ * Identify a shared Resolve cache by namespace and policy revision. Change the revision when old
+ * assessments must no longer be reused.
+ */
 export interface ResolverCacheOptions {
 	readonly namespace: string;
 	readonly policyRevision: string;

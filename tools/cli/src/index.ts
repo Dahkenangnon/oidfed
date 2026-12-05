@@ -1,3 +1,5 @@
+/** Register federation commands and dispatch CLI arguments with shared configuration and output. */
+
 import { readFile } from "node:fs/promises";
 import { Command } from "commander";
 import pkg from "../package.json" with { type: "json" };

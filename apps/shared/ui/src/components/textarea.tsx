@@ -1,3 +1,5 @@
+/** Render the shared multiline text input. */
+
 "use client";
 
 import { Field as FieldPrimitive } from "@base-ui/react/field";

@@ -1,5 +1,7 @@
-import { cloneData } from "../data-copy.js";
 /** Application-controlled chain selection without exposing authenticated evidence to mutation. */
+
+// biome-ignore assist/source/organizeImports: Preserve dependency evaluation order.
+import { cloneData } from "../data-copy.js";
 
 import { callSynchronous, freezeSnapshot } from "../callbacks.js";
 import { InternalErrorCode } from "../constants.js";

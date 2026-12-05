@@ -3,6 +3,10 @@
 import { z } from "zod";
 import { EntityIdSchema } from "./entity-id.js";
 
+/**
+ * Standard subordinate lifecycle event names. Extension events use the extension-preserving event
+ * schema.
+ */
 export const SubordinateEventType = {
 	Registration: "registration",
 	Revocation: "revocation",
@@ -12,6 +16,10 @@ export const SubordinateEventType = {
 	JwksUpdate: "jwks_update",
 } as const;
 
+/**
+ * Validates the `SubordinateEvent` data shape. Use `safeParse` to receive a success/error result, or
+ * `parse` when a thrown validation error is appropriate.
+ */
 export const SubordinateEventSchema = z.looseObject({
 	iat: z.number(),
 	// Draft 01 §2.3.3 also permits operator-defined event names.
@@ -20,6 +28,10 @@ export const SubordinateEventSchema = z.looseObject({
 	information_uri: z.url().optional(),
 });
 
+/**
+ * Validates the `SubordinateEventsResponse` data shape. Use `safeParse` to receive a success/error
+ * result, or `parse` when a thrown validation error is appropriate.
+ */
 export const SubordinateEventsResponseSchema = z.looseObject({
 	iss: EntityIdSchema,
 	sub: EntityIdSchema,
@@ -28,5 +40,7 @@ export const SubordinateEventsResponseSchema = z.looseObject({
 	federation_registration_events: z.array(SubordinateEventSchema),
 });
 
+/** A recorded subordinate lifecycle event and any associated extension data. */
 export type SubordinateEvent = z.infer<typeof SubordinateEventSchema>;
+/** Claims and event history carried in a signed Subordinate Events response. */
 export type SubordinateEventsResponse = z.infer<typeof SubordinateEventsResponseSchema>;

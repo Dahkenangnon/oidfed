@@ -1,3 +1,5 @@
+/** Define cryptographic algorithms, engine and signer contracts, keyrings and key history. */
+
 /** Supported asymmetric JWS identifiers. EdDSA is the legacy Ed25519 identifier here. */
 export type BuiltinJwsAlgorithm =
 	| "ES256"
@@ -139,6 +141,10 @@ export const FEDERATION_ARTIFACTS = Object.freeze([
 	"client-assertion",
 	"explicit-registration-response",
 ] as const);
+/**
+ * Purpose of a federation signing operation, used to select a key binding and restrict the
+ * algorithms permitted for that artifact. See {@link FEDERATION_ARTIFACTS} for the supported values.
+ */
 export type FederationArtifact = (typeof FEDERATION_ARTIFACTS)[number];
 
 /** Framework-neutral facts a custom keyring may use when selecting a signer. */

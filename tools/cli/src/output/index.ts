@@ -1,3 +1,5 @@
+/** Define the command output interface and select a formatter. */
+
 export interface OutputFormatter {
 	format(data: unknown): string;
 }

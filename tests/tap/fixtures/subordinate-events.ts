@@ -1,3 +1,4 @@
+import { createFederationRequest } from "@oidfed/core";
 import { Intermediate, TrustAnchor } from "../../../packages/authority/src/index.js";
 import { entityId, type HttpClient } from "../../../packages/core/src/index.js";
 import { memoryStorage } from "../../storage-fixtures.js";
@@ -55,7 +56,7 @@ export async function fixture(intermediate = false, authenticated = false) {
 		metadata: { openid_relying_party: { organization_name: "Client" } },
 	};
 	const httpClient: HttpClient = async (input, init) =>
-		authority.handleRequest(new Request(String(input), init));
+		authority.handleRequest(createFederationRequest(String(input), init));
 	const options = { issuer, issuerJwks: { keys: [key.publicKey] }, clock, httpClient };
 	return {
 		authority,

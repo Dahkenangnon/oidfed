@@ -182,7 +182,7 @@ layout and make sure the comments describe the code accurately.
 
 `pnpm typecheck` also checks TAP, E2E, storage contract and conformance tests, and scripts. Use `pnpm typecheck:contracts` to check the storage contract project by itself. `pnpm lint` uses the root Biome configuration. `pnpm test:e2e` runs the HTTPS federation scenarios.
 
-For the full TAP suite, install Bun and Deno and run `pnpm exec playwright install chromium`. On Linux, use `pnpm exec playwright install --with-deps chromium` to install system dependencies too. Electron needs a display. On a headless Linux host, install Xvfb and run `xvfb-run --auto-servernum pnpm test`.
+For the full TAP suite, install Bun and Deno and run `pnpm exec playwright install chromium firefox webkit`. On Linux, use `pnpm exec playwright install --with-deps chromium firefox webkit` to install system dependencies too. Electron needs a display. On a headless Linux host, install Xvfb and run `xvfb-run --auto-servernum pnpm test`.
 
 For E2E tests, install [mkcert](https://github.com/FiloSottile/mkcert#installation) and run `pnpm setup:e2e` to create the local HTTPS certificates before running `pnpm test:e2e`.
 
@@ -201,13 +201,15 @@ configuration changes, run the affected conformance profile.
 | Security tooling (`pnpm security:test`) | Node test runner | `tests/scripts/security/` |
 | E2E | Vitest | `tests/e2e/` (requires `pnpm setup:e2e` first) |
 
-The six libraries are framework-agnostic. Their unit tests use the same TAP suite across Node, Bun, Deno, workerd, Electron, and browsers.
+Each library has one TAP entry point in `tests/tap/packages/<package>.ts`. Register its focused suites from the adjacent `<package>/` folder. Put tests of interactions between packages in `tests/tap/integration/` and register them in `tests/tap/run.ts`. Using a shared fixture alone does not make a test an integration test.
+
+The same TAP suite runs on Node, Bun, Deno, workerd (with and without Node.js compatibility), Electron, Chromium, Firefox and WebKit.
 
 ```bash
-pnpm test                    # published surface: 6 TAP runtimes + tools
+pnpm test                    # full TAP matrix and tool tests
 pnpm quick:test              # fast published-surface check: Node TAP + tools
-pnpm test:apps               # application tests (currently Explorer)
-pnpm test:tap                # all 6 TAP runtimes
+pnpm test:apps               # applications with test scripts
+pnpm test:tap                # full runtime and browser matrix
 pnpm test:tap:bun            # one runtime (debug aid) — same for deno/workerd/electron/browser
 pnpm test:coverage           # c8 coverage with per-package thresholds
 pnpm test:e2e                # e2e suite (Node only)
@@ -241,3 +243,10 @@ Use the logger option for diagnostic messages. Reject invalid input through the 
 When you change an exported API, update its reference, examples, and feature guide. If a default or data ownership rule changes, update the operator guidance too. Check the wording against the source and run the examples when practical.
 
 In the review summary, explain what changes for the caller and list the checks you ran, including any limits on verification. Keep temporary investigation material out of commits, and include documentation when it is ready for publication.
+
+
+### API documentation
+
+Document public contracts at their TypeScript declarations. Describe defaults, units, failure behavior and the evidence a successful call establishes. Put runnable examples in a fenced TypeScript block under `@example`. Use a feature guide for multi-step workflows, then link the guide and its primary API to each other.
+
+Run `pnpm docs:api` to regenerate all six package references. The home app generates these pages before development, tests and production builds. Release verification checks documented exports and examples against the packed packages. Generated Markdown in `docs/.api-reference/` is disposable. Every page under `/docs/api`, including the index, comes from TypeDoc. Put actor selection, migration notes and deployment recipes in `docs/features/`.

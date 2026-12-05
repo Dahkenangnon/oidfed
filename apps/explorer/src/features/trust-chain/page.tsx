@@ -1,3 +1,5 @@
+/** Coordinate Trust Chain discovery, validation and inspection. */
+
 import type { TrustChain } from "@oidfed/core";
 import { Badge, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from "@oidfed/ui";
 import { CheckCircle, Link, XCircle } from "lucide-react";

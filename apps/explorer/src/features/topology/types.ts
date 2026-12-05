@@ -1,3 +1,5 @@
+/** Define graph nodes, edges, traversal progress and layout options. */
+
 export interface TopologyNodeData {
 	entityId: string;
 	entityTypes: string[];

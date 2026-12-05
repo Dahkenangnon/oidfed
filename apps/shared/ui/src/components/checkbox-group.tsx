@@ -1,3 +1,5 @@
+/** Group related checkbox selections under a shared control. */
+
 "use client";
 
 import { CheckboxGroup as CheckboxGroupPrimitive } from "@base-ui/react/checkbox-group";

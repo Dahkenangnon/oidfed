@@ -1,13 +1,24 @@
+/** Signed wallet presentation-request creation and prepared verifier-trust validation. */
+
+// biome-ignore assist/source/organizeImports: Preserve dependency evaluation order.
 import { cloneData } from "@oidfed/core";
 import type { KeyringEntry } from "@oidfed/crypto";
 import { utf8Decode } from "@oidfed/crypto";
-/** Signed wallet presentation-request creation and prepared verifier-trust validation. */
+import {
+	type DcApiJws,
+	inspectDcApiRequest,
+	type SignedDcApiRequest,
+	validOrigins,
+} from "./dc-api.js";
 
 import {
 	completeTrustChainValidation,
 	DEFAULT_CLOCK_SKEW_SECONDS,
 	decodeApplicationJwt,
+	err,
+	FederationErrorCode,
 	invokeVerificationPolicy,
+	isValidEntityId,
 	type JWKSet,
 	matchesJwtType,
 	nowSeconds,
@@ -35,6 +46,8 @@ import {
 import {
 	failure,
 	operationExhausted,
+	operationOptions,
+	type PathResult,
 	prepareVerifier,
 	prepareVerifierCandidates,
 	protocolKeys,
@@ -43,28 +56,61 @@ import {
 	type WalletTrustOptions,
 } from "./trust.js";
 
+import {
+	inspectInstanceAttestation,
+	instancePrefix,
+	instanceSignerMatches,
+	type VerifiedVerifierAttestation,
+	type VerifierAttestationStatusPolicy,
+	verifyInstanceAttestation,
+} from "./verifier-attestation.js";
+
+/**
+ * Outer Request Object delivery parameters. Use the federation-prefixed client_id with either an inline
+ * request JWT or a request_uri. This package validates federation evidence but leaves Request URI HTTP
+ * retrieval to the host; completion requires the signed JWT.
+ */
 export interface WalletAuthorizationRequest {
 	readonly client_id: string;
 	readonly request_uri?: string;
 	readonly request_uri_method?: "get" | "post";
 	readonly request?: string;
 }
+interface PresentationQueries {
+	/** Queries the holder may use for this presentation after federation and instance constraints. */
+	readonly activeQueries: readonly DcqlQuery[];
+	/** The effective federation scenario list, when the verifier has one. */
+	readonly authorizedScenarios?: readonly DcqlQuery[];
+}
+/**
+ * Shared federation and local validation inputs for preparing/completing Request Objects. Audience,
+ * nonce, freshness, optional query matching, and transaction approval are local policy. The host owns
+ * Request URI GET/POST transport and the OpenID4VP exchange.
+ */
 export interface AuthorizationRequestOptions extends WalletTrustOptions {
-	/** Wallet metadata issuer when dynamic discovery is used; absent means static discovery. */
+	/** Expected signed request audience, including DC API. Defaults to the static discovery audience. */
 	readonly walletIssuer?: string;
+	readonly attestationStatus?: VerifierAttestationStatusPolicy;
+	/** Compare extension-bearing queries under framework rules. Called separately for each applicable authorization list. */
+	readonly allowsAttestedQuery?: (
+		context: { requested: DcqlQuery; allowed: readonly DcqlQuery[] },
+		signal?: AbortSignal,
+	) => boolean | Promise<boolean>;
 	readonly walletNonce?: string;
 	/** Optional local freshness policy; requires iat when configured. */
 	readonly maxRequestAgeSeconds?: number;
 	/**
 	 * Apply framework matching or refinement rules to the active request and effective queries.
-	 * Wallet §6.3.1 leaves this profile choice open; contextual policy input alone
+	 * Wallet §6.4.1 leaves this profile choice open; contextual policy input alone
 	 * does not authorize a different active query.
 	 */
 	readonly queryPolicy?: (
-		context: {
+		context: PresentationQueries & {
 			queries: readonly DcqlQuery[];
 			request: Readonly<Record<string, unknown>>;
 			chain: ValidatedTrustChain;
+			/** Present for a request signed by an authenticated verifier instance. */
+			verifierAttestation?: VerifiedVerifierAttestation;
 		},
 		signal?: AbortSignal,
 	) => boolean | Promise<boolean>;
@@ -82,7 +128,7 @@ export interface AuthorizationRequestOptions extends WalletTrustOptions {
 /** Local validation inputs for signing an OpenID4VP Authorization Request. */
 export interface AuthorizationRequestCreationOptions extends AuthorizationRequestOptions {
 	/**
-	 * Application mapping for the signed scope. Required for transaction validation
+	 * Application mapping for the signed scope. Required for transaction or verifier_info credential references
 	 * when scope selects the query and a validated superior override supplies none.
 	 * Used locally; the Request Object retains its original scope parameter.
 	 */
@@ -101,11 +147,18 @@ export interface PreparedAuthorizationRequest {
 	readonly expiresAt: number;
 	readonly requestUri?: string;
 }
-export interface ValidatedWalletRequest {
+/**
+ * Completed federation-backed Request Object context, including normalized query scenarios and the
+ * validated verifier metadata/chain. The returned request is sanitized for federation overrides; it is
+ * not a verified presentation. Retain the original result when using validateResponseRedirect because
+ * that method checks private evidence and request-specific deadlines.
+ */
+export interface ValidatedWalletRequest extends PresentationQueries {
 	/** Protocol fields with request-supplied metadata and overridden query fields removed. */
 	readonly request: Readonly<Record<string, unknown>>;
 	readonly effectiveQueries: readonly DcqlQuery[];
 	readonly querySource: "superior_metadata" | "verifier_metadata" | "metadata_policy" | "request";
+	readonly verifierAttestation?: VerifiedVerifierAttestation;
 	readonly verifierMetadata: Readonly<Record<string, unknown>>;
 	readonly trustChain: ValidatedTrustChain;
 }
@@ -113,14 +166,20 @@ const preparations = new WeakMap<
 	PreparedAuthorizationRequest,
 	{
 		chain: PreparedTrustChain;
-		keys: JWKSet;
+		keys?: JWKSet;
+		anchors: TrustAnchorSet;
 		outer: WalletAuthorizationRequest;
 		options: AuthorizationRequestOptions;
 	}
 >();
 const validatedRequests = new WeakMap<
 	ValidatedWalletRequest,
-	{ metadata: Record<string, unknown>; expiresAt: number; options: WalletTrustOptions }
+	{
+		metadata: Record<string, unknown>;
+		redirects?: readonly string[];
+		expiresAt: number;
+		options: WalletTrustOptions;
+	}
 >();
 
 function requestEvidenceIsCurrent(result: ValidatedWalletRequest): boolean {
@@ -140,6 +199,8 @@ export function validateResponseRedirect(
 	const saved = validatedRequests.get(result);
 	if (!saved || !requestEvidenceIsCurrent(result))
 		return failure("Unknown, expired, or cancelled verifier evidence");
+	if (saved.redirects && !saved.redirects.includes(uri))
+		return failure("Redirect is outside the Verifier Attestation constraints");
 	const checked = checkEndpoint(saved.metadata, "redirect_uris", uri);
 	if (!checked.ok)
 		safeLogger(saved.options.logger)?.warn(
@@ -160,8 +221,19 @@ const outerSchema = z.object({
 		}, "Request URI must use HTTPS without userinfo")
 		.optional(),
 	request_uri_method: z.enum(["get", "post"]).optional(),
-	request: z.string().optional(),
+	request: z.string().min(1).optional(),
 });
+// OpenID4VP §5.1 allows format-specific members and opaque attestation data.
+const verifierInfoSchema = z
+	.array(
+		z.looseObject({
+			format: z.string().min(1),
+			data: z.union([z.string(), z.record(z.string(), z.unknown())]),
+			credential_ids: z.array(z.string().min(1)).min(1).optional(),
+		}),
+	)
+	.min(1);
+
 const requestSchema = z.looseObject({
 	client_id: z.string().min(1),
 	response_type: z.string().refine((value) => value.split(" ").includes("vp_token")),
@@ -181,11 +253,15 @@ const requestSchema = z.looseObject({
 	client_metadata: z.record(z.string(), z.unknown()).optional(),
 });
 
-function validateResponseParameters(request: z.infer<typeof requestSchema>): Result<true> {
+function validateRequestParameters(request: z.infer<typeof requestSchema>): Result<true> {
+	if (Object.hasOwn(request, "request") || Object.hasOwn(request, "request_uri"))
+		return failure("request and request_uri belong outside the signed Request Object");
 	// OpenID4VP §8.2 applies to direct_post.jwt through §8.3.1 as well.
 	if (request.response_uri !== undefined && request.redirect_uri !== undefined)
 		return failure("response_uri and redirect_uri cannot appear together");
 	const mode = request.response_mode;
+	if ((mode === "dc_api" || mode === "dc_api.jwt") && !validOrigins(request.expected_origins))
+		return failure("Signed DC API requests require expected_origins");
 	if (mode === "direct_post" || mode === "direct_post.jwt") {
 		if (request.redirect_uri !== undefined)
 			return failure(`${mode} requests cannot include redirect_uri`);
@@ -194,7 +270,7 @@ function validateResponseParameters(request: z.infer<typeof requestSchema>): Res
 	} else if (mode === "fragment" && request.redirect_uri === undefined) {
 		return failure("fragment response mode requires redirect_uri");
 	}
-	// Wallet §6.3.1 defines these endpoints as HTTPS URLs in federation metadata.
+	// Wallet §6.4.1 defines these endpoints as HTTPS URLs in federation metadata.
 	for (const [field, schema] of [
 		["response_uri", CredentialVerifierMetadataSchema.shape.response_uris.unwrap().element],
 		["redirect_uri", CredentialVerifierMetadataSchema.shape.redirect_uris.unwrap().element],
@@ -228,6 +304,7 @@ export async function prepareRequest(
 	anchors: TrustAnchorSet,
 	options: AuthorizationRequestOptions,
 	ignoreEmbeddedHint = false,
+	retrievedRequest?: string,
 ): Promise<Result<PreparedAuthorizationRequest>> {
 	safeLogger(options?.logger)?.debug(
 		"Preparing federation validation of an OpenID4VP Authorization Request",
@@ -239,24 +316,28 @@ export async function prepareRequest(
 			`Invalid authorization request parameter: ${String(parsed.error.issues[0]?.path[0] ?? "request")}`,
 		);
 	if (!validRequestAgePolicy(options)) return failure("Invalid maxRequestAgeSeconds or clock skew");
-	if (!outer.client_id.startsWith("openid_federation:"))
+	const attested = outer.client_id.startsWith(instancePrefix);
+	if (!attested && !outer.client_id.startsWith("openid_federation:"))
 		return failure("A supported federation client identifier is required");
 	if (
-		(outer.request && outer.request_uri) ||
+		(outer.request !== undefined && outer.request_uri !== undefined) ||
 		(outer.request_uri_method !== undefined && !outer.request_uri)
 	)
 		return failure("Invalid request delivery parameters");
-	const id = outer.client_id.slice("openid_federation:".length);
+	const id = outer.client_id.slice(attested ? instancePrefix.length : "openid_federation:".length);
 	let headerChain: readonly string[] | undefined;
-	if (outer.request) {
-		const decoded = decodeApplicationJwt(outer.request, options);
+	const compact = outer.request ?? retrievedRequest;
+	if (compact) {
+		const decoded = decodeApplicationJwt(compact, options);
 		if (!decoded.ok) return decoded;
 		// OpenID4VP §5: reject the wrong object type before consuming discovery hints.
 		if (!matchesJwtType(decoded.value.header.typ, "oauth-authz-req+jwt"))
 			return failure("Invalid Request Object type");
 
 		// VP §5.9.3 also permits a trust_chain payload hint (Federation §12.1.1.1).
-		const supplied = decoded.value.header.trust_chain ?? decoded.value.payload.trust_chain;
+		const supplied =
+			decoded.value.header.trust_chain ??
+			(attested ? undefined : decoded.value.payload.trust_chain);
 		if (decoded.value.header.trust_chain === null)
 			return failure("Invalid Request Object trust_chain");
 		if (supplied !== undefined) {
@@ -265,17 +346,22 @@ export async function prepareRequest(
 			headerChain = supplied as string[];
 		}
 	}
-	const chains = await prepareVerifierCandidates(
-		id,
-		anchors,
-		options,
-		ignoreEmbeddedHint ? undefined : headerChain,
-	);
+	const chains = await prepareVerifierCandidates(id, anchors, options, {
+		chain: ignoreEmbeddedHint ? undefined : headerChain,
+		...(attested && options.offline ? { policy: "required-when-present" as const } : {}),
+	});
 	if (!chains.ok) return chains;
+	const pinned = new Map([...anchors].map(([id, keys]) => [id, cloneData(keys)]));
 	const eligible: PreparedAuthorizationRequest[] = [];
 	let rejected: Result<PreparedAuthorizationRequest> = failure("No eligible verifier chain");
 	for (const chain of chains.value.chains) {
-		const prepared = await prepareRequestEvidence(outer, id, chain, options);
+		const prepared = await prepareRequestEvidence(
+			retrievedRequest ? { ...outer, request: retrievedRequest } : outer,
+			id,
+			chain,
+			options,
+			pinned,
+		);
 		if (prepared.ok) eligible.push(prepared.value);
 		else rejected = prepared;
 	}
@@ -283,7 +369,7 @@ export async function prepareRequest(
 		return failure("Wallet operation cancelled or exhausted its fetch budget");
 	const canDiscover = chains.value.source === "hint" && !options.offline;
 	if (!eligible.length)
-		return canDiscover ? prepareRequest(outer, anchors, options, true) : rejected;
+		return canDiscover ? prepareRequest(outer, anchors, options, true, retrievedRequest) : rejected;
 	const first = eligible[0];
 	if (!first) return rejected;
 	const prepared =
@@ -301,7 +387,8 @@ export async function prepareRequest(
 		// Retry an unusable hint only after request-context validation, using the same budget.
 		preparationFallbacks.set(prepared, {
 			outer: cloneData(outer),
-			anchors: new Map([...anchors].map(([id, keys]) => [id, cloneData(keys)])),
+			...(retrievedRequest ? { retrievedRequest } : {}),
+			anchors: pinned,
 			options: { ...options },
 		});
 	}
@@ -315,18 +402,21 @@ const preparationAlternatives = new WeakMap<
 const preparationFallbacks = new WeakMap<
 	PreparedAuthorizationRequest,
 	{
+		retrievedRequest?: string;
 		outer: WalletAuthorizationRequest;
 		anchors: TrustAnchorSet;
 		options: AuthorizationRequestOptions;
 	}
 >();
+/** Check the retrieval URI against this path and retain its keys for the signed request that follows. */
 async function prepareRequestEvidence(
 	outer: WalletAuthorizationRequest,
 	id: string,
 	chain: PreparedTrustChain,
 	options: AuthorizationRequestOptions,
+	anchors: TrustAnchorSet,
 ): Promise<Result<PreparedAuthorizationRequest>> {
-	const metadata = roleMetadata("openid_credential_verifier", id, chain);
+	const metadata = roleMetadata("openid_credential_verifier", id, chain, options);
 	if (!metadata.ok) return metadata;
 	if (outer.request_uri) {
 		const endpoint = checkEndpoint(metadata.value, "request_uris", outer.request_uri);
@@ -337,7 +427,9 @@ async function prepareRequestEvidence(
 			return endpoint;
 		}
 	}
-	const keys = await protocolKeys({ trustChain: chain }, "openid_credential_verifier", options);
+	const keys = outer.client_id.startsWith(instancePrefix)
+		? ok(undefined)
+		: await protocolKeys({ trustChain: chain }, "openid_credential_verifier", options);
 	if (!keys.ok) return keys;
 	const prepared = Object.freeze({
 		verifierId: id,
@@ -346,7 +438,8 @@ async function prepareRequestEvidence(
 	}) as PreparedAuthorizationRequest;
 	preparations.set(prepared, {
 		chain: chain,
-		keys: cloneData(keys.value),
+		...(keys.value ? { keys: cloneData(keys.value) } : {}),
+		anchors,
 		outer: cloneData(outer),
 		options: { ...options },
 	});
@@ -354,13 +447,17 @@ async function prepareRequestEvidence(
 	return ok(prepared);
 }
 
+/**
+ * Context known after the host retrieves a Request Object: the expected wallet nonce and application
+ * mapping for its signed scope. It does not fetch the JWT or establish a new verifier identity.
+ */
 export interface AuthorizationRequestContext {
 	readonly walletNonce?: string;
 	/** Query resolved by the application's configured mapping for the signed scope. */
 	readonly scopeQuery?: DcqlQuery;
 }
 
-/** Wallet Draft 05 §7.1.1 gives superior metadata priority over request queries. */
+/** Wallet Draft 06 §7.1.1 gives superior metadata priority over request queries. */
 function hasSuperiorQueryOverride(chain: PreparedTrustChain): boolean {
 	const superior = chain.statements[1]?.payload;
 	return (
@@ -402,6 +499,7 @@ function validateTransactionData(
 	const ids = new Set(credentials.map((credential) => credential.id));
 	// IDs are unique within a query, but separate superior scenarios can reuse them.
 	// Inspect every occurrence so metadata order cannot hide a binding-disabled query.
+	const sdJwtIds = new Set(credentials.filter((c) => c.format === "dc+sd-jwt").map((c) => c.id));
 	const bindingDisabledIds = new Set(
 		credentials
 			.filter(
@@ -429,6 +527,14 @@ function validateTransactionData(
 			return failure(
 				"Transaction data requires cryptographic holder binding for SD-JWT credentials",
 			);
+		for (const entry of data) {
+			if (
+				entry.transaction_data_hashes_alg !== undefined &&
+				entry.credential_ids.some((id) => sdJwtIds.has(id)) &&
+				!z.array(z.string().regex(/\S/)).min(1).safeParse(entry.transaction_data_hashes_alg).success
+			)
+				return failure("SD-JWT transaction_data_hashes_alg must list at least one hash algorithm");
+		}
 		return ok(data);
 	} catch {
 		return failure("Malformed or unbound transaction data");
@@ -470,22 +576,83 @@ export async function completeRequest(
 	}
 }
 
+/** Validate a signed DC API request under the selected signature and the platform-provided origin. */
+export async function verifyDcApiRequest(
+	input: SignedDcApiRequest,
+	origin: string,
+	anchors: TrustAnchorSet,
+	options: AuthorizationRequestOptions,
+	context: AuthorizationRequestContext = {},
+) {
+	try {
+		const scope = operationOptions(options);
+		if (!scope.ok) return scope;
+		const signed = inspectDcApiRequest(input, origin, scope.value);
+		if (!signed.ok) return signed;
+		const { compact, clientId, multi, verifierInfo } = signed.value;
+		const signatureIndex =
+			multi && input.protocol === "openid4vp-v1-multisigned" ? input.signatureIndex : undefined;
+		const prepared = await prepareRequest(
+			{ client_id: clientId, request: compact },
+			anchors,
+			scope.value,
+		);
+		if (!prepared.ok) return prepared;
+		const result = await completeRequestImpl(prepared.value, compact, context, {
+			multi,
+			clientId,
+			verifierInfo,
+		});
+		return result.ok
+			? ok({
+					result: result.value,
+					clientId,
+					responseAudience: `origin:${origin}`,
+					...(signatureIndex !== undefined && { signatureIndex }),
+				})
+			: result;
+	} catch {
+		return err({
+			code: FederationErrorCode.ServerError,
+			description: "DC API request verification failed",
+		});
+	}
+}
+interface DcApiContext {
+	multi: boolean;
+	clientId: string;
+	verifierInfo: unknown;
+}
+
+/** Select among paths that accepted the complete request. A path-specific rejection can leave another path eligible. */
 async function completeRequestImpl(
 	prepared: PreparedAuthorizationRequest,
 	jwt: string,
 	context: AuthorizationRequestContext,
+	dc?: DcApiContext,
 ): Promise<Result<ValidatedWalletRequest>> {
 	const options = preparations.get(prepared)?.options;
 	if (!options || prepared.expiresAt <= nowSeconds(options.clock) || operationExhausted(options))
 		return failure("Unknown, expired, or cancelled request preparation");
-	const outer = preparations.get(prepared)?.outer;
+	const saved = preparations.get(prepared);
+	const outer = saved?.outer;
+	if (saved && outer && !outer.request && outer.client_id.startsWith(instancePrefix)) {
+		const decoded = decodeApplicationJwt(jwt, options);
+		if (!decoded.ok) return decoded;
+		if (decoded.value.header.trust_chain !== undefined) {
+			// The signed object first arrived at completion. Bind its chain and recheck any retrieval URI.
+			const bound = await prepareRequest(outer, saved.anchors, options, false, jwt);
+			return bound.ok ? completeRequestImpl(bound.value, jwt, context, dc) : bound;
+		}
+	}
 	if (outer?.request && outer.request !== jwt)
 		return failure("Request Object differs from the inline prepared request");
 	const alternatives = preparationAlternatives.get(prepared) ?? [prepared];
 	const eligible: ValidatedWalletRequest[] = [];
 	let rejected: Result<ValidatedWalletRequest> = failure("No eligible verifier chain");
 	for (const candidate of alternatives) {
-		const completed = await completeRequestCandidate(candidate, jwt, context);
+		const completed = await completeRequestCandidate(candidate, jwt, context, dc);
+		if (!completed.ok && completed.terminal) return { ok: false, error: completed.error };
 		if (completed.ok) eligible.push(completed.value);
 		else rejected = completed;
 	}
@@ -499,8 +666,9 @@ async function completeRequestImpl(
 			fallback.anchors,
 			fallback.options,
 			true,
+			fallback.retrievedRequest,
 		);
-		return discovered.ok ? completeRequest(discovered.value, jwt, context) : discovered;
+		return discovered.ok ? completeRequestImpl(discovered.value, jwt, context, dc) : discovered;
 	}
 	// Later candidates can outlast an earlier result's Request Object or policy deadline.
 	const current = eligible.filter(requestEvidenceIsCurrent);
@@ -519,11 +687,13 @@ async function completeRequestImpl(
 		: failure("Request validation expired or was cancelled");
 }
 
+/** Verify the request signature, response destination and disclosure policy together under one verifier path. */
 async function completeRequestCandidate(
 	prepared: PreparedAuthorizationRequest,
 	jwt: string,
 	context: AuthorizationRequestContext = {},
-): Promise<Result<ValidatedWalletRequest>> {
+	dc?: DcApiContext,
+): Promise<PathResult<ValidatedWalletRequest>> {
 	safeLogger(preparations.get(prepared)?.options.logger)?.debug(
 		"Completing federation validation of an OpenID4VP Authorization Request",
 	);
@@ -537,20 +707,42 @@ async function completeRequestCandidate(
 		return failure("Unknown, expired, or cancelled request preparation");
 	if (saved.outer.request && saved.outer.request !== jwt)
 		return failure("Request Object differs from the inline prepared request");
+	let instance: ReturnType<typeof inspectInstanceAttestation> | undefined;
+	let keys = saved.keys;
+	if (!keys) {
+		const decoded = decodeApplicationJwt(jwt, saved.options);
+		if (!decoded.ok) return decoded;
+		instance = inspectInstanceAttestation(
+			decoded.value.header.jwt,
+			prepared.verifierId,
+			saved.options,
+		);
+		if (!instance.ok) return instance;
+		keys = { keys: [instance.value.claims.cnf.jwk] };
+	}
 	const verified = await verifyApplicationJwt(
 		jwt,
-		saved.keys,
+		keys,
 		"oauth-authz-req+jwt",
 		saved.options,
 		saved.options.walletIssuer ?? "https://self-issued.me/v2",
+		!!instance,
 	);
 	if (!verified.ok) return verified;
 	const deadline = requestDeadline(verified.value, saved.options);
 	if (!deadline.ok) return deadline;
-	const parsed = requestSchema.safeParse(verified.value);
+	const parsed = requestSchema.safeParse(
+		dc?.multi
+			? {
+					...verified.value,
+					client_id: dc.clientId,
+					...(dc.verifierInfo !== undefined && { verifier_info: dc.verifierInfo }),
+				}
+			: verified.value,
+	);
 	if (!parsed.success) return failure("Invalid OpenID4VP Request Object parameters");
 	const request = parsed.data;
-	const responseParameters = validateResponseParameters(request);
+	const responseParameters = validateRequestParameters(request);
 	if (!responseParameters.ok) return responseParameters;
 	if (request.client_id !== saved.outer.client_id)
 		return failure("Request Object client_id does not match the full outer identifier");
@@ -569,16 +761,38 @@ async function completeRequestCandidate(
 	if (saved.chain.pendingClaims.length && request.client_metadata?.dcql_query !== undefined) {
 		const query = ReceivedDcqlQuerySchema.safeParse(request.client_metadata.dcql_query);
 		if (!query.success) return failure("Invalid contextual DCQL query");
-		// Wallet Draft 05 explicitly supplies this one field as policy input.
+		// Wallet Draft 06 explicitly supplies this one field as policy input.
 		contextual.openid_credential_verifier = { dcql_queries: [query.data] };
 	}
 	const completed = await completeTrustChainValidation(saved.chain, contextual);
 	if (!completed.ok) return completed;
-	const metadata = roleMetadata("openid_credential_verifier", prepared.verifierId, completed.value);
+	const metadata = roleMetadata(
+		"openid_credential_verifier",
+		prepared.verifierId,
+		completed.value,
+		saved.options,
+	);
 	if (!metadata.ok) return metadata;
+	let attestation: VerifiedVerifierAttestation | undefined;
+	if (instance?.ok) {
+		const authenticated = await verifyInstanceAttestation(
+			instance.value,
+			completed.value,
+			saved.anchors,
+			saved.options,
+		);
+		if (!authenticated.ok) return authenticated;
+		attestation = authenticated.value;
+		const redirects = attestation.claims.redirect_uris;
+		if (
+			redirects &&
+			request.redirect_uri !== undefined &&
+			!redirects.includes(request.redirect_uri)
+		)
+			return failure("Redirect is outside the Verifier Attestation constraints");
+	}
 	// Validate every supplied endpoint, even for an application-defined response mode.
 	for (const [field, value] of [
-		["request_uris", request.request_uri],
 		["response_uris", request.response_uri],
 		["redirect_uris", request.redirect_uri],
 	] as const) {
@@ -586,7 +800,7 @@ async function completeRequestCandidate(
 			const allowed = checkEndpoint(metadata.value, field, value);
 			if (!allowed.ok) {
 				safeLogger(saved.options.logger)?.warn(
-					`${field === "request_uris" ? "request_uri" : field === "response_uris" ? "response_uri" : "redirect_uri"} MUST match the effective Credential Verifier ${field} metadata`,
+					`${field === "response_uris" ? "response_uri" : "redirect_uri"} MUST match the effective Credential Verifier ${field} metadata`,
 				);
 				return allowed;
 			}
@@ -609,9 +823,34 @@ async function completeRequestCandidate(
 		}
 		requested = active.value;
 	}
-	const queries =
-		(metadata.value.dcql_queries as DcqlQuery[] | undefined)?.map(normalizeReceivedDcqlQuery) ??
-		requested;
+	const published = (metadata.value.dcql_queries as DcqlQuery[] | undefined)?.map(
+		normalizeReceivedDcqlQuery,
+	);
+	const publishedQueries =
+		saved.chain.statements[0]?.payload.metadata?.openid_credential_verifier?.dcql_queries;
+	let querySource: ValidatedWalletRequest["querySource"] = superiorOverridesQuery
+		? "superior_metadata"
+		: published
+			? publishedQueries !== undefined
+				? "verifier_metadata"
+				: "metadata_policy"
+			: "request";
+	let queries = published ?? requested;
+	if (attestation && queries) {
+		// A superior override replaces the request with federation-managed scenarios (§7.1.1).
+		// In either case only scenarios authorized for this instance can reach presentation selection.
+		const constrained = await restrictInstanceQueries(
+			requested ?? queries,
+			[
+				requested ? published : undefined,
+				attestation.claims.dcql_queries?.map(normalizeReceivedDcqlQuery),
+			],
+			saved.options,
+		);
+		if (!constrained.ok) return constrained;
+		queries = constrained.value;
+		if (requested) querySource = "request";
+	}
 	if (!queries) return failure("Superior DCQL metadata did not produce an effective query");
 	const supported = checkQueryFormats(requested ?? queries, metadata.value);
 	if (!supported.ok) return supported;
@@ -646,48 +885,175 @@ async function completeRequestCandidate(
 		delete safeRequest.dcql_queries;
 		delete safeRequest.scope;
 	}
-	const publishedQueries =
-		saved.chain.statements[0]?.payload.metadata?.openid_credential_verifier?.dcql_queries;
-	const querySource = superiorOverridesQuery
-		? "superior_metadata"
-		: metadata.value.dcql_queries !== undefined
-			? publishedQueries !== undefined
-				? "verifier_metadata"
-				: "metadata_policy"
-			: "request";
+	const presentationQueries = {
+		activeQueries: attestation ? queries : (requested ?? queries),
+		...(published && { authorizedScenarios: published }),
+	};
 	if (saved.options.queryPolicy) {
 		const accepted = await invokeVerificationPolicy(
 			saved.options.queryPolicy,
-			{ queries, request: safeRequest, chain: completed.value },
+			{
+				queries,
+				...presentationQueries,
+				request: safeRequest,
+				chain: completed.value,
+				...(attestation && { verifierAttestation: attestation }),
+			},
 			saved.options,
 			"OpenID4VP presentation query policy",
 		);
 		if (!accepted.ok) return accepted;
 	}
-	if (
-		saved.options.signal?.aborted ||
-		Math.min(completed.value.expiresAt, deadline.value) <= nowSeconds(saved.options.clock)
-	)
+	const statusExpiry =
+		attestation?.status?.kind === "checked"
+			? (attestation.status.usableUntil ?? attestation.status.expiresAt)
+			: undefined;
+	const now = nowSeconds(saved.options.clock);
+	if (statusExpiry !== undefined && statusExpiry <= now)
+		return { ...failure("Verifier Attestation status evidence has expired"), terminal: true };
+	const expiresAt = Math.min(
+		completed.value.expiresAt,
+		deadline.value,
+		statusExpiry ?? Infinity,
+		attestation?.provider.trustChain.expiresAt ?? Infinity,
+		attestation
+			? attestation.claims.exp + (saved.options.clockSkewSeconds ?? DEFAULT_CLOCK_SKEW_SECONDS)
+			: Infinity,
+	);
+	if (saved.options.signal?.aborted || expiresAt <= now)
 		return failure("Request validation expired or was cancelled");
 	const result: ValidatedWalletRequest = {
 		request: safeRequest,
+		...(attestation ? { verifierAttestation: attestation } : {}),
 		effectiveQueries: queries,
+		...presentationQueries,
 		querySource,
 		verifierMetadata: {
 			...metadata.value,
-			...(metadata.value.dcql_queries !== undefined ? { dcql_queries: queries } : {}),
+			...(published ? { dcql_queries: published } : {}),
 		},
 		trustChain: completed.value,
 	};
 	validatedRequests.set(result, {
 		metadata: cloneData(metadata.value),
-		expiresAt: Math.min(completed.value.expiresAt, deadline.value),
+		...(attestation?.claims.redirect_uris
+			? { redirects: [...attestation.claims.redirect_uris] }
+			: {}),
+		expiresAt,
 		options: saved.options,
 	});
 	safeLogger(preparations.get(prepared)?.options.logger)?.info(
 		"Wallet request validation completed",
 	);
 	return ok(result);
+}
+
+/** Apply each source independently, keeping only the scenarios permitted by every applicable list. */
+async function restrictInstanceQueries(
+	queries: DcqlQuery[],
+	lists: (DcqlQuery[] | undefined)[],
+	options: AuthorizationRequestOptions,
+): Promise<Result<DcqlQuery[]>> {
+	let permitted = queries;
+	for (const allowed of lists) {
+		if (!allowed) continue;
+		const constraints = options.allowsAttestedQuery ? [] : allowed.map(comparableQuery);
+		const matches: DcqlQuery[] = [];
+		for (const requested of permitted) {
+			if (options.allowsAttestedQuery) {
+				const result = await invokeVerificationPolicy(
+					options.allowsAttestedQuery,
+					{ requested, allowed },
+					options,
+					"Verifier Attestation DCQL policy",
+				);
+				if (!result.ok) {
+					if (result.error.code === FederationErrorCode.ServerError || operationExhausted(options))
+						return result;
+					continue;
+				}
+			} else {
+				const candidate = comparableQuery(requested);
+				if (!constraints.some((item) => equalQuery(item, candidate))) continue;
+			}
+			matches.push(requested);
+		}
+		if (!matches.length) return failure("The query exceeds the verifier or instance authorization");
+		permitted = matches;
+	}
+	return ok(permitted);
+}
+
+/** Compare the DCQL fields defined by OpenID4VP §6 and Appendix B. Preserve opaque
+ * format metadata when the format is outside this implementation's vocabulary.
+ */
+function comparableQuery(query: DcqlQuery) {
+	return {
+		credentials: query.credentials.map(
+			({
+				id,
+				format,
+				meta,
+				multiple,
+				trusted_authorities,
+				require_cryptographic_holder_binding,
+				claims,
+				claim_sets,
+			}) => {
+				let formatMetadata = meta;
+				switch (format) {
+					case "dc+sd-jwt":
+						formatMetadata = { vct_values: meta.vct_values };
+						break;
+					case "mso_mdoc":
+						formatMetadata = { doctype_value: meta.doctype_value };
+						break;
+					case "jwt_vc_json":
+					case "jwt_vc_json-ld":
+					case "ldp_vc":
+						formatMetadata = { type_values: meta.type_values };
+						break;
+				}
+				return {
+					id,
+					format,
+					meta: formatMetadata,
+					multiple,
+					require_cryptographic_holder_binding,
+					claim_sets,
+					trusted_authorities: trusted_authorities?.map(({ type, values }) => ({ type, values })),
+					claims: claims?.map(({ id, path, values, intent_to_retain }) => ({
+						id,
+						path,
+						values,
+						...(format === "mso_mdoc" && { intent_to_retain }),
+					})),
+				};
+			},
+		),
+		credential_sets: query.credential_sets?.map(({ options, required }) => ({ options, required })),
+	};
+}
+
+/** JSON objects compare by member, arrays by position. Both inputs are parsed DCQL data. */
+function equalQuery(a: unknown, b: unknown): boolean {
+	if (a === b) return true;
+	if (
+		!a ||
+		!b ||
+		typeof a !== "object" ||
+		typeof b !== "object" ||
+		Array.isArray(a) !== Array.isArray(b)
+	)
+		return false;
+	const entries = Object.entries(a);
+	return (
+		entries.length === Object.keys(b).length &&
+		entries.every(
+			([key, value]) =>
+				Object.hasOwn(b, key) && equalQuery(value, (b as Record<string, unknown>)[key]),
+		)
+	);
 }
 
 function validRequestAgePolicy(options: AuthorizationRequestOptions): boolean {
@@ -739,12 +1105,27 @@ export async function createRequest(
 	request: Readonly<Record<string, unknown>>,
 	signer: KeyringEntry,
 	options: AuthorizationRequestCreationOptions,
+	attestationJwt?: string,
+	multi = false,
 ): Promise<Result<string>> {
 	safeLogger(options?.logger)?.debug("Creating a signed OpenID4VP Authorization Request");
 
+	let instanceExpiry = Infinity;
+	if (attestationJwt !== undefined) {
+		const instance = inspectInstanceAttestation(attestationJwt, id, options);
+		if (!instance.ok) return instance;
+		if (!instanceSignerMatches(instance.value.claims, signer, options))
+			return failure("The instance signer must match cnf.jwk");
+		instanceExpiry = instance.value.claims.exp;
+		if (
+			instanceExpiry <= nowSeconds(options.clock) ||
+			(instance.value.claims.nbf ?? -Infinity) > nowSeconds(options.clock)
+		)
+			return failure("The Verifier Attestation is outside its validity period");
+	}
 	const payload = {
 		...request,
-		client_id: `openid_federation:${id}`,
+		client_id: `${attestationJwt === undefined ? "openid_federation:" : instancePrefix}${id}`,
 		aud: options.walletIssuer ?? "https://self-issued.me/v2",
 		...(options.walletNonce !== undefined ? { wallet_nonce: options.walletNonce } : {}),
 	};
@@ -752,7 +1133,7 @@ export async function createRequest(
 	if (!deadline.ok) return deadline;
 	const parsed = requestSchema.safeParse(payload);
 	if (!parsed.success) return failure("Invalid OpenID4VP Request Object parameters");
-	const responseParameters = validateResponseParameters(parsed.data);
+	const responseParameters = validateRequestParameters(parsed.data);
 	if (!responseParameters.ok) return responseParameters;
 	if ((parsed.data.scope === undefined) === (parsed.data.dcql_query === undefined))
 		return failure("Exactly one DCQL query or scope is required");
@@ -780,15 +1161,18 @@ export async function createRequest(
 		}
 		const completed = await completeTrustChainValidation(prepared.value, context);
 		if (!completed.ok) return completed;
-		const metadata = roleMetadata("openid_credential_verifier", id, completed.value);
+		const metadata = roleMetadata("openid_credential_verifier", id, completed.value, options);
 		if (!metadata.ok) return metadata;
 		effectiveMetadata = metadata.value;
-		const binding = await requirePublishedProtocolSigner(
-			completed.value,
-			"openid_credential_verifier",
-			signer,
-			options,
-		);
+		const binding =
+			attestationJwt !== undefined
+				? ok(true)
+				: await requirePublishedProtocolSigner(
+						completed.value,
+						"openid_credential_verifier",
+						signer,
+						options,
+					);
 		if (!binding.ok) return binding;
 		if (hasSuperiorQueryOverride(prepared.value)) {
 			// The validated statement establishes the override; completed metadata supplies
@@ -819,6 +1203,20 @@ export async function createRequest(
 		const data = validateTransactionData(parsed.data.transaction_data, transactionQueries);
 		if (!data.ok) return data;
 	}
+	if (parsed.data.verifier_info !== undefined) {
+		const info = verifierInfoSchema.safeParse(parsed.data.verifier_info);
+		if (!info.success) return failure("Invalid verifier_info attestation entries");
+		const references = info.data.flatMap((entry) => entry.credential_ids ?? []);
+		if (references.length) {
+			if (!transactionQueries)
+				return failure("Provide scopeQuery to validate verifier_info credential_ids");
+			const ids = new Set(
+				transactionQueries.flatMap((query) => query.credentials.map((credential) => credential.id)),
+			);
+			if (references.some((id) => !ids.has(id)))
+				return failure("verifier_info references an unrequested credential");
+		}
+	}
 	if (effectiveMetadata && transactionQueries) {
 		const supported = checkQueryFormats(transactionQueries, effectiveMetadata);
 		if (!supported.ok) return supported;
@@ -834,15 +1232,49 @@ export async function createRequest(
 	)
 		return failure("state is required when requesting presentations without holder binding");
 
+	const signedPayload: Record<string, unknown> = { ...payload };
+	const signerFields: Record<string, unknown> = {};
+	if (multi) {
+		if (!["dc_api", "dc_api.jwt"].includes(parsed.data.response_mode))
+			return failure("Multisigned requests require a DC API response mode");
+		if ("trust_chain" in request || "jwt" in request)
+			return failure("Supply signature evidence through signing options");
+		for (const k of ["client_id", "verifier_info"]) {
+			if (Object.hasOwn(signedPayload, k)) signerFields[k] = signedPayload[k];
+			delete signedPayload[k];
+		}
+	}
 	const signed = await signApplicationJwt(
-		payload,
+		signedPayload,
 		"oauth-authz-req+jwt",
 		signer,
 		options,
 		options.trustChain,
+		attestationJwt,
+		signerFields,
 	);
 	if (!signed.ok) return signed;
 	// Trust resolution and an external signer can outlast the requested validity window.
 	const currentDeadline = requestDeadline(payload, options, true);
+	if (instanceExpiry <= nowSeconds(options.clock))
+		return failure("Verifier Attestation expired during signing");
 	return currentDeadline.ok ? signed : currentDeadline;
+}
+
+/** Produce one general JWS signature. Combine independent signatures using combineDcApiSignatures. */
+export async function createDcApiSignature(
+	id: string,
+	request: Readonly<Record<string, unknown>>,
+	signer: KeyringEntry,
+	options: AuthorizationRequestCreationOptions,
+	attestationJwt?: string,
+): Promise<Result<DcApiJws>> {
+	const scope = operationOptions(options);
+	if (!scope.ok) return scope;
+	if (!isValidEntityId(id)) return failure("Invalid signing entity identifier");
+	const signed = await createRequest(id, request, signer, scope.value, attestationJwt, true);
+	if (!signed.ok) return signed;
+	const [protectedHeader, payload, signature] = signed.value.split(".");
+	if (!protectedHeader || !payload || !signature) return failure("Invalid signer output");
+	return ok({ payload, signatures: [{ protected: protectedHeader, signature }] });
 }

@@ -1,3 +1,5 @@
+/** Persist the Explorer sidebar’s collapsed state. */
+
 import { useCallback, useEffect, useState } from "react";
 
 const STORAGE_KEY = "oidfed-explorer-sidebar";

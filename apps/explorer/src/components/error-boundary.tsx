@@ -1,3 +1,5 @@
+/** Show a recovery view when an Explorer component fails to render. */
+
 import { Component, type ErrorInfo, type ReactNode } from "react";
 
 interface Props {

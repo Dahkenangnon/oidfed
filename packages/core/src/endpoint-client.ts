@@ -20,6 +20,7 @@ import { createClientAssertion } from "./jose/client-assertion.js";
 import { decodeEntityStatement } from "./jose/verify.js";
 import { type EntityId, entityId } from "./types.js";
 
+/** Client identity, responder audience, and signing credentials for `private_key_jwt` authentication. */
 export interface PrivateKeyJwtEndpointAuthentication {
 	readonly method: "private_key_jwt";
 	readonly clientId: string;
@@ -27,6 +28,7 @@ export interface PrivateKeyJwtEndpointAuthentication {
 	readonly audience: string;
 	readonly signer: KeyringEntry;
 }
+/** A host-supplied authentication method for an outgoing federation endpoint request. */
 export interface CustomEndpointClientAuthentication {
 	readonly method: string;
 	/** Responder Entity Identifier for credential audience binding; do not infer it from the URL origin. */
@@ -43,6 +45,7 @@ export interface CustomEndpointClientAuthentication {
 				readonly headers?: Readonly<Record<string, string>>;
 		  }>;
 }
+/** Authentication settings for an outgoing federation endpoint request. */
 export type EndpointClientAuthentication =
 	| PrivateKeyJwtEndpointAuthentication
 	| CustomEndpointClientAuthentication;

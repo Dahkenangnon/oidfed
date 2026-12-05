@@ -24,6 +24,7 @@ export const ExtendedListClaim = {
 } as const;
 export type ExtendedListClaim = (typeof ExtendedListClaim)[keyof typeof ExtendedListClaim];
 
+/** Built-in claims supported by Extended Listing claim selection. */
 export const EXTENDED_LIST_SUPPORTED_CLAIMS: ReadonlySet<ExtendedListClaim> = new Set(
 	Object.values(ExtendedListClaim),
 );
@@ -77,8 +78,11 @@ export const ExtendedListResponseSchema = z.looseObject({
 	next: z.string().optional(),
 });
 
+/** Filters, pagination, and claim-selection parameters for Extended Listing. */
 export type ExtendedListQuery = z.infer<typeof ExtendedListQuerySchema>;
+/** A subordinate entry with any requested audit timestamps and selected claims. */
 export type ExtendedListEntity = z.infer<typeof ExtendedListEntitySchema>;
+/** A page of Extended Listing results and its continuation information. */
 export type ExtendedListResponse = z.infer<typeof ExtendedListResponseSchema>;
 
 /** Client-facing request parameters; serialised into URL query string by the fetch helper. */

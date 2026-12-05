@@ -1,3 +1,5 @@
+/** Compose modal dialogs with triggers, content and dismissal controls. */
+
 "use client";
 
 import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";

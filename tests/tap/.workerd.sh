@@ -28,7 +28,9 @@ const tapWorker :Workerd.Worker = (
 EOT
 }
 
-run_test() { generate_capnp "$1"; npx --yes "workerd@$WORKERD_VERSION" test --verbose "$(pwd)/tests/tap/.workerd.capnp"; }
+run_test() { generate_capnp "$1" && npx --yes "workerd@$WORKERD_VERSION" test --verbose "$(pwd)/tests/tap/.workerd.capnp"; }
 
-run_test "[]"
-run_test '["nodejs_compat"]'
+result=0
+run_test "[]" || result=1
+run_test '["nodejs_compat"]' || result=1
+exit "$result"

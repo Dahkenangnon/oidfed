@@ -1,3 +1,5 @@
+/** Traverse federation relationships and assemble graph nodes, edges and metrics. */
+
 import {
 	createConcurrencyLimiter,
 	decodeEntityStatement,

@@ -1,3 +1,5 @@
+/** Check health of federation endpoints for an entity. */
+
 import {
 	compareTrustAnchorKeys,
 	decodeEntityStatement,

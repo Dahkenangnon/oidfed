@@ -1,3 +1,5 @@
+/** Collect the resolver, subject and Trust Anchor inputs for a Resolve request. */
+
 import { Button, Input, Label } from "@oidfed/ui";
 import { Plus, RefreshCw, Search, X } from "lucide-react";
 import { useCallback, useState } from "react";

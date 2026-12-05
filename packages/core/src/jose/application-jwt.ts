@@ -82,7 +82,7 @@ export async function verifyApplicationJwt(
 	typ: string,
 	options: FederationOptions,
 	audience?: string,
-	confirmationKey = false,
+	keySelection: boolean | "allow-unidentified-keys" = false,
 	allowedAlgorithms?: readonly string[],
 ): Promise<Result<Record<string, unknown>>> {
 	if (
@@ -95,7 +95,7 @@ export async function verifyApplicationJwt(
 		keys,
 		{
 			typ: { expected: typ, comparison: "media-type" },
-			keyId: confirmationKey ? "confirmation-key" : "allow-missing",
+			keyId: keySelection === true ? "confirmation-key" : keySelection || "allow-missing",
 			...(audience === undefined
 				? {}
 				: { audience: { expected: audience, mode: "contains" as const } }),
@@ -109,13 +109,19 @@ export async function verifyApplicationJwt(
 	return ok(result.value.payload);
 }
 
-/** Serialize and sign a protocol payload with the requested JWT type and optional trust chain. */
+/**
+ * Sign the supplied payload with the requested JWT type. For multisigned requests,
+ * client_id and verifier_info belong to each signature’s protected header so each
+ * signer can authenticate the same payload bytes under its own identity.
+ */
 export async function signApplicationJwt(
 	payload: Record<string, unknown>,
 	typ: string,
 	signer: KeyringEntry,
 	options: FederationOptions,
 	chain?: readonly string[],
+	attestationJwt?: string,
+	protectedFields?: { readonly client_id?: string; readonly verifier_info?: unknown },
 ): Promise<Result<string>> {
 	if (options.signal?.aborted) return failure("Operation cancelled");
 	try {
@@ -128,7 +134,12 @@ export async function signApplicationJwt(
 			() =>
 				new JwsService(options).signJwt(signer, payload, {
 					typ,
+					...(protectedFields?.client_id !== undefined && { client_id: protectedFields.client_id }),
+					...(protectedFields?.verifier_info !== undefined && {
+						verifier_info: protectedFields.verifier_info,
+					}),
 					...(chain ? { trust_chain: chain } : {}),
+					...(attestationJwt === undefined ? {} : { jwt: attestationJwt }),
 				}),
 			options,
 		);

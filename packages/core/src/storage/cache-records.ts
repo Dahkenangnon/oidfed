@@ -1,3 +1,5 @@
+/** Define and parse stored statement and Resolve evidence used by federation caches. */
+
 import { z } from "zod";
 import { decodeEntityStatement } from "../jose/verify.js";
 import { ResolveResponsePayloadSchema } from "../schemas/endpoints.js";
@@ -35,6 +37,10 @@ export const ResolveAssessmentCacheValueSchema = z
 			StorageJsonSchema.safeParse(payload).success,
 	);
 
+/**
+ * Stored Resolve assessment and expiry used to decide whether evidence can be reused for another
+ * request.
+ */
 export type ResolveAssessmentCacheValue = z.infer<typeof ResolveAssessmentCacheValueSchema>;
 
 /** Bind a stored assessment to the request and the anchors allowed under the current configuration. */

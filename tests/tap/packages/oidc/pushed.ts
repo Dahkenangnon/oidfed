@@ -1,3 +1,4 @@
+import { createFederationRequest } from "@oidfed/core";
 import { type KeyringEntry, StaticKeyring } from "@oidfed/crypto";
 import type QUnit from "qunit";
 import {
@@ -189,14 +190,14 @@ async function signedRequest(
 		f.clientChain,
 	);
 	if (!signed.ok) throw new Error(signed.error.description);
-	return new Request(`${f.ids.a}/par`, {
+	return createFederationRequest(`${f.ids.a}/par`, {
 		method: "POST",
 		headers: { "content-type": "application/x-www-form-urlencoded" },
 		body: new URLSearchParams({ client_id: f.ids.subject, request: signed.value }),
 	});
 }
 async function assertionRequest(f: Awaited<ReturnType<typeof fixture>>): Promise<Request> {
-	return new Request(`${f.ids.a}/par`, {
+	return createFederationRequest(`${f.ids.a}/par`, {
 		method: "POST",
 		headers: { "content-type": "application/x-www-form-urlencoded" },
 		body: new URLSearchParams({
@@ -261,7 +262,7 @@ export default (Q: QUnit) => {
 					);
 					const explicit = () =>
 						f.server.processExplicitRegistration(
-							new Request(`${f.ids.a}/registration`, {
+							createFederationRequest(`${f.ids.a}/registration`, {
 								method: "POST",
 								headers: { "content-type": C.MediaType.TrustChain },
 								body: JSON.stringify([explicitJwt, ...superiors]),
@@ -349,7 +350,7 @@ export default (Q: QUnit) => {
 						};
 						let posts = 0;
 						const httpClient: C.HttpClient = async (input, init) => {
-							const request = new Request(input, init);
+							const request = createFederationRequest(input, init);
 							if (request.url !== `${f.ids.a}/par`) return f.options.httpClient!(input, init);
 							posts++;
 							const form = new URLSearchParams(await request.clone().text());
@@ -410,7 +411,7 @@ export default (Q: QUnit) => {
 				{
 					requestDelivery: "par",
 					httpClient: async (input, init) => {
-						const url = new Request(input, init).url;
+						const url = createFederationRequest(input, init).url;
 						if (url !== `${f.ids.a}/par`) return f.options.httpClient!(input, init);
 						posts++;
 						return new Response(null, { status: 500 });
@@ -452,7 +453,7 @@ export default (Q: QUnit) => {
 				params.set("client_assertion", assertion);
 				const submit = (allowedAlgorithms: string[]) =>
 					par.server.processPushedAuthorizationRequest(
-						new Request(`${par.ids.a}/par`, {
+						createFederationRequest(`${par.ids.a}/par`, {
 							method: "POST",
 							headers: { "content-type": "application/x-www-form-urlencoded" },
 							body: params,
@@ -485,7 +486,7 @@ export default (Q: QUnit) => {
 								return delivery === "authorization"
 									? f.server.processAutomaticRegistration(jwt, options)
 									: f.server.processPushedAuthorizationRequest(
-											new Request(`${f.ids.a}/par`, {
+											createFederationRequest(`${f.ids.a}/par`, {
 												method: "POST",
 												headers: { "content-type": "application/x-www-form-urlencoded" },
 												body: new URLSearchParams({ client_id: f.ids.subject, request: jwt }),
@@ -551,7 +552,7 @@ export default (Q: QUnit) => {
 						if (mode === "private_key_jwt")
 							t.deepEqual(prepared.value.parameters.getAll("resource"), parameters.resource);
 						const result = await f.server.processPushedAuthorizationRequest(
-							new Request(prepared.value.endpoint, {
+							createFederationRequest(prepared.value.endpoint, {
 								method: "POST",
 								headers: prepared.value.headers,
 								body: prepared.value.parameters,
@@ -609,7 +610,7 @@ export default (Q: QUnit) => {
 						t.false(
 							(await f.server.processPushedAuthorizationRequest(await assertionRequest(f))).ok,
 						);
-						const unsigned = new Request(`${f.ids.a}/par`, {
+						const unsigned = createFederationRequest(`${f.ids.a}/par`, {
 							method: "POST",
 							headers: { "content-type": "application/x-www-form-urlencoded" },
 							body: new URLSearchParams({ client_id: f.ids.subject, response_type: "code" }),
@@ -690,7 +691,11 @@ export default (Q: QUnit) => {
 				t.false(
 					(
 						await f.server.processPushedAuthorizationRequest(
-							new Request(original.url, { method: "POST", headers: original.headers, body }),
+							createFederationRequest(original.url, {
+								method: "POST",
+								headers: original.headers,
+								body,
+							}),
 						)
 					).ok,
 				);
@@ -807,7 +812,7 @@ export default (Q: QUnit) => {
 							mode === "request_object" ? "string" : "undefined",
 						);
 						const request = () =>
-							new Request(prepared.value.endpoint, {
+							createFederationRequest(prepared.value.endpoint, {
 								method: "POST",
 								headers: prepared.value.headers,
 								body: new URLSearchParams(prepared.value.parameters),
@@ -903,7 +908,7 @@ export default (Q: QUnit) => {
 				const request = (omit: boolean) => {
 					const form = new URLSearchParams(prepared.value.parameters);
 					if (omit) form.delete("request");
-					return new Request(prepared.value.endpoint, {
+					return createFederationRequest(prepared.value.endpoint, {
 						method: "POST",
 						headers: prepared.value.headers,
 						body: form,
@@ -969,7 +974,7 @@ export default (Q: QUnit) => {
 					const form = new URLSearchParams(prepared.value.parameters);
 					for (const [key, value] of Object.entries(extra)) form.set(key, value);
 					const result = await f.server.processPushedAuthorizationRequest(
-						new Request(prepared.value.endpoint, {
+						createFederationRequest(prepared.value.endpoint, {
 							method: "POST",
 							headers: prepared.value.headers,
 							body: form,

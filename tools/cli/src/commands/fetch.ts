@@ -1,3 +1,5 @@
+/** Fetch a subordinate statement from an authority. */
+
 import {
 	decodeEntityStatement,
 	fetchSubordinateStatement,

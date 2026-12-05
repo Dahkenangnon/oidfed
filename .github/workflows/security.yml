@@ -57,76 +57,96 @@ concurrency:
 
 jobs:
   checks:
-    name: Scoped source, dependencies, and artifacts
+    name: Package security checks
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm security:install
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Install security tools
+        run: pnpm security:install
       - name: Build the six library packages
         run: pnpm --filter @oidfed/core --filter @oidfed/authority --filter @oidfed/leaf --filter @oidfed/oidc --filter @oidfed/wallet --filter @oidfed/crypto build
-      - run: pnpm security:test
-      - run: pnpm security:lint
-      - run: pnpm security:architecture
-      - run: pnpm security:secrets
-      - name: Check changed published dependencies on PRs; the full graph otherwise
+      - name: Test the security rules
+        run: pnpm security:test
+      - name: Scan package source for security issues
+        run: pnpm security:lint
+      - name: Check package architecture boundaries
+        run: pnpm security:architecture
+      - name: Scan for exposed secrets
+        run: pnpm security:secrets
+      - name: Audit published dependencies
         env:
           SECURITY_BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: pnpm security:dependencies
-      - run: pnpm security:artifacts
-      - run: pnpm security:workflows
-      - name: Generated security properties and regression suite
+      - name: Inspect package artifacts
+        run: pnpm security:artifacts
+      - name: Check GitHub Actions workflows
+        run: pnpm security:workflows
+      - name: Run security property and regression tests
         env:
           TSX_TSCONFIG_PATH: tests/tap/tsconfig.json
         run: node --import tsx tests/tap/run-node.ts
-      - name: Advisory unused-code and duplication reports
+      - name: Report unused and duplicated code
         run: pnpm security:advisory
 
   deep-checks:
-    name: Bounded fuzzing and mutation checks
+    name: Fuzzing and mutation tests
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .node-version
           cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm security:fuzz
+      - name: Install locked dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Run fuzz tests
+        run: pnpm security:fuzz
         env:
           FUZZ_SECONDS: '120'
-      - run: pnpm security:mutation
+      - name: Run mutation tests
+        run: pnpm security:mutation
 
   codeql:
-    name: CodeQL security-extended (six packages)
+    name: CodeQL scan (SDK packages)
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
       contents: read
       security-events: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: github/codeql-action/init@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4
+      - name: Initialize CodeQL for JavaScript and TypeScript
+        uses: github/codeql-action/init@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4
         with:
           languages: javascript-typescript
           build-mode: none
           config-file: scripts/security/codeql.yml
-      - uses: github/codeql-action/analyze@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4
+      - name: Run CodeQL analysis
+        uses: github/codeql-action/analyze@1bd86f2fdb4b86187fa4059f16f31a3202acc9ea # v4
         with:
           category: '/language:javascript-typescript/spec-packages'

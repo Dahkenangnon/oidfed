@@ -1,3 +1,5 @@
+/** Read a federation endpoint URL from the entity’s published configuration. */
+
 import {
 	decodeEntityStatement,
 	type EntityId,

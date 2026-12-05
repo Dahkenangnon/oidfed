@@ -1,3 +1,5 @@
+/** Display an individual step in a Trust Chain. */
+
 import type { ParsedEntityStatement } from "@oidfed/core";
 import { Badge } from "@oidfed/ui";
 import { ChevronDown, ChevronRight } from "lucide-react";

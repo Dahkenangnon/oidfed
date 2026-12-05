@@ -1,4 +1,9 @@
-/** Optional Web Crypto backend. Global crypto is resolved at construction, never import. */
+/**
+ * Create a Web Crypto engine using the supplied or runtime crypto implementation. The factory
+ * resolves the runtime backend when called.
+ * @packageDocumentation
+ */
+
 import {
 	assertSigningPublicJwk,
 	assertVerificationKey,
@@ -137,6 +142,9 @@ function importable(key: Jwk): object {
 	// Agreement is validated before import. Explicit Web Crypto parameters also work
 	// in runtimes whose JWK alg vocabulary predates fully specified JOSE identifiers.
 	delete fields.alg;
+	// WebKit rejects the optional use hint on Ed25519 imports. The explicit key usage
+	// and the JOSE key checks already restrict this operation to signing or verification.
+	if (key.kty === "OKP" && key.crv === "Ed25519" && key.use === "sig") delete fields.use;
 	if (key.key_ops) fields.key_ops = [...key.key_ops];
 	return fields;
 }

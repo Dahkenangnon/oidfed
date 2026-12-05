@@ -1,3 +1,5 @@
+/** Verify a JWT signature against a JWKS. */
+
 import {
 	decodeEntityStatement,
 	err,

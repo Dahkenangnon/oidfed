@@ -1,3 +1,5 @@
+/** Retrieve and inspect signed JWK Sets advertised in entity metadata. */
+
 import type { JWKSet } from "@oidfed/core";
 import { verifySignedJwkSet } from "@oidfed/core";
 import { useCallback, useRef, useState } from "react";

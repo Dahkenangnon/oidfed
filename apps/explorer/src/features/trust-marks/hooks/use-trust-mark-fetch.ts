@@ -1,3 +1,5 @@
+/** Request a Trust Mark from its issuer and track the response. */
+
 import { decodeEntityStatement, fetchEntityConfiguration, validateEntityId } from "@oidfed/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSettings } from "@/hooks/use-settings";

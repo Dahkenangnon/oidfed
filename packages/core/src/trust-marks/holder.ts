@@ -1,5 +1,7 @@
-import { cloneData } from "../data-copy.js";
 /** Serialized, validated updates to a holder's published Trust Mark references. */
+
+// biome-ignore assist/source/organizeImports: Preserve dependency evaluation order.
+import { cloneData } from "../data-copy.js";
 
 import { createConcurrencyLimiter } from "../async-operation.js";
 import { decodeEntityStatement } from "../jose/verify.js";
@@ -15,14 +17,17 @@ import {
 import { fetchTrustMarkForIssuer } from "./fetch.js";
 import { trustMarkOperation } from "./operation.js";
 
+/** Issuer evidence and replacement policy for attaching a mark to its holder. */
 export interface AttachTrustMarkOptions
 	extends Omit<ValidateTrustMarkWithIssuerOptions, "expectedSubject"> {
 	readonly issuerEvidence: TrustMarkIssuerContext;
 	readonly replacement?: "same-issuer-and-type";
 }
+/** Selects published Trust Mark references to remove from a holder. */
 export type RemoveTrustMarkSelector =
 	| { readonly jwt: string }
 	| { readonly issuer: string; readonly trustMarkType: string };
+/** Retrieval and validation settings for obtaining a mark and publishing it on its holder. */
 export interface FetchAndAttachTrustMarkOptions {
 	readonly issuer: string;
 	readonly trustMarkType: string;

@@ -24,6 +24,7 @@ function readPage(path: string) {
 
 /** Resolve local destinations, including site routes and directory README pages. */
 function linkProblem(href: string, source: string): string | undefined {
+	if (href.startsWith("https://oidfed.com/docs/")) href = href.slice("https://oidfed.com".length);
 	if (/^(?:[a-z][a-z0-9+.-]*:|\/\/)/i.test(href)) return;
 	const [destination = "", fragment] = href.split("#", 2);
 	const path = decodeURI(destination.split("?", 1)[0] ?? "");

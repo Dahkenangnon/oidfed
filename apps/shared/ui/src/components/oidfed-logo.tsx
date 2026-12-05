@@ -1,3 +1,5 @@
+/** Render the OidFed logo and its mark. */
+
 import type { HTMLAttributes, SVGProps } from "react";
 import { cn } from "../lib/utils";
 

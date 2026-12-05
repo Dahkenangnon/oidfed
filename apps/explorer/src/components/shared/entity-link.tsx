@@ -1,3 +1,5 @@
+/** Link an Entity Identifier to its Explorer inspection page. */
+
 import { ExternalLink } from "lucide-react";
 import { useNavigate } from "react-router";
 

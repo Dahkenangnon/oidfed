@@ -1,3 +1,5 @@
+/** Simulate metadata policy application and display the effective result. */
+
 import {
 	applyMetadataPolicy,
 	operators,

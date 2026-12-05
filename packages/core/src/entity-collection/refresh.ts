@@ -1,9 +1,11 @@
+/** Bounded collection traversal and validation before snapshot publication. */
+
+// biome-ignore assist/source/organizeImports: Preserve dependency evaluation order.
 import { randomUuid } from "../crypto-runtime.js";
 import { cloneData } from "../data-copy.js";
 import { withOperationCache } from "../storage/cache-view.js";
 import { getCacheStorage } from "../storage/capabilities.js";
 import type { CacheStore } from "../storage/contracts.js";
-/** Bounded collection traversal and validation before snapshot publication. */
 
 import { z } from "zod";
 import { createConcurrencyLimiter, waitForOperation } from "../async-operation.js";

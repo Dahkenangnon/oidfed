@@ -48,10 +48,12 @@ export function validateEndpointPostParameters(
 
 /** Federation §8.2.1 filters by membership in the requested Entity Types. */
 export const LIST_UNORDERED_PARAMETERS = Object.freeze(["entity_type"] as const);
+/** Extended Listing selectors compared by set membership when reconciling fixed and supplied parameters. */
 export const EXTENDED_LIST_UNORDERED_PARAMETERS = Object.freeze([
 	"entity_type",
 	"trust_mark_type",
 ] as const);
+/** Resolve selectors compared by set membership when reconciling fixed and supplied parameters. */
 export const RESOLVE_UNORDERED_PARAMETERS = Object.freeze(["trust_anchor", "entity_type"] as const);
 
 /** Selectors understood by the built-in federation clients and hosts. */
@@ -85,6 +87,7 @@ export const COLLECTION_UNORDERED_PARAMETERS = Object.freeze([
 	"locale",
 ] as const);
 
+/** Extra endpoint parameters represented as single or repeated string values. */
 export type EndpointAdditionalParameters = Readonly<Record<string, string | readonly string[]>>;
 const reserved = new Set([
 	"entity_type",

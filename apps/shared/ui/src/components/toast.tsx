@@ -1,3 +1,5 @@
+/** Present application notifications and their dismissal controls. */
+
 "use client";
 
 import { Toast } from "@base-ui/react/toast";

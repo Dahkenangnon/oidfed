@@ -549,6 +549,10 @@ const essentialOperator: PolicyOperatorDefinition = {
 	},
 };
 
+/**
+ * The standard metadata-policy operator definitions used for merge, combination, and application rules.
+ * Register additional operators through the options contract.
+ */
 export const operators: Record<string, PolicyOperatorDefinition> = {
 	[PolicyOperator.Value]: valueOperator,
 	[PolicyOperator.Add]: addOperator,

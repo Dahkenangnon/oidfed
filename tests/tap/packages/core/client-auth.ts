@@ -1,3 +1,4 @@
+import { createFederationRequest } from "@oidfed/core";
 import { StaticKeyring } from "@oidfed/crypto";
 import { createWebCryptoEngine } from "@oidfed/crypto/web";
 import { decodeJwt } from "jose";
@@ -392,7 +393,7 @@ export default (Q: QUnit) => {
 					{ engine: testEngine },
 				);
 				const request = (credential: string) =>
-					new Request("https://server.example/endpoint", {
+					createFederationRequest("https://server.example/endpoint", {
 						method: "POST",
 						headers: {
 							authorization: credential,
@@ -424,7 +425,7 @@ export default (Q: QUnit) => {
 				t.equal(
 					(
 						await assertion(
-							new Request("https://server.example/endpoint", {
+							createFederationRequest("https://server.example/endpoint", {
 								method: "POST",
 								headers: { "content-type": "application/x-www-form-urlencoded" },
 								body: "client_assertion=recognized&client_assertion_type=custom",
@@ -615,7 +616,7 @@ export default (Q: QUnit) => {
 					{ engine: testEngine },
 				);
 				const response = await handler(
-					new Request("https://server.example/endpoint", {
+					createFederationRequest("https://server.example/endpoint", {
 						method: "POST",
 						body: "proof=invalid",
 						headers: { "content-type": "application/x-www-form-urlencoded" },

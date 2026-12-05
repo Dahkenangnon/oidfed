@@ -1,3 +1,5 @@
+/** Coordinate Trust Mark inspection, retrieval, listing and status checks. */
+
 import { Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from "@oidfed/ui";
 import { AlertTriangle, BadgeCheck } from "lucide-react";
 import { useCallback, useState } from "react";

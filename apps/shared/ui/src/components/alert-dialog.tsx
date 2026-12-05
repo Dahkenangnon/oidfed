@@ -1,3 +1,5 @@
+/** Compose modal prompts that require the user to acknowledge or confirm an action. */
+
 "use client";
 
 import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog";

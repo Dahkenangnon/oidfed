@@ -1,3 +1,5 @@
+/** Collect starting entities for a topology graph. */
+
 import { Button, Input } from "@oidfed/ui";
 import { Network, Plus, X } from "lucide-react";
 import { useCallback, useRef, useState } from "react";

@@ -93,6 +93,17 @@ function pageName({ heading, path }: Pick<DocsSeoInput, "heading" | "path">): st
 	const api = docsPackage(path);
 	if (api && path === `/docs/api/${api}`) return `${PACKAGE_LABELS[api]} API reference`;
 
+	if (path === "/docs/api/crypto/reference/jose") return "JOSE adapter";
+	if (path === "/docs/api/crypto/reference/web") return "Web Crypto adapter";
+
+	if (api && path.includes("/reference/")) {
+		const kind = heading.match(/^(?:Type Alias|Function|Interface|Class|Variable|Enumeration): (.+)$/)?.[1];
+		if (kind) {
+			const symbol = kind.replace(/\(\)$/, "");
+			// Keep same-named type/value exports distinguishable in search results.
+			return path.includes("/variables/") ? `${symbol} value` : symbol;
+		}
+	}
 	return heading.replace(SECTION_NUMBER, "").trim();
 }
 
@@ -136,7 +147,9 @@ export function docsSeo(input: DocsSeoInput): DocsSeo {
 
 	return {
 		title: titled,
-		description: DESCRIPTION_OVERRIDES[path] ?? input.description,
+		description: DESCRIPTION_OVERRIDES[path] ?? (api && input.description.length < 70
+			? `${name} in the OidFed ${PACKAGE_LABELS[api]} API. See its public TypeScript declaration, parameters and related federation operations.`.slice(0, 160)
+			: input.description),
 		section,
 		breadcrumbs: trail(path).map((ancestor) => ({
 			name: ancestor === path ? name : crumbName(ancestor),

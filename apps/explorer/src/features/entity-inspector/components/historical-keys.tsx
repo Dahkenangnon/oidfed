@@ -1,3 +1,5 @@
+/** Display an entity’s historical keys with their status and validity dates. */
+
 import {
 	Badge,
 	Button,

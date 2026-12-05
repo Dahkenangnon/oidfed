@@ -1,3 +1,5 @@
+/** Show Trust Mark claims, validity dates and verification details. */
+
 import type { TrustMarkDelegationPayload, TrustMarkPayload } from "@oidfed/core";
 import { TrustMarkStatus } from "@oidfed/core";
 import { Badge, Card, CardContent, CardHeader, CardTitle } from "@oidfed/ui";

@@ -1,3 +1,5 @@
+/** Group related actions in a shared toolbar. */
+
 "use client";
 
 import { Toolbar as ToolbarPrimitive } from "@base-ui/react/toolbar";

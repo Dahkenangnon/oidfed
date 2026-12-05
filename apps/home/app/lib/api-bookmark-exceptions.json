@@ -1,0 +1,141 @@
+{
+	"/docs/api/authority/storage": {
+		"subordinaterecord": "/docs/api/core/reference/type-aliases/SubordinateRecord",
+		"subordinaterecordupdate": "/docs/api/core/reference/type-aliases/SubordinateRecordUpdate",
+		"listfilter": "/docs/api/core/reference/interfaces/ListFilter",
+		"listpageoptions": "/docs/api/core/reference/interfaces/ListPageOptions",
+		"listpage": "/docs/api/core/reference/interfaces/ListPage",
+		"subordinateeventannotations": "/docs/api/core/reference/interfaces/SubordinateEventAnnotations"
+	},
+	"/docs/api/core/authentication": {
+		"choose-a-client-attestation-profile": "/docs/features/15.5.client-assertions#choose-a-client-attestation-profile"
+	},
+	"/docs/api/core/chains": {
+		"usage-example": "/docs/api/core/reference/functions/chainRemainingTtl"
+	},
+	"/docs/api/core/constants": {
+		"interop_recommended_algorithms": "/docs/api/crypto/reference/variables/INTEROP_RECOMMENDED_ALGORITHMS",
+		"default_allowed_algorithms": "/docs/api/crypto/reference/variables/CLASSICAL_ALGORITHMS"
+	},
+	"/docs/api/core/contracts": {
+		"entityid": "/docs/api/core/reference/functions/entityId",
+		"entityid-1": "/docs/api/core/reference/type-aliases/EntityId",
+		"federationerror": "/docs/api/core/reference/functions/federationError",
+		"federationerror-1": "/docs/api/core/reference/type-aliases/FederationError",
+		"usage-example": "/docs/api/core/reference/functions/flatMap",
+		"usage-example-1": "/docs/api/core/reference/functions/runAsyncOperation",
+		"usage-example-2": "/docs/api/core/reference/functions/setOwn"
+	},
+	"/docs/api/core/endpoints": {
+		"usage-example": "/docs/api/core/reference/functions/prepareEndpointParameters"
+	},
+	"/docs/api/core/keys": {
+		"usage-example": "/docs/api/core/reference/functions/validateSignedJwkSetSpecHygiene"
+	},
+	"/docs/api/core/marks": {
+		"trustmarkissuercontext": "/docs/api/core/reference/functions/trustMarkIssuerContext",
+		"trustmarkissuercontext-1": "/docs/api/core/reference/type-aliases/TrustMarkIssuerContext"
+	},
+	"/docs/api/core/policy": {
+		"usage-example": "/docs/api/core/reference/functions/checkNamingConstraints"
+	},
+	"/docs/api/core/schemas": {
+		"compose-schemas": "/docs/features/4.3.metadata-completion#compose-schemas"
+	},
+	"/docs/api/core/statements": {
+		"usage-example": "/docs/api/core/reference/functions/validateCriticalClaims"
+	},
+	"/docs/api/core/storage": {
+		"record-validation": "/docs/features/11.1.storage#record-validation",
+		"scoped-repositories": "/docs/features/11.1.storage#scoped-repositories",
+		"validation-and-composition": "/docs/features/11.1.storage#validation-and-composition"
+	},
+	"/docs/api/leaf/hosts": {
+		"leafresolver": "/docs/api/leaf/reference/classes/Leaf#resolver",
+		"leafcollection": "/docs/api/leaf/reference/classes/Leaf#collection"
+	},
+	"/docs/api/oidc/roles": {
+		"oauthauthorizationserverroleassessentity": "/docs/api/oidc/reference/classes/OAuthAuthorizationServerRole#assessentity-1",
+		"oauthauthorizationserverroleconfig": "/docs/api/oidc/reference/classes/OAuthAuthorizationServerRole#config",
+		"oauthauthorizationserverroleassessentity-1": "/docs/api/oidc/reference/classes/OAuthAuthorizationServerRole#assessentity",
+		"oauthauthorizationserverroleconfig-1": "/docs/api/oidc/reference/type-aliases/OAuthAuthorizationServerRoleConfig",
+		"oauthclientroleassessentity": "/docs/api/oidc/reference/classes/OAuthClientRole#assessentity-1",
+		"oauthclientroleconfig": "/docs/api/oidc/reference/classes/OAuthClientRole#config",
+		"oauthclientroleassessentity-1": "/docs/api/oidc/reference/classes/OAuthClientRole#assessentity",
+		"oauthclientroleconfig-1": "/docs/api/oidc/reference/type-aliases/OAuthClientRoleConfig",
+		"oauthresourceroleassessentity": "/docs/api/oidc/reference/classes/OAuthResourceRole#assessentity-1",
+		"oauthresourceroleconfig": "/docs/api/oidc/reference/classes/OAuthResourceRole#config",
+		"oauthresourceroleassessentity-1": "/docs/api/oidc/reference/classes/OAuthResourceRole#assessentity",
+		"oauthresourceroleconfig-1": "/docs/api/oidc/reference/interfaces/OAuthResourceRoleConfig",
+		"oidcproviderroleassessentity": "/docs/api/oidc/reference/classes/OidcProviderRole#assessentity-1",
+		"oidcproviderroleconfig": "/docs/api/oidc/reference/classes/OidcProviderRole#config",
+		"oidcproviderroleassessentity-1": "/docs/api/oidc/reference/classes/OidcProviderRole#assessentity",
+		"oidcproviderroleconfig-1": "/docs/api/oidc/reference/interfaces/OidcProviderRoleConfig",
+		"oidcrelyingpartyroleassessentity": "/docs/api/oidc/reference/classes/OidcRelyingPartyRole#assessentity-1",
+		"oidcrelyingpartyroleconfig": "/docs/api/oidc/reference/classes/OidcRelyingPartyRole#config",
+		"oidcrelyingpartyroleassessentity-1": "/docs/api/oidc/reference/classes/OidcRelyingPartyRole#assessentity",
+		"oidcrelyingpartyroleconfig-1": "/docs/api/oidc/reference/interfaces/OidcRelyingPartyRoleConfig"
+	},
+	"/docs/api/wallet/wallet": {
+		"choose-your-actor": "/docs/features/16.1.wallet-roles#choose-your-actor",
+		"signed-dc-api-requests": "/docs/features/16.7.wallet-request-creation#signed-dc-api-requests",
+		"wallet-issuance-under-draft-06": "/docs/features/16.6.wallet-authentication#wallet-issuance-under-draft-06",
+		"key-attestation-in-a-credential-request": "/docs/features/16.5.wallet-attestation-verification#key-attestation-in-a-credential-request",
+		"build-wallet-client-attestation-headers": "/docs/features/16.6.wallet-authentication#build-wallet-client-attestation-headers",
+		"credentialissuerroleauthenticatewalletrequest": "/docs/api/wallet/reference/classes/CredentialIssuerRole#authenticatewalletrequest-1",
+		"credentialissuerroleauthenticatewalletrequest-1": "/docs/api/wallet/reference/classes/CredentialIssuerRole#authenticatewalletrequest",
+		"credentialissuerroleverifykeyattestation": "/docs/api/wallet/reference/classes/CredentialIssuerRole#verifykeyattestation-1",
+		"credentialissuerroleverifykeyattestation-1": "/docs/api/wallet/reference/classes/CredentialIssuerRole#verifykeyattestation",
+		"credentialissuerroleconfig": "/docs/api/wallet/reference/classes/CredentialIssuerRole#config",
+		"credentialverifierproviderrolediscover": "/docs/api/wallet/reference/classes/CredentialVerifierProviderRole#discover-1",
+		"credentialverifierproviderrolediscover-1": "/docs/api/wallet/reference/classes/CredentialVerifierProviderRole#discover",
+		"credentialverifierproviderrolecreateverifierattestation": "/docs/api/wallet/reference/classes/CredentialVerifierProviderRole#createverifierattestation-1",
+		"credentialverifierproviderrolecreateverifierattestation-1": "/docs/api/wallet/reference/classes/CredentialVerifierProviderRole#createverifierattestation",
+		"credentialverifierroleconfig": "/docs/api/wallet/reference/classes/CredentialVerifierRole#config",
+		"walletproviderroleconfig": "/docs/api/wallet/reference/classes/WalletProviderRole#config",
+		"attestation-status-lists": "/docs/features/16.5.wallet-attestation-verification#attestation-status-lists"
+	},
+	"/docs/api/authority": {
+		"federation-hosts": "/docs/features/1.1.entity-roles",
+		"trust-marks": "/docs/features/6.trust-marks",
+		"storage": "/docs/features/11.1.storage"
+	},
+	"/docs/api/core": {
+		"storage": "/docs/features/11.1.storage",
+		"identifiers-results-and-host-contracts": "/docs/features/1.1.entity-roles",
+		"client-and-endpoint-authentication": "/docs/features/7.5.endpoint-authentication",
+		"entity-statements-and-signatures": "/docs/features/2.entity-statements",
+		"keys-rollover-and-protocol-jwks": "/docs/features/9.updates-and-keys",
+		"federation-endpoint-clients-and-responses": "/docs/features/7.federation-endpoints",
+		"discovery-chain-validation-and-assessments": "/docs/features/8.discovery",
+		"metadata-policies-and-constraints": "/docs/features/5.federation-policy",
+		"trust-marks": "/docs/features/6.trust-marks",
+		"entity-collection": "/docs/features/14.entity-collection",
+		"schemas-and-wire-types": "/docs/api/core/reference/variables/BaseEntityStatementSchema",
+		"protocol-constants-and-defaults": "/docs/api/core#variables"
+	},
+	"/docs/api/leaf": {
+		"federation-hosts": "/docs/api/leaf/reference/classes/Leaf"
+	},
+	"/docs/api/oidc": {
+		"metadata-and-wire-types": "/docs/features/15.1.oidc-roles",
+		"registration-and-protocol-keys": "/docs/features/15.oidc-and-oauth",
+		"protocol-roles-and-configuration": "/docs/features/15.1.oidc-roles",
+		"identifiers-results-and-host-contracts": "/docs/features/1.1.entity-roles"
+	},
+	"/docs/api/wallet": {
+		"wallet-federation-operations": "/docs/features/16.wallet",
+		"choose-your-actor": "/docs/features/16.1.wallet-roles#choose-your-actor"
+	},
+	"/docs/api": {
+		"reading-a-result": "/docs/features/11.4.logging-errors#handle-an-operation-result",
+		"from-a-call-to-a-workflow": "/docs/features"
+	},
+	"/docs/api/crypto": {
+		"contracts": "/docs/api/crypto#interfaces",
+		"root-operations": "/docs/api/crypto#functions",
+		"register-a-custom-jws-algorithm": "/docs/features/11.7.crypto#register-a-custom-jws-algorithm",
+		"optional-backends": "/docs/features/11.7.crypto#optional-backends",
+		"standards-and-boundaries": "/docs/features/11.7.crypto#standards-and-boundaries"
+	}
+}

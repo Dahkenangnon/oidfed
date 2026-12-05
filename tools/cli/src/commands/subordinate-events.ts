@@ -1,3 +1,5 @@
+/** Fetch and verify an authority's recorded subordinate history. */
+
 import {
 	decodeEntityConfiguration,
 	err,

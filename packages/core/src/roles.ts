@@ -1,6 +1,8 @@
+/** Detached role metadata composition and shared publication validation. */
+
+// biome-ignore assist/source/organizeImports: Preserve dependency evaluation order.
 import type { JwsAlgorithmRegistry } from "@oidfed/crypto";
 import { cloneData } from "./data-copy.js";
-/** Detached role metadata composition and shared publication validation. */
 
 import { isObject, setOwn } from "./callbacks.js";
 import { validatePublishedMetadataKeys } from "./schemas/jwk.js";

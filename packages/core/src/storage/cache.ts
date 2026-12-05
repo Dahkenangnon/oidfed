@@ -1,9 +1,10 @@
+/** In-memory TTL caching and deterministic cache keys for federation evidence. */
+
+// biome-ignore assist/source/organizeImports: Preserve dependency evaluation order.
 import type { CryptoEngine } from "@oidfed/crypto";
 import { sha256Hex } from "../crypto-runtime.js";
 import type { CacheStore } from "./contracts.js";
 import { StorageJsonSchema } from "./record-schemas.js";
-
-/** In-memory TTL caching and deterministic cache keys for federation evidence. */
 
 import { CachePrefix } from "../constants.js";
 import { assertPositiveTtlSeconds } from "../ttl.js";

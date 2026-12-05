@@ -1,3 +1,5 @@
+/** List subordinate entities of an authority via the Extended Subordinate Listing endpoint (paginated, with bulk claim retrieval). */
+
 import {
 	type ExtendedListClaim,
 	ExtendedListQuerySchema,

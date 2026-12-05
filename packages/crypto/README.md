@@ -96,4 +96,4 @@ const engine = createJoseEngine();
 
 JOSE uses global Web Crypto to verify signatures. If you pass an implementation to the JOSE adapter, it uses that implementation for hashing and randomness. Use `/web` or provide your own `CryptoEngine` if you need to supply the entire backend.
 
-The test suite covers Node, Bun, Deno, workerd, Electron, and Chromium. React Native and native keystore integrations are outside that test matrix. See the [API reference](https://oidfed.com/docs/api/crypto) and [adapter recipes](https://oidfed.com/docs/api/crypto/adapters).
+The test suite covers Node, Bun, Deno, workerd, Electron, Chromium, Firefox, and WebKit. React Native and native keystore integrations are outside that test matrix. See the [API reference](https://oidfed.com/docs/api/crypto) and [adapter recipes](https://oidfed.com/docs/features/11.8.crypto-adapters).

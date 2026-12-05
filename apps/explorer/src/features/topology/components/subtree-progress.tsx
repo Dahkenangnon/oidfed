@@ -1,3 +1,5 @@
+/** Show progress while walking a federation subtree. */
+
 import { Button } from "@oidfed/ui";
 import { AlertCircle, X } from "lucide-react";
 import type { WalkProgress } from "../types";

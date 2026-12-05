@@ -1,5 +1,7 @@
-import { cloneData } from "../data-copy.js";
 /** Superior-first metadata policy resolution and operator combination. */
+
+// biome-ignore assist/source/organizeImports: Preserve dependency evaluation order.
+import { cloneData } from "../data-copy.js";
 
 import { callSynchronous } from "../callbacks.js";
 import { InternalErrorCode, PolicyOperator } from "../constants.js";

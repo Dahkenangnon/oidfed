@@ -1,3 +1,5 @@
+/** Validate expected issuer identifiers and build shared JWT verification options for endpoint responses. */
+
 import type { FederationArtifact } from "@oidfed/crypto";
 import { InternalErrorCode } from "../constants.js";
 import { err, type FederationError, ok, type Result } from "../errors.js";
@@ -8,6 +10,7 @@ export function apiError(description: string): FederationError {
 	return { code: InternalErrorCode.SignatureInvalid, description };
 }
 
+/** Expected signer identity, clock, and clock skew for verifying a signed federation response. */
 export interface VerifyOptions extends FederationOptions {
 	/** Expected signer identity from trusted configuration or validated federation evidence. */
 	expectedIssuer: string;

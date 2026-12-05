@@ -1,3 +1,5 @@
+/** Compose popup menus with actions, submenus and selectable items. */
+
 "use client";
 
 import { Menu as MenuPrimitive } from "@base-ui/react/menu";

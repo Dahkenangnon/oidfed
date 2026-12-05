@@ -1,3 +1,5 @@
+/** Check expiration for a batch of listed subordinates. */
+
 import { resolveTrustChains, type TrustAnchorSet, validateEntityId } from "@oidfed/core";
 import { useCallback, useState } from "react";
 import type { ExpiryEntry, ScanProgress } from "@/features/expiry/hooks/use-expiry-scan";

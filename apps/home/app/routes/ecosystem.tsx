@@ -353,8 +353,8 @@ const specDocs = [
 	},
 	{
 		label: "OpenID Federation for Wallet Architectures 1.0",
-		status: "Draft 05",
-		href: "https://openid.net/specs/openid-federation-wallet-1_0-05.html",
+		status: "Draft 06 (experimental)",
+		href: "https://openid.net/specs/openid-federation-wallet-1_0-06.html",
 		implemented: true,
 	},
 	{
@@ -643,7 +643,7 @@ function OurImplementation() {
 							</div>
 							<p className="text-[14px] leading-relaxed text-muted-foreground">
 								6 libraries, 3 apps, and 17 CLI commands. The library test suite runs on Node.js,
-								Deno, Bun, workerd, Electron, and Chromium. Source at{" "}
+								Deno, Bun, workerd, Electron, Chromium, Firefox, and WebKit. Source at{" "}
 								<a
 									href="https://github.com/Dahkenangnon/oidfed"
 									target="_blank"
@@ -729,8 +729,7 @@ function SpecStatus() {
 						bindings.
 					</p>
 					<p className="mt-3 leading-relaxed text-muted-foreground">
-						The list identifies the versions OidFed implements. Find newer publications in the Trust
-						Journal, including Wallet Draft 06 and Entity Collection Draft 02.
+						The Trust Journal tracks publications from the standards working groups.
 					</p>
 					<Link
 						to="/trust-journal#standards"
