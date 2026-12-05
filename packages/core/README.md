@@ -108,7 +108,7 @@ Core provides the Draft 01 collection service and HTTP client. The service suppo
 
 For a detailed API reference, configuration options, and core architectural guides, see the [core API reference](https://oidfed.com/docs/api/core) file.
 
-For mobile app setup, see [React Native compatibility](https://oidfed.com/docs/api/react-native).
+For mobile app setup, see [React Native compatibility](https://oidfed.com/docs/features/11.10.react-native).
 
 ## License
 

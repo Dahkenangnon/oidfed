@@ -83,7 +83,7 @@ export async function createRelyingParty(federationSigner: Signer, protocolSigne
 }
 ```
 
-The application supplies stable signers and chooses its engine. The host derives managed protocol JWKS from the configured purpose snapshots. `SoftwareSigner` from `@oidfed/crypto/web` is available for software custody; custom signers can retain native or remote key handles. See the [crypto adapter guide](https://oidfed.com/docs/api/crypto/adapters).
+The application supplies stable signers and chooses its engine. The host derives managed protocol JWKS from the configured purpose snapshots. `SoftwareSigner` from `@oidfed/crypto/web` is available for software custody; custom signers can retain native or remote key handles. See the [crypto adapter guide](https://oidfed.com/docs/features/11.8.crypto-adapters).
 
 ## Entity Collection
 

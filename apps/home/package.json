@@ -25,11 +25,12 @@
 	},
 	"type": "module",
 	"scripts": {
-		"dev": "react-router dev",
-		"build": "react-router build",
-		"test": "node --import tsx --test test/*.test.ts",
-		"typecheck": "react-router typegen && tsc",
-		"clean": "rm -rf build .react-router"
+		"dev": "pnpm docs:api && react-router dev",
+		"build": "pnpm docs:api && react-router build && node --test scripts/*.test.mjs",
+		"test": "pnpm docs:api && node --import tsx --test test/*.test.ts",
+		"typecheck": "pnpm docs:api && react-router typegen && tsc",
+		"clean": "rm -rf build .react-router",
+		"docs:api": "node scripts/generate-api.mjs"
 	},
 	"dependencies": {
 		"@fontsource-variable/inter": "^5.3.0",
@@ -52,6 +53,8 @@
 		"markdown-it": "^15.0.3",
 		"shiki": "4.6.0",
 		"tailwindcss": "^4.3.5",
+		"typedoc": "0.28.20",
+		"typedoc-plugin-markdown": "4.14.1",
 		"typescript": "^6.0.3",
 		"vite": "^8.3.8"
 	}

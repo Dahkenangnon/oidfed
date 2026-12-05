@@ -89,4 +89,4 @@ To set your own cadence, set `cleanupIntervalSeconds: 0` and schedule `await sto
 
 After `pnpm --filter '@oidfed/core...' build`, run `pnpm test:storage:adapters`. It starts PostgreSQL 18.6 in Docker, runs the contract and regression tests, and checks that a Collection cursor resumes after a restart.
 
-[Storage API](../../docs/api/core/storage.md) · [Migration guide](../../docs/api/migration-v3.md#federation-storage)
+[Storage API](https://oidfed.com/docs/api/core/reference/interfaces/FederationStorage) · [Migration guide](../../docs/features/11.9.migration-v3.md#federation-storage)

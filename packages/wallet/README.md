@@ -33,6 +33,31 @@ The package supports JWT Wallet Attestations, proof-of-possession authentication
 
 See the [wallet API reference](https://oidfed.com/docs/api/wallet) for public roles, signatures, validation contracts, and usage examples.
 
-For mobile app setup, see [React Native compatibility](https://oidfed.com/docs/api/react-native).
+## Start with your actor
 
-All four roles expose `parsePublicationMetadata()` for partial publications and `parseMetadata()` for completed effective metadata. Matching `*PublicationMetadata` types are available from the package entrypoint; see the [metadata reference](https://oidfed.com/docs/api/wallet/wallet#walletprovidermetadata).
+A wallet can verify an incoming presentation request with just its locally configured engine and anchors. For a request by reference, retrieve the JWT from the approved URI before completing it.
+
+```ts
+import { WalletInstance, type WalletInstanceConfig } from "@oidfed/wallet";
+
+export async function receiveInline(config: WalletInstanceConfig, clientId: string, jwt: string) {
+  const wallet = new WalletInstance(config);
+  const prepared = await wallet.prepareAuthorizationRequest({ client_id: clientId, request: jwt });
+  if (!prepared.ok) return prepared;
+  return wallet.completeAuthorizationRequest(prepared.value, jwt);
+}
+```
+
+A reader signs the Request Object with its own attested key. Its verifier organization supplies the Entity Identifier. The provider supplies the Verifier Attestation.
+
+```ts
+import { CredentialVerifierInstance, type AttestedAuthorizationRequestInput, type WalletInstanceConfig } from "@oidfed/wallet";
+
+export function signAtTerminal(config: WalletInstanceConfig, input: AttestedAuthorizationRequestInput) {
+  return new CredentialVerifierInstance(config).createAttestedAuthorizationRequest(input);
+}
+```
+
+For mobile app setup, see [React Native compatibility](https://oidfed.com/docs/features/11.10.react-native).
+
+All four roles expose `parsePublicationMetadata()` for partial publications and `parseMetadata()` for completed effective metadata. Matching `*PublicationMetadata` types are available from the package entrypoint; see the [metadata reference](https://oidfed.com/docs/api/wallet/reference/type-aliases/WalletProviderMetadata).

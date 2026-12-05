@@ -1,6 +1,7 @@
 import { ChevronRight, Pencil } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { isRouteErrorResponse, Link, useLocation } from "react-router";
+import { movedFragments } from "../lib/api-bookmarks.server";
 import { DocsArticle } from "../components/docs-article";
 import { guideCatalog, packagePages, renderDocumentation } from "../lib/docs.server";
 import { docsSeo } from "../lib/docs-meta";
@@ -24,7 +25,7 @@ export function loader({ params }: Route.LoaderArgs) {
 	const path = params["*"] ? `/docs/${params["*"].replace(/\/$/, "")}` : "/docs";
 	const page = renderDocumentation(path);
 	if (!page) throw new Response("Documentation page not found", { status: 404 });
-	return { ...page, path, topics: guideCatalog, apiPages: packagePages };
+	return { ...page, path, previous: movedFragments(path), topics: guideCatalog, apiPages: packagePages };
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -80,6 +81,13 @@ export function meta({ loaderData }: Route.MetaArgs) {
 export default function Documentation({ loaderData }: Route.ComponentProps) {
 	const { headings, html, path, edit, topics, apiPages } = loaderData;
 	const sidebar = useRef<HTMLElement>(null);
+	const { hash } = useLocation();
+	useEffect(() => {
+		const id = hash.slice(1);
+		if (id && Object.hasOwn(loaderData.previous, id) && !document.getElementById(id)) {
+			window.location.replace(loaderData.previous[id]!);
+		}
+	}, [hash, loaderData.previous]);
 
 	useEffect(() => {
 		const rail = sidebar.current;
@@ -103,14 +111,14 @@ export default function Documentation({ loaderData }: Route.ComponentProps) {
 			</aside>
 			<div className="docs-main min-w-0" data-entry={path === "/docs" || undefined}>
 				{/* Precedes the article so it shares the first line of the rendered h1. */}
-				<a
+				{edit && <a
 					href={edit}
 					target="_blank"
 					rel="noopener noreferrer"
 					className="docs-edit site-link"
 				>
-					<Pencil aria-hidden className="size-3.5" /> Edit on GitHub
-				</a>
+					<Pencil aria-hidden className="size-3.5" /> {!edit.includes("/edit/") ? "View source" : "Edit on GitHub"}
+				</a>}
 				<DocsArticle html={html} />
 			</div>
 			{headings.length > 0 && (

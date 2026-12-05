@@ -107,7 +107,7 @@ Use the Leaf's `handleRequest()` to serve federation requests, and call the role
 
 ## Resources
 
-- [Documentation](https://oidfed.com/docs) and [v3 migration guide](https://oidfed.com/docs/api/migration-v3)
+- [Documentation](https://oidfed.com/docs) and [v3 migration guide](https://oidfed.com/docs/features/11.9.migration-v3)
 - [Demo federations](https://fed.oidfed.com) and [Explorer](https://explore.oidfed.com)
 - [Learn OpenID Federation](https://learn.oidfed.com)
 - [Security policy](https://github.com/Dahkenangnon/oidfed/blob/main/SECURITY.md) and [Contributing](https://github.com/Dahkenangnon/oidfed/blob/main/CONTRIBUTING.md)
