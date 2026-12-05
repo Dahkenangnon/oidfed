@@ -27,9 +27,7 @@ Wallet Provider, Credential Verifier Provider, Credential Issuer, and Credential
 
 Attach these roles to a `Leaf`, `TrustAnchor`, or `Intermediate` in its `roles` option. A holder’s wallet uses `WalletInstance`. An attested terminal uses `CredentialVerifierInstance`. Both clients run directly in the application. For trust discovery, supply a verification engine and pinned Trust Anchors. Core supplies trust-chain validation, metadata policies, key resolution, and replay storage contracts.
 
-The examples below use the draft-06 development build. Published `@oidfed/wallet@3.0.0` predates `WalletInstance`, `CredentialVerifierInstance`, `authenticateWalletRequest`, and `verifyFederatedCredential`. To try these APIs before release, build the packages from this checkout with `pnpm build`.
-
-Install `@oidfed/wallet` for standalone wallet operations. To attach a wallet role to a Leaf, run `pnpm add @oidfed/leaf @oidfed/wallet`.
+Install the standalone wallet package with `pnpm add @oidfed/wallet@4`. To attach a role to a Leaf, install `@oidfed/leaf` alongside it.
 
 The package supports JWT Wallet Attestations, proof-of-possession authentication, federation-backed Request Object checks, supplied chains, offline validation, and credential-format integrations. Your VCI/VP engine owns protocol endpoints, sessions, credential selection, and presentation processing.
 
@@ -63,3 +61,26 @@ export function signAtTerminal(config: WalletInstanceConfig, input: AttestedAuth
 For mobile app setup, see [React Native compatibility](https://oidfed.com/docs/features/11.10.react-native).
 
 All four roles expose `parsePublicationMetadata()` for partial publications and `parseMetadata()` for completed effective metadata. Matching `*PublicationMetadata` types are available from the package entrypoint; see the [metadata reference](https://oidfed.com/docs/api/wallet/reference/type-aliases/WalletProviderMetadata).
+
+## Migrating from 3.0
+
+A role instance can inherit `walletProfile: "draft-06"`. The signed Wallet Attestation may omit `iss` in this profile. Read the validated provider identity from the verification result. If your application specifically needs the signed claim, handle its absence.
+
+```ts
+import type { CredentialIssuerRole } from "@oidfed/wallet";
+
+export async function identifyWalletProvider(issuer: CredentialIssuerRole, jwt: string) {
+  const result = await issuer.verifyWalletAttestation(jwt);
+  if (!result.ok) throw new Error(result.error.description);
+  return {
+    providerId: result.value.provider.entityId,
+    claimedIssuer: result.value.attestation.iss,
+  };
+}
+```
+
+Configure signing keys by role. Use `signing.walletAttestation` for a Wallet Provider, `signing.verifierAttestation` for a Credential Verifier Provider, and `signing.authorizationRequest` for a Credential Verifier. A Credential Issuer delegates credential signing to its issuance engine.
+
+For issuance under Wallet Architectures draft 06, select `walletProfile: "draft-06"` when creating a Wallet Attestation and authenticate the HTTP headers with `authenticateWalletRequest()`. This uses OAuth Client Attestation draft 12. Existing integrations that use OAuth Client Attestation draft 07 can continue to call `authenticateWallet()`.
+
+For credential verification under §8.7, `verifyFederatedCredential()` requires the signing key in the issuer’s current effective inline `openid_credential_issuer.jwks`. A credential whose key has left that set cannot be verified through this API.
