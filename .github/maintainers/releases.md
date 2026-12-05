@@ -28,6 +28,12 @@ For each package, configure npm to trust `Dahkenangnon/oidfed`,
 `release.yml`, and the `npm` environment. Enable direct publication with
 `npm publish`.
 
+If npm rejects an upload, check the publish job’s **Diagnose npm authentication**
+step. It reports whether npm obtained a GitHub identity, exchanged it for a
+registry token, or failed before the exchange. To inspect the package-specific
+publisher record, run `npm trust list @oidfed/<package>` in an authenticated
+maintainer session.
+
 ## Recover a release
 
 Check the workflow summary. If npm accepted the upload and confirmation is
