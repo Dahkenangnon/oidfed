@@ -174,7 +174,7 @@ test("registry outages are not treated as missing versions; propagation retries 
 
 test("an accepted upload can become visible after the former deadline", async () => {
 	const record = { name: "@oidfed/core", scope: "core", version: "3.1.0", file: "core.tgz", integrity: "ok", dependencies: {}, distTag: "latest" };
-	for (const availableAfter of [60_000, Infinity]) {
+	for (const availableAfter of [240_000, Infinity]) {
 		let elapsed = 0;
 		let uploads = 0;
 		const reports = [];
@@ -188,12 +188,28 @@ test("an accepted upload can become visible after the former deadline", async ()
 		});
 		if (availableAfter === Infinity) {
 			await assert.rejects(run, /Upload accepted.*registry confirmation pending/);
-			assert.equal(elapsed, 120_000);
+			assert.equal(elapsed, 600_000);
 			assert.equal(reports[0][0].status, "confirmation-pending");
 		} else {
 			assert.equal((await run)[0].status, "published");
-			assert.equal(elapsed, 60_000);
+			assert.equal(elapsed, 240_000);
 		}
 		assert.equal(uploads, 1);
 	}
+});
+
+test("failed uploads use the short confirmation window", async () => {
+	let elapsed = 0;
+	let uploads = 0;
+	const record = { name: "@oidfed/core", version: "3.1.0", file: "core.tgz", dependencies: {} };
+	await assert.rejects(publishRecords([record], "/tmp/saved", {
+		read: async () => undefined,
+		execute: () => {
+			uploads++;
+			throw new Error("upload failed");
+		},
+		sleep: async (ms) => { elapsed += ms; },
+	}), /npm publish exited with an error/);
+	assert.equal(uploads, 1);
+	assert.equal(elapsed, 120_000);
 });
