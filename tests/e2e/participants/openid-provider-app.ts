@@ -15,6 +15,7 @@ export interface OpenIDProviderAppConfig {
 	trustAnchors: TrustAnchorSet;
 	/** Federation signing provider for explicit-registration Entity Statements. */
 	federationKeyProvider: CryptoContext;
+	allowedFederationAlgorithms?: readonly string[];
 	/** OP protocol signing key for oidc-provider tokens in the test bed. */
 	oidcSigningKey: JWK;
 	additionalSigningKeys?: readonly JWK[];
@@ -110,6 +111,10 @@ export async function createOpenIDProviderApp(
 		fixtureRoleContext(oidcProvider, {
 			entityId: entityId as EntityId,
 			storage,
+			options: {
+				engine: federationKeyProvider.engine,
+				allowedFederationAlgorithms: config.allowedFederationAlgorithms,
+			},
 			crypto: federationKeyProvider,
 			trustAnchors,
 		}),

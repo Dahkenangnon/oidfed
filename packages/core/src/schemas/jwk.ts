@@ -5,7 +5,7 @@ import { assertPublicJwk, DEFAULT_JWS_REGISTRY, type JwsAlgorithmRegistry } from
 import { z } from "zod";
 import { validateJwkSetUseRequirement } from "../jwks/use-requirement.js";
 
-const PRIVATE_KEY_FIELDS = ["d", "p", "q", "dp", "dq", "qi", "oth", "k"] as const;
+const PRIVATE_KEY_FIELDS = ["d", "p", "q", "dp", "dq", "qi", "oth", "k", "priv"] as const;
 
 /**
  * Parse public JWK fields and preserve extensions and unsupported key types for later selection. Known
@@ -20,6 +20,8 @@ export const JWKSchema = z
 		use: z.string().optional(),
 		alg: z.string().optional(),
 		key_ops: z.array(z.string()).optional(),
+		// RFC 9964 AKP public key
+		pub: z.string().optional(),
 		// RSA public parameters
 		n: z.string().optional(),
 		e: z.string().optional(),
@@ -98,7 +100,7 @@ export function validatePublishedMetadataKeys(
 		if (!parsed.success || !parsed.data.keys.every((key) => registry.keyType(key.kty)))
 			throw new Error("Published metadata must contain supported public JWKs");
 		for (const key of parsed.data.keys) {
-			if (DEFAULT_JWS_REGISTRY.keyType(key.kty)) continue;
+			if (key.kty !== "AKP" && DEFAULT_JWS_REGISTRY.keyType(key.kty)) continue;
 			const approved = assertPublicJwk(key, registry);
 			if (Object.keys(key).some((name) => !Object.hasOwn(approved, name)))
 				throw new TypeError("Registered protocol keys must contain only approved public fields");

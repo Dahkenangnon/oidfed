@@ -1,6 +1,6 @@
 /** Immutable, application-scoped definitions for asymmetric compact JWS. */
 import { decodeBase64url } from "./encoding.js";
-import { CryptoError, JWS_ALGORITHMS, type PublicJwk } from "./types.js";
+import { CryptoError, JWS_ALGORITHMS, type MlDsaAlgorithm, type PublicJwk } from "./types.js";
 
 /** Signature representation required by an algorithm's compact JWS profile. */
 export type JwsSignatureFormat =
@@ -49,7 +49,17 @@ export interface JwsAlgorithmRegistry {
 	keyType(id: string): JwkTypeDefinition | undefined;
 }
 
-export const PRIVATE_JWK_MEMBERS = Object.freeze(["d", "p", "q", "dp", "dq", "qi", "oth", "k"]);
+export const PRIVATE_JWK_MEMBERS = Object.freeze([
+	"d",
+	"p",
+	"q",
+	"dp",
+	"dq",
+	"qi",
+	"oth",
+	"k",
+	"priv",
+]);
 export const JWK_METADATA_MEMBERS = Object.freeze([
 	"kty",
 	"kid",
@@ -72,13 +82,13 @@ function parameter(key: PublicJwk, name: string, length?: number): Uint8Array {
 	const value = key[name];
 	if (typeof value !== "string" || !value)
 		throw new CryptoError("MALFORMED_KEY", `JWK ${name} must be a nonempty string`);
+	if (length !== undefined && value.length !== Math.ceil((length * 4) / 3))
+		throw new CryptoError("MALFORMED_KEY", `Invalid JWK ${name} length`);
 	try {
-		const bytes = decodeBase64url(value);
-		if (length === undefined || bytes.length === length) return bytes;
+		return decodeBase64url(value);
 	} catch (cause) {
 		throw new CryptoError("MALFORMED_KEY", `Invalid JWK ${name} encoding`, { cause });
 	}
-	throw new CryptoError("MALFORMED_KEY", `Invalid JWK ${name} length`);
 }
 
 function rsaLength(key: PublicJwk): number {
@@ -106,7 +116,25 @@ function curveKey(key: PublicJwk, curve: string): void {
 	}
 }
 
+// RFC 9964 §5, byte lengths before base64url encoding.
+const mlDsaSizes = {
+	"ML-DSA-44": { publicBytes: 1312, signatureBytes: 2420 },
+	"ML-DSA-65": { publicBytes: 1952, signatureBytes: 3309 },
+	"ML-DSA-87": { publicBytes: 2592, signatureBytes: 4627 },
+} satisfies Record<MlDsaAlgorithm, { publicBytes: number; signatureBytes: number }>;
+
+function validateAkp(key: PublicJwk): void {
+	if (!key.alg) throw new CryptoError("MALFORMED_KEY", "AKP keys require an algorithm");
+	parameter(key, "pub");
+}
+
 const keyTypes: readonly JwkTypeDefinition[] = [
+	{
+		keyType: "AKP",
+		publicMembers: ["pub"],
+		thumbprintMembers: ["alg", "pub"],
+		validatePublicKey: validateAkp,
+	},
 	{
 		keyType: "RSA",
 		publicMembers: ["n", "e"],
@@ -147,6 +175,20 @@ const builtinCurves = {
 	EdDSA: ["Ed25519", 64],
 } as const;
 const algorithms: readonly JwsAlgorithmDefinition[] = JWS_ALGORITHMS.map((id) => {
+	if (Object.hasOwn(mlDsaSizes, id)) {
+		return {
+			id,
+			keyType: "AKP",
+			validatePublicKey(key) {
+				if (
+					key.alg !== id ||
+					key.pub?.length !== Math.ceil((mlDsaSizes[id as MlDsaAlgorithm].publicBytes * 4) / 3)
+				)
+					throw new CryptoError("MALFORMED_KEY", "Invalid ML-DSA algorithm or public key length");
+			},
+			signature: { byteLength: mlDsaSizes[id as MlDsaAlgorithm].signatureBytes },
+		};
+	}
 	if (id in builtinCurves) {
 		const [curve, byteLength] = builtinCurves[id as keyof typeof builtinCurves];
 		return {
@@ -205,7 +247,9 @@ export function createJwsAlgorithmRegistry(
 			) ||
 			!thumbprintMembers.length ||
 			new Set(thumbprintMembers).size !== thumbprintMembers.length ||
-			thumbprintMembers.some((name) => !publicMembers.includes(name))
+			thumbprintMembers.some(
+				(name) => !publicMembers.includes(name) && !(keyType === "AKP" && name === "alg"),
+			)
 		) {
 			throw new TypeError("Invalid or duplicate asymmetric JWK type definition");
 		}

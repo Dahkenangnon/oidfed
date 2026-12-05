@@ -304,9 +304,10 @@ export default (QUnit: QUnit) => {
 			t.equal(pub.kid, privateKey.kid);
 			t.equal(pub.alg, "ES256");
 		});
-		test("JWK_PUBLIC_FIELDS contains exactly the 14 spec-defined fields", (t) => {
-			t.equal(JWK_PUBLIC_FIELDS.size, 14);
+		test("JWK_PUBLIC_FIELDS contains only recognized public JWK fields", (t) => {
+			t.equal(JWK_PUBLIC_FIELDS.size, 15);
 			for (const f of [
+				"pub",
 				"kty",
 				"use",
 				"key_ops",

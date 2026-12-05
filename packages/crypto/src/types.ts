@@ -1,5 +1,10 @@
 /** Define cryptographic algorithms, engine and signer contracts, keyrings and key history. */
 
+/** Optional RFC 9964 signature algorithms, each bound to a distinct AKP parameter set. */
+export const ML_DSA_ALGORITHMS = Object.freeze(["ML-DSA-44", "ML-DSA-65", "ML-DSA-87"] as const);
+/** A pure ML-DSA JWS algorithm registered by RFC 9964. */
+export type MlDsaAlgorithm = (typeof ML_DSA_ALGORITHMS)[number];
+
 /** Supported asymmetric JWS identifiers. EdDSA is the legacy Ed25519 identifier here. */
 export type BuiltinJwsAlgorithm =
 	| "ES256"
@@ -12,7 +17,8 @@ export type BuiltinJwsAlgorithm =
 	| "RS384"
 	| "RS512"
 	| "Ed25519"
-	| "EdDSA";
+	| "EdDSA"
+	| MlDsaAlgorithm;
 
 /** Wire algorithm identifier. Resolve it through a configured registry before use. */
 export type JwsAlgorithm = string;
@@ -34,6 +40,7 @@ export const JWS_ALGORITHMS: readonly BuiltinJwsAlgorithm[] = Object.freeze([
 	"RS512",
 	"Ed25519",
 	"EdDSA",
+	...ML_DSA_ALGORITHMS,
 ]);
 /** Federation §3 recommends RS256 verification; deployments choose their own policy. */
 export const INTEROP_RECOMMENDED_ALGORITHMS: readonly BuiltinJwsAlgorithm[] = Object.freeze([
@@ -60,6 +67,8 @@ export interface Jwk {
 	readonly x?: string | undefined;
 	/** Base64url-encoded second EC coordinate. */
 	readonly y?: string | undefined;
+	/** Base64url-encoded public material for an algorithm-bound AKP key (RFC 9964). */
+	readonly pub?: string | undefined;
 	/** Minimal unsigned base64url RSA modulus. */
 	readonly n?: string | undefined;
 	/** Minimal unsigned base64url RSA public exponent. */

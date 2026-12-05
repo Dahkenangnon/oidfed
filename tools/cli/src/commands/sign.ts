@@ -1,7 +1,6 @@
 /** Sign a JSON payload as a JWT entity statement. */
 
 import {
-	DEFAULT_ALLOWED_ALGORITHMS,
 	err,
 	FederationErrorCode,
 	federationError,
@@ -11,9 +10,10 @@ import {
 	type Result,
 	signEntityStatement,
 } from "@oidfed/core";
+import { CryptoError } from "@oidfed/crypto";
 import type { Command } from "commander";
 import type { OutputFormatter } from "../output/index.js";
-import { softwareEntry } from "../util/crypto.js";
+import { cliAlgorithms, isCliAlgorithm, softwareEntry } from "../util/crypto.js";
 import type { Logger } from "../util/logger.js";
 
 export interface SignDeps {
@@ -67,27 +67,37 @@ export async function handler(args: SignArgs, deps: SignDeps): Promise<Result<st
 	}
 
 	try {
-		if (
-			args.algorithm !== undefined &&
-			!(DEFAULT_ALLOWED_ALGORITHMS as readonly string[]).includes(args.algorithm)
-		) {
+		if (args.algorithm !== undefined && !isCliAlgorithm(args.algorithm)) {
 			return err(
 				federationError(
 					FederationErrorCode.InvalidRequest,
-					`Unsupported algorithm: ${args.algorithm}. Supported: ${DEFAULT_ALLOWED_ALGORITHMS.join(", ")}`,
+					`Unsupported algorithm: ${args.algorithm}. Supported: ${cliAlgorithms.join(", ")}`,
 				),
 			);
 		}
+		if (privateKey.kty === "AKP" && args.algorithm !== privateKey.alg)
+			return err(
+				federationError(
+					FederationErrorCode.InvalidRequest,
+					"Select the AKP key's declared signing algorithm with --algorithm",
+				),
+			);
 		const signer = await softwareEntry(
 			privateKey as JWK,
 			args.algorithm ?? (privateKey.alg as string),
 		);
-		const jwt = await signEntityStatement(payload, signer);
+		const jwt = await signEntityStatement(
+			payload,
+			signer,
+			args.algorithm ? { allowedFederationAlgorithms: [args.algorithm] } : undefined,
+		);
 		return ok(jwt);
 	} catch (e) {
 		return err(
 			federationError(
-				InternalErrorCode.SignatureInvalid,
+				e instanceof CryptoError && e.code === "UNSUPPORTED_ALGORITHM"
+					? InternalErrorCode.UnsupportedAlg
+					: InternalErrorCode.SignatureInvalid,
 				`Signing failed: ${e instanceof Error ? e.message : String(e)}`,
 			),
 		);
@@ -100,7 +110,7 @@ export function register(program: Command, deps: SignDeps): void {
 		.description("Sign a JSON payload as a JWT entity statement")
 		.requiredOption("-p, --payload <path>", "Path to JSON payload file")
 		.requiredOption("-k, --key <path>", "Path to JWK private key file")
-		.option("-a, --algorithm <alg>", "Signing algorithm (default: from key)")
+		.option("-a, --algorithm <alg>", "Signing algorithm (required for AKP keys)")
 		.action(async (opts: { payload: string; key: string; algorithm?: string | undefined }) => {
 			const result = await handler(
 				{ payloadPath: opts.payload, keyPath: opts.key, algorithm: opts.algorithm },

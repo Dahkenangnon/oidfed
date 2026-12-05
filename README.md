@@ -6,6 +6,9 @@ Attach the protocol roles your application needs to that host. Roles contribute 
 
 The libraries use standard transport APIs such as `Request` and `Response`. Applications supply crypto operations and signing custody through explicit contracts, using Web Crypto or their chosen backend. The same package test suite runs on Node.js, Deno, Bun, workerd (the Cloudflare Workers runtime), Electron, Chromium, Firefox, and WebKit.
 
+> [!IMPORTANT]
+> Post-quantum signatures are opt-in. OidFed supports ML-DSA-44, ML-DSA-65, and ML-DSA-87 for federation statements on compatible runtimes. Confirm peer support and HTTP size limits before switching a signer. [Configure ML-DSA](docs/features/11.7.crypto.md#post-quantum-signatures)
+
 ## Implemented specifications and features
 
 | Specification | Implementation |

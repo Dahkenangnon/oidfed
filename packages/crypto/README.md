@@ -61,7 +61,7 @@ Pass the original `signingInput` and `signature` bytes to `CryptoEngine.verify()
 
 Use your protocol verifier to establish trust. It applies the algorithm policy, selects trusted keys, checks `typ` and `kid`, and validates the claims and audience. For Entity Statements, [OpenID Federation §3](https://openid.net/specs/openid-federation-1_0-final.html#section-3) recommends RS256 verification and requires explicit `typ` and `kid`.
 
-Both adapters enable ES256/384/512, PS256/384/512, and RS256 by default. To use `RS384`, `RS512`, `Ed25519`, or the legacy `EdDSA` identifier, enable it explicitly and check that your runtime supports it. The `algorithms` property reports the configured capabilities. Set the accepted algorithms separately for each operation. `INTEROP_RECOMMENDED_ALGORITHMS` lists RS256 as guidance for that choice.
+Both adapters enable ES256/384/512, PS256/384/512, and RS256 by default. To use `RS384`, `RS512`, `Ed25519`, or the legacy `EdDSA` identifier, enable it explicitly and check that your runtime supports it. The three [ML-DSA algorithms](../../docs/features/11.7.crypto.md#post-quantum-signatures) also require explicit selection. The `algorithms` property reports the configured capabilities. Set the accepted algorithms separately for each operation. `INTEROP_RECOMMENDED_ALGORITHMS` lists RS256 as guidance for that choice.
 
 ## Key rotation
 

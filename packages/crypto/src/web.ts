@@ -76,6 +76,9 @@ const SPECS: Record<
 		operation: WebCryptoAlgorithm;
 	}
 > = {
+	"ML-DSA-44": { import: { name: "ML-DSA-44" }, operation: { name: "ML-DSA-44" } },
+	"ML-DSA-65": { import: { name: "ML-DSA-65" }, operation: { name: "ML-DSA-65" } },
+	"ML-DSA-87": { import: { name: "ML-DSA-87" }, operation: { name: "ML-DSA-87" } },
 	ES256: {
 		import: { name: "ECDSA", namedCurve: "P-256" },
 		operation: { name: "ECDSA", hash: "SHA-256" },
@@ -141,7 +144,7 @@ function importable(key: Jwk): object {
 	const fields: Record<string, unknown> = { ...key };
 	// Agreement is validated before import. Explicit Web Crypto parameters also work
 	// in runtimes whose JWK alg vocabulary predates fully specified JOSE identifiers.
-	delete fields.alg;
+	if (key.kty !== "AKP") delete fields.alg;
 	// WebKit rejects the optional use hint on Ed25519 imports. The explicit key usage
 	// and the JOSE key checks already restrict this operation to signing or verification.
 	if (key.kty === "OKP" && key.crv === "Ed25519" && key.use === "sig") delete fields.use;
@@ -153,7 +156,7 @@ function importable(key: Jwk): object {
 // rather than requiring a general object-cloning API or retaining host-owned objects.
 function copyPrivateJwk(key: Jwk): Jwk {
 	const copy: Record<string, unknown> = { ...toPublicJwk(key) };
-	for (const name of ["d", "p", "q", "dp", "dq", "qi"]) {
+	for (const name of key.kty === "AKP" ? ["priv"] : ["d", "p", "q", "dp", "dq", "qi"]) {
 		const value = key[name];
 		if (value === undefined) continue;
 		if (typeof value !== "string")
@@ -311,10 +314,13 @@ export class SoftwareSigner<Key = unknown> implements Signer {
 		implementation?: WebCryptoLike<Key>,
 	) {
 		this.#web = resolveWeb(implementation);
-		if (typeof privateJwk.d !== "string" || !privateJwk.d)
+		const secret = privateJwk.kty === "AKP" ? privateJwk.priv : privateJwk.d;
+		if (typeof secret !== "string" || !secret)
 			throw new CryptoError("MALFORMED_KEY", "Software signing requires private key material");
+		if (privateJwk.kty === "AKP" && secret.length !== 43)
+			throw new CryptoError("MALFORMED_KEY", "ML-DSA requires a base64url-encoded 32-byte seed");
 		try {
-			decodeBase64url(privateJwk.d);
+			decodeBase64url(secret);
 		} catch (cause) {
 			throw new CryptoError("MALFORMED_KEY", "Invalid private key encoding", { cause });
 		}
