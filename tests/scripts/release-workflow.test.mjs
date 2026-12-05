@@ -8,6 +8,7 @@ import { parse } from "yaml";
 import { REPOSITORY, TARGETS, WORKFLOW } from "../../scripts/release/catalog.mjs";
 import { bundle, registry, SHA } from "./fixtures/release.mjs";
 import {
+	github,
 	checkSourceCi,
 	waitForSourceCi,
 	verifyOrigin,
@@ -167,6 +168,54 @@ test("saved runs require the correct repository, workflow, workflow commit and c
 		),
 		/did not succeed/,
 	);
+});
+
+test("GitHub write errors expose HTTP status without response or command details", () => {
+	const endpoint = `repos/${REPOSITORY}/git/refs`;
+	const reject = () => {
+		throw Object.assign(new Error("private command details"), {
+			stderr: "private response (HTTP 404)",
+		});
+	};
+	assert.throws(() => github(endpoint, {}, reject), MissingResource);
+	assert.throws(() => github(endpoint, { method: "POST" }, reject), {
+		message: `GitHub POST request failed (HTTP 404): ${endpoint}`,
+	});
+});
+
+test("failed tag creation identifies workflow drift at the verified source", async () => {
+	const directory = mkdtempSync(join(tmpdir(), "oidfed-release-drift-"));
+	try {
+		const record = bundle(join(directory, "bundle"), "core").packages[0];
+		const remote = registry();
+		remote.put(record);
+		const api = async (path, options) => {
+			if (!options) throw new MissingResource(path);
+			throw new Error("GitHub POST request failed (HTTP 403)");
+		};
+		for (const files of ["", ".github/workflows/release.yml\n"]) {
+			const execute = (cmd, args) => {
+				assert.equal(cmd, "git");
+				assert.deepEqual(args, [
+					"diff",
+					"--name-only",
+					"origin/main",
+					SHA,
+					"--",
+					".github/workflows/",
+				]);
+				return files;
+			};
+			await assert.rejects(
+				completeRecords([record], SHA, directory, { api, read: remote.read, execute }),
+				files
+					? /HTTP 403.*Workflow files differ.*release\.yml/
+					: /^Error: GitHub POST request failed \(HTTP 403\)$/,
+			);
+		}
+	} finally {
+		rmSync(directory, { recursive: true, force: true });
+	}
 });
 
 for (const uncertainCreate of [false, true])

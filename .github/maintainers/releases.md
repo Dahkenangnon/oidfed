@@ -28,6 +28,10 @@ For each package, configure npm to trust `Dahkenangnon/oidfed`,
 `release.yml`, and the `npm` environment. Enable direct publication with
 `npm publish`.
 
+Publish within two days of creating a trusted publisher. The first successful
+publish validates that connection. If an unused connection expires, replace it
+and resume the saved release within the new window. [npm trusted publisher expiry](https://docs.npmjs.com/trusted-publishers/#trusted-publisher-configuration-expiry)
+
 If npm rejects an upload, check the publish job’s **Diagnose npm authentication**
 step. It reports whether npm obtained a GitHub identity, exchanged it for a
 registry token, or failed before the exchange. To inspect the package-specific
@@ -47,3 +51,10 @@ pnpm release --resume 123456789
 Recovery reuses the saved bundle and skips versions whose npm integrity
 matches. If the bundle expired or npm reports a mismatch, investigate before
 preparing another release.
+
+During a release, defer changes to `.github/workflows/` until its tag and
+GitHub Release are published. Other merges can proceed. If a workflow change
+already landed and GitHub rejects tag or draft creation, verify the saved
+source SHA and npm integrity. A maintainer with the required permissions can
+create the missing scoped tag and draft at that SHA, then resume the original
+run to verify the tag, attach the checksum and publish the release.

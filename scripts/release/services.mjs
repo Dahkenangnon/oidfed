@@ -9,21 +9,24 @@ import { validSha } from "./artifacts.mjs";
 
 export class MissingResource extends Error {}
 
-export function github(endpoint, { method = "GET", body } = {}) {
+export function github(endpoint, { method = "GET", body } = {}, execute = execFileSync) {
 	if (!endpoint.startsWith(`repos/${REPOSITORY}/`))
 		throw new Error("GitHub request outside release repository");
 	try {
 		const args = ["api", endpoint, "--method", method];
 		if (body !== undefined) args.push("--input", "-");
-		const output = execFileSync("gh", args, {
+		const output = execute("gh", args, {
 			encoding: "utf8",
 			input: body === undefined ? undefined : JSON.stringify(body),
 			stdio: ["pipe", "pipe", "pipe"],
 		});
 		return output.trim() ? JSON.parse(output) : undefined;
 	} catch (error) {
-		if (error.stderr?.toString().includes("(HTTP 404)")) throw new MissingResource(endpoint);
-		throw new Error(`GitHub ${method} request failed: ${endpoint}`, { cause: error });
+		const status = /\(HTTP (\d{3})\)/.exec(error.stderr?.toString() ?? "")?.[1];
+		if (method === "GET" && status === "404") throw new MissingResource(endpoint);
+		throw new Error(
+			`GitHub ${method} request failed${status ? ` (HTTP ${status})` : ""}: ${endpoint}`,
+		);
 	}
 }
 
@@ -359,24 +362,42 @@ export async function completeRecords(
 	directory,
 	{ api = github, read = registryJson, execute = execFileSync, sleep } = {},
 ) {
+	// requireMainCommit fetched origin/main before completion. Diagnose only failed writes.
+	async function create(path, body) {
+		try {
+			return await api(`repos/${REPOSITORY}/${path}`, { method: "POST", body });
+		} catch (error) {
+			let files;
+			try {
+				files = execute(
+					"git",
+					["diff", "--name-only", "origin/main", sourceSha, "--", ".github/workflows/"],
+					{
+						encoding: "utf8",
+						stdio: ["ignore", "pipe", "pipe"],
+					},
+				).trim();
+			} catch {
+				throw error;
+			}
+			if (!files) throw error;
+			throw new Error(
+				`${error.message}. Workflow files differ between the release commit and origin/main: ${files.split("\n").join(", ")}. Check tag and release permissions for the original commit.`,
+			);
+		}
+	}
 	for (const record of records) await confirmPublished(record, { read, sleep });
 	await checkTags(records, sourceSha, api);
 	for (const record of records) {
 		if (!(await tagCommit(record.tag, api))) {
-			const tag = await api(`repos/${REPOSITORY}/git/tags`, {
-				method: "POST",
-				body: {
-					tag: record.tag,
-					message: `Release ${record.name} ${record.version}`,
-					object: sourceSha,
-					type: "commit",
-				},
+			const tag = await create("git/tags", {
+				tag: record.tag,
+				message: `Release ${record.name} ${record.version}`,
+				object: sourceSha,
+				type: "commit",
 			});
 			try {
-				await api(`repos/${REPOSITORY}/git/refs`, {
-					method: "POST",
-					body: { ref: `refs/tags/${record.tag}`, sha: tag.sha },
-				});
+				await create("git/refs", { ref: `refs/tags/${record.tag}`, sha: tag.sha });
 			} catch (error) {
 				if ((await tagCommit(record.tag, api)) !== sourceSha) throw error;
 			}
@@ -385,16 +406,13 @@ export async function completeRecords(
 		const body = readFileSync(join(directory, `${record.scope}.md`), "utf8");
 		if (!release) {
 			try {
-				release = await api(`repos/${REPOSITORY}/releases`, {
-					method: "POST",
-					body: {
-						tag_name: record.tag,
-						target_commitish: sourceSha,
-						name: `${record.name} ${record.version}`,
-						body,
-						draft: true,
-						prerelease: record.distTag !== "latest",
-					},
+				release = await create("releases", {
+					tag_name: record.tag,
+					target_commitish: sourceSha,
+					name: `${record.name} ${record.version}`,
+					body,
+					draft: true,
+					prerelease: record.distTag !== "latest",
 				});
 			} catch (error) {
 				// A concurrent completion or a lost response can leave the release already created.
