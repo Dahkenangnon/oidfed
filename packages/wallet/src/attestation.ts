@@ -38,6 +38,7 @@ import { type AttestationStatusPolicy, checkProviderStatus } from "./provider-st
 import {
 	failure,
 	operationExhausted,
+	operationOptions,
 	type ProviderKeySource,
 	protocolKeys,
 	providerSigningKeys,
@@ -54,27 +55,52 @@ const walletClaims = z.object({
 export interface CreateWalletAttestationParams extends CreateClientAttestationParams {
 	readonly status?: AttestationStatusClaim;
 }
+/**
+ * Select walletProfile draft-06 to issue a Wallet Attestation for Wallet Architectures draft 06.
+ * Omission uses the legacy Client Attestation profile. The provider normally signs with a
+ * published protocol key.
+ */
 export interface WalletAttestationCreationOptions extends WalletTrustOptions {
+	/** Choose draft-06 for the Wallet Architectures profile. */
 	readonly walletProfile?: "draft-06";
+	/** Choose protocol keys (default) or explicitly select the provider’s Federation Entity Keys. */
 	readonly providerKeySource?: ProviderKeySource;
 }
-export interface VerifiedWalletAttestation {
+/**
+ * Wallet Attestation claims and the trusted provider evidence supporting them. verifyWalletAttestation
+ * verifies the attestation alone; authenticateWallet additionally verifies the instance PoP and invokes
+ * the host acceptance callback. Draft-06 verification returns the earliest applicable attestation,
+ * provider-trust and status deadline. The legacy profile exposes the individual attestation and chain
+ * lifetimes. Draft-06 request authentication also accounts for proof freshness and always returns
+ * `expiresAt`.
+ */
+export interface VerifiedWalletAttestation<T = ClientAttestation> {
 	readonly status?: AttestationStatusResult;
 	readonly expiresAt?: number;
-	readonly attestation: ClientAttestation;
+	readonly attestation: T;
 	readonly provider: TrustedWalletEntity;
 }
+/**
+ * Federation, protocol-key, and algorithm settings for verifying a Wallet Attestation without a PoP.
+ * expectedAudience is needed if the attestation carries aud; the recipient-specific PoP check is
+ * performed by authenticateWallet.
+ */
 export interface WalletAttestationVerificationOptions extends WalletAttestationCreationOptions {
 	readonly attestationStatus?: AttestationStatusPolicy;
 	readonly expectedAudience?: string;
 	readonly allowedAttestationAlgorithms?: readonly string[];
 }
+/**
+ * Authenticate a wallet using OAuth Client Attestation draft 07. The receiver verifies the
+ * provider attestation and instance proof before passing the result to acceptWallet.
+ */
 export interface AuthenticateWalletOptions
 	extends WalletTrustOptions,
 		Omit<
 			AuthenticateClientAttestationOptions,
 			"getAttester" | "acceptClient" | keyof WalletTrustOptions
 		> {
+	/** Decide whether to accept the wallet identified by the verified draft-07 attestation. */
 	readonly acceptWallet: (
 		verified: VerifiedWalletAttestation,
 		signal?: AbortSignal,
@@ -144,7 +170,12 @@ export async function verifyAttestation(
 	jwt: string,
 	anchors: TrustAnchorSet,
 	options: WalletAttestationVerificationOptions,
-): Promise<Result<VerifiedWalletAttestation, ClientAttestationError>> {
+): Promise<
+	Result<
+		VerifiedWalletAttestation<ClientInstanceAttestation | ClientAttestation>,
+		ClientAttestationError
+	>
+> {
 	if (options.walletProfile === "draft-06") {
 		const trust = draftProviderTrust(jwt, anchors, options);
 		const verified = await verifyClientAttestation(jwt, {
@@ -221,6 +252,11 @@ export async function authenticateWallet(
 		: failure("Wallet Provider trust is required");
 }
 
+/**
+ * Authenticate an incoming Wallet draft-06 request with OAuth Client Attestation draft-12
+ * dedicated proof. Supply the receiving audience, replay policy and wallet acceptance callback.
+ * Configure dpop when the request also carries an independent DPoP proof.
+ */
 export interface AuthenticateWalletRequestOptions
 	extends WalletAttestationCreationOptions,
 		Omit<
@@ -229,12 +265,17 @@ export interface AuthenticateWalletRequestOptions
 		> {
 	readonly attestationStatus?: AttestationStatusPolicy;
 	readonly dpop?: DpopVerificationPolicy;
+	/**
+	 * Apply the receiver’s wallet policy to the verified draft-12 attestation and its provider
+	 * evidence.
+	 */
 	readonly acceptWallet: (
-		verified: VerifiedWalletAttestation,
+		verified: VerifiedWalletAttestation<ClientInstanceAttestation>,
 		signal?: AbortSignal,
 	) => ClientAcceptanceDecision | Promise<ClientAcceptanceDecision>;
 }
-export interface AuthenticatedWalletRequest extends VerifiedWalletAttestation {
+export interface AuthenticatedWalletRequest
+	extends VerifiedWalletAttestation<ClientInstanceAttestation> {
 	readonly expiresAt: number;
 	readonly dpop?: VerifiedDpopProof;
 }
@@ -349,7 +390,7 @@ function draftProviderTrust(
 		if (!current(expiresAt, { ...options, ...(signal && { signal }) }))
 			return failure("Wallet Attestation evidence expired or was cancelled");
 		return ok({
-			attestation: { ...value.attestation, ...claims.data, iss: provider.entityId },
+			attestation: value.attestation,
 			provider,
 			expiresAt,
 			...(status && { status }),
@@ -368,6 +409,9 @@ export async function authenticateWalletRequest(
 	anchors: TrustAnchorSet,
 	options: AuthenticateWalletRequestOptions,
 ): Promise<Result<AuthenticatedWalletRequest, ClientAttestationError>> {
+	const scope = operationOptions(options);
+	if (!scope.ok) return scope;
+	options = scope.value;
 	if (options.walletProfile !== undefined && options.walletProfile !== "draft-06")
 		return failure("Select the draft-06 Wallet Attestation profile");
 	if (typeof options.acceptWallet !== "function")

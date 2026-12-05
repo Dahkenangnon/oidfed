@@ -11,6 +11,7 @@ import {
 	CredentialIssuerRole as Issuer,
 	WalletProviderRole as Provider,
 	CredentialVerifierRole as Verifier,
+	WalletInstance,
 } from "../../../../packages/wallet/src/index.js";
 import { SigningEntryFixture } from "../../fixtures/software-crypto.js";
 import { atomicCache } from "../../fixtures/status-cache.js";
@@ -58,6 +59,51 @@ async function setup(config?: Parameters<typeof walletFederation>[0]) {
 export default (QUnit: QUnit) => {
 	const { test, module } = QUnit;
 	module("Wallet issuance under draft 06", () => {
+		test("a wallet refreshes provider trust and creates a new dedicated proof for every request", async (t) => {
+			const { f, signer, holder, params, options, chain } = await setup();
+			const wallet = new WalletInstance(options);
+			const trust = await wallet.discoverWalletProvider(f.ids.provider, { trustChain: chain });
+			t.true(trust.ok);
+			t.deepEqual(
+				await Issuer.discoverWalletProvider(f.ids.provider, f.anchors, {
+					...options,
+					trustChain: chain,
+				}),
+				trust,
+			);
+			t.false((await wallet.discoverCredentialIssuer(f.ids.provider, { trustChain: chain })).ok);
+			const attestationJwt = value(
+				await Provider.createWalletAttestation(f.ids.provider, params, signer, {
+					...options,
+					trustChain: chain,
+				}),
+			);
+			const input = {
+				attestationJwt,
+				instanceSigner: holder,
+				audience: f.ids.server,
+				challenge: "current",
+			};
+			const restricted = new WalletInstance({ ...options, allowedAlgorithms: [] });
+			t.false(
+				(
+					await restricted.createWalletAuthenticationHeaders(input, {
+						allowedAlgorithms: ["ES256"],
+					})
+				).ok,
+			);
+			// Reusing the attestation must still produce a fresh proof for each endpoint call.
+			const first = value(await wallet.createWalletAuthenticationHeaders(input));
+			const second = value(await wallet.createWalletAuthenticationHeaders(input));
+			t.equal(first.get("OAuth-Client-Attestation"), attestationJwt);
+			t.notEqual(
+				first.get("OAuth-Client-Attestation-PoP"),
+				second.get("OAuth-Client-Attestation-PoP"),
+			);
+			t.false((await wallet.createWalletAuthenticationHeaders({ ...input, audience: "" })).ok);
+			t.deepEqual(f.requests, []);
+		});
+
 		test("Wallet §7.1 Example 1 supplies partial verifier metadata", (t) => {
 			const metadata = {
 				jwks: {

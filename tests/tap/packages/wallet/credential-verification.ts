@@ -11,8 +11,10 @@ import {
 	signTrustMark,
 } from "../../../../packages/core/src/index.js";
 import {
+	CredentialVerifierInstance,
 	CredentialVerifierRole,
 	type FederatedCredentialVerificationOptions,
+	WalletInstance,
 } from "../../../../packages/wallet/src/index.js";
 import {
 	FixtureCrypto,
@@ -305,6 +307,24 @@ export default (QUnit: QUnit) => {
 			assert.deepEqual(f.requests, []);
 		});
 
+		test("wallets, terminals and organizational verifiers evaluate identical offline issuer evidence", async (t) => {
+			const f = await walletFederation();
+			const config = { ...f.options, trustAnchors: f.anchors, offline: true };
+			const options = { credentialAdapter: adapter(f) };
+			for (const chain of [chainFor(f), undefined]) {
+				const credential = await signCredential(f.ids.issuer, f.protocol.issuer.privateKey, chain);
+				const expected = await CredentialVerifierRole.verifyFederatedCredential(
+					credential,
+					f.anchors,
+					{ ...config, ...options },
+				);
+				t.equal(expected.ok, !!chain);
+				for (const actor of [new WalletInstance(config), new CredentialVerifierInstance(config)]) {
+					t.deepEqual(await actor.verifyFederatedCredential(credential, options), expected);
+				}
+			}
+			t.deepEqual(f.requests, []);
+		});
 		test("uses only the authenticated protected chain and rejects wrong anchors and expired chains offline", async (assert) => {
 			const f = await walletFederation();
 			const chain = chainFor(f);

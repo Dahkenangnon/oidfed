@@ -1,3 +1,9 @@
+/**
+ * Compose issuer, verifier and provider roles on federation hosts. Wallet and verifier instances
+ * use standalone APIs to check federation evidence and prepare protocol messages.
+ * @packageDocumentation
+ */
+
 export type {
 	AuthenticatedWalletRequest,
 	AuthenticateWalletOptions,
@@ -7,6 +13,7 @@ export type {
 	WalletAttestationCreationOptions,
 	WalletAttestationVerificationOptions,
 } from "./attestation.js";
+export { authenticateWalletRequest } from "./attestation.js";
 export {
 	type AttestationStatusCache,
 	type AttestationStatusCacheEntry,
@@ -35,6 +42,13 @@ export type {
 	VerifiedCredentialSignature,
 	VerifiedFederatedCredential,
 } from "./credential-verification.js";
+export {
+	type AttestedAuthorizationRequestInput,
+	CredentialVerifierInstance,
+	type WalletAuthenticationHeadersInput,
+	WalletInstance,
+	type WalletInstanceConfig,
+} from "./instances.js";
 export type {
 	KeyAttestationSigner,
 	KeyAttestationSignerContext,
@@ -56,8 +70,12 @@ export type { AttestationStatusPolicy } from "./provider-status.js";
 export type {
 	AttestationVerificationOptions,
 	CredentialIssuerDiscoveryOptions,
+	CredentialIssuerRoleConfig,
 	CredentialVerificationOptions,
+	CredentialVerifierProviderRoleConfig,
+	CredentialVerifierRoleConfig,
 	DiscoveredCredentialIssuer,
+	WalletProviderRoleConfig,
 	WalletRoleConfig,
 } from "./roles.js";
 export {
