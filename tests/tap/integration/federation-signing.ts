@@ -42,8 +42,6 @@ import {
 	testEngine,
 } from "../fixtures/software-crypto.js";
 
-import resolvePolicyTests from "./resolve-policy.js";
-
 const issuer = entityId("https://artifact-authority.example");
 const subject = entityId("https://artifact-leaf.example");
 const markType = "https://artifact-authority.example/marks/member";
@@ -61,7 +59,6 @@ const policy = (artifact: FederationArtifact) =>
 
 export default function artifactSigningTests(qunit: QUnit): void {
 	const { module, test } = qunit;
-	resolvePolicyTests(qunit);
 	module("integration / Federation artifact signing", () => {
 		test("verifies the same owner delegation standalone and inside a Trust Mark", async (assert) => {
 			const owner = new SigningEntryFixture((await generateSigningKey()).privateKey);

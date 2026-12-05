@@ -4,14 +4,14 @@ import {
 	type AttestationStatusCache,
 	AttestationStatusClaimSchema,
 	createAttestationStatusValidator,
-} from "../../../packages/wallet/src/index.js";
+} from "../../../../packages/wallet/src/index.js";
 import {
 	generateSigningKey,
 	SigningEntryFixture,
 	testEngine,
-} from "../fixtures/software-crypto.js";
+} from "../../fixtures/software-crypto.js";
 
-import { atomicCache } from "../fixtures/status-cache.js";
+import { atomicCache } from "../../fixtures/status-cache.js";
 
 const uri = "https://lists.example/status/1";
 const attesterId = "https://provider.example";

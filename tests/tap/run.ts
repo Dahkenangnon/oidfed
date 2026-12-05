@@ -7,24 +7,24 @@ export default async (QUnit: QUnit, done: (stats: QUnit.DoneDetails) => void) =>
 	QUnit.config.testTimeout = 10_000;
 
 	const modules = await Promise.all([
-		import("./security-properties.js"),
 		import("./integration/federation-signing.js"),
+		import("./integration/resolve-policy.js"),
 		import("./integration/configuration-ownership.js"),
 		import("./packages/leaf.js"),
 		import("./packages/oidc.js"),
 		import("./packages/authority.js"),
 		import("./packages/core.js"),
 		import("./packages/crypto.js"),
-		import("./packages/jws-service.js"),
-		import("./packages/storage.js"),
 		import("./packages/wallet.js"),
-		import("./packages/wallet-status.js"),
-		import("./packages/wallet-issuance.js"),
-		import("./packages/verifier-attestation.js"),
-		import("./packages/wallet-credential.js"),
 		import("./integration/subordinate-events.js"),
 		import("./integration/entity-collection.js"),
 		import("./integration/wallet.js"),
+		import("./integration/retained-subordinate-statements.js"),
+		import("./integration/core-host-boundaries.js"),
+		import("./integration/oidc-host-boundaries.js"),
+		import("./integration/wallet-host-boundaries.js"),
+		import("./integration/protocol-signing.js"),
+		import("./integration/host-storage.js"),
 	]);
 	for (const { default: module } of modules) {
 		await module(QUnit);

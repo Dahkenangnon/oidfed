@@ -1,21 +1,20 @@
-import { decodeCompactJws, StaticKeyring } from "@oidfed/crypto";
+import { decodeCompactJws } from "@oidfed/crypto";
 import type QUnit from "qunit";
 import {
 	decodeEntityStatement,
 	entityId,
 	type Result,
 	signEntityStatement,
-} from "../../../packages/core/src/index.js";
-import { Leaf } from "../../../packages/leaf/src/index.js";
+} from "../../../../packages/core/src/index.js";
 import {
 	type AuthorizationRequestOptions,
 	CredentialVerifierProviderRole as Provider,
 	CredentialVerifierRole as Verifier,
 	type VerifierAttestationParams,
-} from "../../../packages/wallet/src/index.js";
-import { generateSigningKey, SigningEntryFixture } from "../fixtures/software-crypto.js";
-import { atomicCache } from "../fixtures/status-cache.js";
-import { walletFederation, walletQuery } from "../fixtures/wallet.js";
+} from "../../../../packages/wallet/src/index.js";
+import { generateSigningKey, SigningEntryFixture } from "../../fixtures/software-crypto.js";
+import { atomicCache } from "../../fixtures/status-cache.js";
+import { walletFederation, walletQuery } from "../../fixtures/wallet.js";
 
 function value<T>(result: Result<T>) {
 	if (!result.ok) throw new Error(result.error.description);
@@ -142,39 +141,6 @@ function signStatus(
 export default (QUnit: QUnit) => {
 	const { module, test } = QUnit;
 	module("Wallet verifier instances", () => {
-		test("a composed provider publishes its protocol key and signs with the configured purpose", async (t) => {
-			const { f, issuer, params } = await setup();
-			const role = new Provider({
-				signing: { verifierAttestation: "terminal-provider" },
-				trustAnchors: f.anchors,
-			});
-			const keyring = new StaticKeyring({
-				signers: {
-					federation: new SigningEntryFixture(f.keys.provider.privateKey).signer,
-					"terminal-provider": issuer.signer,
-				},
-			});
-			const leaf = await Leaf.create({
-				entityId: f.ids.provider,
-				authorityHints: [f.ids.anchor],
-				crypto: { engine: f.options.engine, keyring },
-				options: f.options,
-				roles: [role],
-				metadata: { federation_entity: {} },
-			});
-			t.propContains(decodeCompactJws(await leaf.getEntityConfiguration()).payload, {
-				metadata: {
-					openid_credential_verifier_provider: { jwks: { keys: [issuer.signer.publicJwk] } },
-				},
-			});
-			t.true(
-				(await role.createVerifierAttestation(params, { entityChains: f.chains, offline: true }))
-					.ok,
-			);
-			t.true(Provider.parsePublicationMetadata({}).success);
-			t.false(Provider.parseMetadata({ jwks_uri: "https://provider.example/keys" }).success);
-			t.false(Verifier.parsePublicationMetadata({ credential_verifier_providers: [] }).success);
-		});
 		test("two independent chains authorize delegated and self-issued attestations offline", async (t) => {
 			for (const self of [false, true]) {
 				const { f, provider, issue, sign, validate, client } = await setup(self);

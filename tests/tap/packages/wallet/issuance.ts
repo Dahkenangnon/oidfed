@@ -6,15 +6,15 @@ import {
 	MemoryFederationStorage,
 	type Result,
 	verifyApplicationJwt,
-} from "../../../packages/core/src/index.js";
+} from "../../../../packages/core/src/index.js";
 import {
 	CredentialIssuerRole as Issuer,
 	WalletProviderRole as Provider,
 	CredentialVerifierRole as Verifier,
-} from "../../../packages/wallet/src/index.js";
-import { SigningEntryFixture } from "../fixtures/software-crypto.js";
-import { atomicCache } from "../fixtures/status-cache.js";
-import { walletFederation } from "../fixtures/wallet.js";
+} from "../../../../packages/wallet/src/index.js";
+import { SigningEntryFixture } from "../../fixtures/software-crypto.js";
+import { atomicCache } from "../../fixtures/status-cache.js";
+import { walletFederation } from "../../fixtures/wallet.js";
 
 function value<T>(result: Result<T>) {
 	if (!result.ok) throw new Error(result.error.description);

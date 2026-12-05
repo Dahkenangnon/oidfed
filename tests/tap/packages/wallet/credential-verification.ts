@@ -9,19 +9,19 @@ import {
 	JwsService,
 	signEntityStatement,
 	signTrustMark,
-} from "../../../packages/core/src/index.js";
+} from "../../../../packages/core/src/index.js";
 import {
 	CredentialVerifierRole,
 	type FederatedCredentialVerificationOptions,
-} from "../../../packages/wallet/src/index.js";
+} from "../../../../packages/wallet/src/index.js";
 import {
 	FixtureCrypto,
 	fixtureRoleContext,
 	generateSigningKey,
 	SigningEntryFixture,
 	testEngine,
-} from "../fixtures/software-crypto.js";
-import { hierarchicalWalletFederation, walletFederation } from "../fixtures/wallet.js";
+} from "../../fixtures/software-crypto.js";
+import { hierarchicalWalletFederation, walletFederation } from "../../fixtures/wallet.js";
 
 const credentialType = "https://example.com/identity";
 type Fixture = Awaited<ReturnType<typeof walletFederation>>;

@@ -1,5 +1,4 @@
 import { createFederationRequest } from "@oidfed/core";
-/** Exercise request grants, independent Resolve cache partitions, and exact Trust Mark withdrawal. */
 import type QUnit from "qunit";
 import { Intermediate, TrustAnchor } from "../../../packages/authority/src/index.js";
 import {
