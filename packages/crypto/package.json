@@ -1,6 +1,6 @@
 {
 	"name": "@oidfed/crypto",
-	"version": "1.0.0",
+	"version": "1.1.0",
 	"description": "Portable crypto engines, signing custody, keyrings, and compact JWS helpers for oidfed.",
 	"license": "Apache-2.0",
 	"author": "Yamonwan Justin Dah-kenangnon <dah.kenangnon@gmail.com>",
