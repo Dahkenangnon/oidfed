@@ -344,6 +344,8 @@ export default (QUnit: QUnit) => {
 			t.equal(checked.value.querySource, "verifier_metadata");
 			t.deepEqual(checked.value.request.dcql_query, selected);
 			t.deepEqual(checked.value.effectiveQueries, [walletQuery, selected]);
+			t.deepEqual(checked.value.activeQueries, [selected]);
+			t.deepEqual(checked.value.authorizedScenarios, [walletQuery, selected]);
 		});
 		test("restricts attached request chains to the target Wallet's shared anchors before signing", async (t) => {
 			const f = await walletFederation();
@@ -1272,6 +1274,8 @@ export default (QUnit: QUnit) => {
 					t.true(checked.ok, JSON.stringify(checked));
 					if (!checked.ok) continue;
 					t.equal(checked.value.querySource, "superior_metadata");
+					t.deepEqual(checked.value.activeQueries, [walletQuery]);
+					t.deepEqual(checked.value.authorizedScenarios, [walletQuery]);
 					t.deepEqual(checked.value.effectiveQueries, [walletQuery]);
 					for (const field of ["dcql_query", "dcql_queries", "scope", "client_metadata"])
 						t.false(Object.hasOwn(checked.value.request, field), `result omits ${field}`);

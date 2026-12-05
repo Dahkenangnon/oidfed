@@ -16,6 +16,8 @@ export const walletQuery = {
 /** Federation and protocol keys are intentionally distinct in every fixture. */
 export async function walletFederation(
 	config: {
+		verifierId?: string;
+		providerId?: string;
 		policy?: Record<string, Record<string, unknown>>;
 		verifierMetadata?: Record<string, unknown>;
 		verifierOverride?: Record<string, unknown>;
@@ -30,9 +32,9 @@ export async function walletFederation(
 	const clock = { now: () => time };
 	const ids = {
 		anchor: entityId("https://anchor.example"),
-		provider: entityId("https://provider.example"),
+		provider: entityId(config.providerId ?? "https://provider.example"),
 		issuer: entityId("https://issuer.example"),
-		verifier: entityId("https://verifier.example"),
+		verifier: entityId(config.verifierId ?? "https://verifier.example"),
 		server: entityId("https://server.example"),
 	};
 	const keys = {

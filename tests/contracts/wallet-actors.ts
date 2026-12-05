@@ -5,6 +5,7 @@ import {
 	CredentialVerifierInstance,
 	CredentialVerifierProviderRole,
 	CredentialVerifierRole,
+	type SignedDcApiRequest,
 	WalletInstance,
 	type WalletInstanceConfig,
 	WalletProviderRole,
@@ -29,4 +30,20 @@ export function actorContracts(config: WalletInstanceConfig, existing: WalletRol
 	// @ts-expect-error Credential Issuers do not manage Request Object signing.
 	new CredentialIssuerRole({ signing: { authorizationRequest: "request" } });
 	return roles;
+}
+
+/** Exercise the published DC API and query result types from a host application. */
+export async function receivePlatformRequest(
+	wallet: WalletInstance,
+	input: SignedDcApiRequest,
+	origin: string,
+) {
+	const response = await wallet.verifyDcApiRequest(input, origin, {
+		queryPolicy: ({ activeQueries, authorizedScenarios }) =>
+			activeQueries.length > 0 &&
+			(authorizedScenarios === undefined || authorizedScenarios.length > 0),
+	});
+	if (!response.ok) return response;
+	const { clientId, responseAudience, signatureIndex, result } = response.value;
+	return { clientId, responseAudience, signatureIndex, queries: result.activeQueries };
 }

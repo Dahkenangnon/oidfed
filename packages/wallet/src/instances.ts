@@ -17,7 +17,9 @@ import type {
 	ValidatedWalletRequest,
 	WalletAuthorizationRequest,
 } from "./authorization-request.js";
+import { createDcApiSignature, verifyDcApiRequest } from "./authorization-request.js";
 import type { FederatedCredentialVerificationOptions } from "./credential-verification.js";
+import type { SignedDcApiRequest } from "./dc-api.js";
 import {
 	type CredentialIssuerDiscoveryOptions,
 	CredentialIssuerRole,
@@ -165,6 +167,23 @@ export class WalletInstance extends CredentialConsumer {
 			return failure("Request evidence belongs to a different wallet");
 		return CredentialVerifierRole.validateResponseRedirect(result, uri);
 	}
+	/** Authenticate one DC API signature and bind the request to the origin received from the platform. */
+	async verifyDcApiRequest(
+		input: SignedDcApiRequest,
+		origin: string,
+		options: CallOptions<AuthorizationRequestOptions> = {},
+		context?: AuthorizationRequestContext,
+	) {
+		const checked = await verifyDcApiRequest(
+			input,
+			origin,
+			this.anchors,
+			this.options(options),
+			context,
+		);
+		if (checked.ok) this.#validated.add(checked.value.result);
+		return checked;
+	}
 	/** Sign a fresh dedicated OAuth draft-12 PoP for the AS and return headers for one PAR or Token request (§8.5.1).
 	 * The wallet supplies its provider-issued attestation and sends the returned headers itself.
 	 */
@@ -188,6 +207,21 @@ export class WalletInstance extends CredentialConsumer {
 
 /** Attested terminal or reader acting for an organizational Credential Verifier (§8.1). */
 export class CredentialVerifierInstance extends CredentialConsumer {
+	/** Produce this terminal's signature for an OpenID4VP multisigned DC API request. */
+	createDcApiSignature(
+		input: AttestedAuthorizationRequestInput,
+		options: CallOptions<AuthorizationRequestCreationOptions> = {},
+	) {
+		if (typeof input.verifierAttestation !== "string")
+			return failure("A signed Verifier Attestation is required");
+		return createDcApiSignature(
+			input.verifierId,
+			input.request,
+			input.instanceSigner,
+			this.options(options),
+			input.verifierAttestation,
+		);
+	}
 	/** Sign a presentation request with the terminal key and attach the provider's attestation.
 	 * The receiving wallet independently verifies both organizations and their authorization (§8.1.2).
 	 */

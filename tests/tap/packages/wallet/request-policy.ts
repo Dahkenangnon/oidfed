@@ -177,6 +177,23 @@ export default (QUnit: QUnit) => {
 			});
 			t.true(after.ok, "superior-supplied request encryption completes effective metadata");
 		});
+		test("signs compact DC API requests only with a nonempty origin list", async (t) => {
+			const f = await walletFederation();
+			const signer = new SigningEntryFixture(f.protocol.verifier.privateKey);
+			for (const response_mode of ["dc_api", "dc_api.jwt"]) {
+				for (const expected_origins of [undefined, [], [""], [42], [f.ids.verifier]]) {
+					const result = await CredentialVerifierRole.createAuthorizationRequest(
+						f.ids.verifier,
+						{ ...f.requestPayload, response_mode, expected_origins },
+						signer,
+						f.options,
+					);
+					t.equal(result.ok, expected_origins?.[0] === f.ids.verifier);
+					if (!result.ok)
+						t.equal(result.error.description, "Signed DC API requests require expected_origins");
+				}
+			}
+		});
 		test("state is required only for known non-holder-bound requests outside the DC API", async (t) => {
 			const f = await walletFederation();
 			const query = {

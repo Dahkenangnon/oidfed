@@ -51,6 +51,7 @@ import {
 	type AuthorizationRequestCreationOptions,
 	type AuthorizationRequestOptions,
 	completeRequest,
+	createDcApiSignature,
 	createRequest,
 	type PreparedAuthorizationRequest,
 	prepareRequest,
@@ -943,6 +944,29 @@ export class CredentialVerifierRole extends AttestationConsumer<CredentialVerifi
 			return failure("A signed Verifier Attestation is required");
 		const scope = operationOptions(options);
 		return scope.ok ? createRequest(id, request, instanceSigner, scope.value, attestation) : scope;
+	}
+	/** Sign this organization's protected identity and shared DC API request payload. */
+	static createDcApiSignature(
+		id: string,
+		request: Readonly<Record<string, unknown>>,
+		signer: KeyringEntry,
+		options: AuthorizationRequestCreationOptions,
+	) {
+		return createDcApiSignature(id, request, signer, options);
+	}
+	/** Use the composed host's authorization-request signing key for a DC API signature. */
+	async createDcApiSignature(
+		request: Readonly<Record<string, unknown>>,
+		options: BoundFederationOptions<AuthorizationRequestCreationOptions> = {},
+	) {
+		const host = this.identity();
+		const purpose = this.config.signing?.authorizationRequest;
+		if (!purpose) return failure("Configure the authorizationRequest signing purpose");
+		const signer = await selectSigningEntry(host.crypto, purpose, { issuer: host.entityId });
+		return createDcApiSignature(host.entityId, request, signer, {
+			...this.options(options),
+			trustAnchors: this.anchors(options),
+		});
 	}
 	/** Check a redirect using current metadata retained for an original validated request result. */
 	static validateResponseRedirect(result: ValidatedWalletRequest, uri: string): Result<true> {

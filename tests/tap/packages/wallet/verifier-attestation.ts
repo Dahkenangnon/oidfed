@@ -8,9 +8,12 @@ import {
 } from "../../../../packages/core/src/index.js";
 import {
 	type AuthorizationRequestOptions,
+	CredentialVerifierInstance,
+	combineDcApiSignatures,
 	CredentialVerifierProviderRole as Provider,
 	CredentialVerifierRole as Verifier,
 	type VerifierAttestationParams,
+	WalletInstance,
 } from "../../../../packages/wallet/src/index.js";
 import { generateSigningKey, SigningEntryFixture } from "../../fixtures/software-crypto.js";
 import { atomicCache } from "../../fixtures/status-cache.js";
@@ -21,10 +24,11 @@ function value<T>(result: Result<T>) {
 	return result.value;
 }
 
-async function setup(self = false, authorized = true) {
+/** Build independent verifier, terminal and provider signing identities so the tests can vary one trust relationship at a time. */
+async function setup(self = false, authorized = true, publishVerifierKey = false) {
 	const f = await walletFederation({
 		verifierProvider: self ? "self" : "delegated",
-		verifierMetadata: { jwks: undefined },
+		...(!publishVerifierKey && { verifierMetadata: { jwks: undefined } }),
 		...(authorized && !self
 			? { verifierOverride: { credential_verifier_providers: ["https://provider.example"] } }
 			: {}),
@@ -40,26 +44,28 @@ async function setup(self = false, authorized = true) {
 			offline: true,
 			trustChain: f.chains.get(provider)!,
 		});
+	const config = { ...f.options, trustAnchors: f.anchors, offline: true };
+	const terminal = new CredentialVerifierInstance(config);
 	const sign = (attestation: string, request = {}) =>
-		Verifier.createAttestedAuthorizationRequest(
-			f.ids.verifier,
-			{ ...f.requestPayload, ...request },
-			attestation,
-			instance,
+		terminal.createAttestedAuthorizationRequest(
 			{
-				...f.options,
-				offline: true,
-				trustAnchors: f.anchors,
-				trustChain: f.chains.get(f.ids.verifier)!,
+				verifierId: f.ids.verifier,
+				request: { ...f.requestPayload, ...request },
+				verifierAttestation: attestation,
+				instanceSigner: instance,
 			},
+			{ trustChain: f.chains.get(f.ids.verifier)! },
 		);
-	const validate = async (jwt: string, options: Partial<AuthorizationRequestOptions> = {}) => {
-		const prepared = await Verifier.prepareAuthorizationRequest(
+	const validate = async (
+		jwt: string,
+		{ engine = config.engine, ...options }: Partial<AuthorizationRequestOptions> = {},
+	) => {
+		const wallet = new WalletInstance({ ...config, engine });
+		const prepared = await wallet.prepareAuthorizationRequest(
 			{ client_id: client, request: jwt },
-			f.anchors,
-			{ ...f.options, entityChains: new Map(), offline: true, ...options },
+			{ entityChains: new Map(), ...options },
 		);
-		return prepared.ok ? Verifier.completeAuthorizationRequest(prepared.value, jwt) : prepared;
+		return prepared.ok ? wallet.completeAuthorizationRequest(prepared.value, jwt) : prepared;
 	};
 	return { f, provider, issuer, params, client, instance, issue, sign, validate };
 }
@@ -141,6 +147,173 @@ function signStatus(
 export default (QUnit: QUnit) => {
 	const { module, test } = QUnit;
 	module("Wallet verifier instances", () => {
+		// Multiple signatures share a payload. Exercise signer selection and platform-origin binding independently.
+		test("validates the selected DC API signer and binds the response to the platform origin", async (t) => {
+			const { f, provider, issuer, instance, params, client } = await setup(false, true, true);
+			const options = { ...f.options, trustAnchors: f.anchors, offline: true };
+			const wallet = new WalletInstance(options);
+			const otherWallet = new WalletInstance(options);
+			const origin = "https://reader.example";
+			const { response_uri, ...base } = f.requestPayload;
+			const request = { ...base, response_mode: "dc_api", expected_origins: [origin] };
+			const jwt = value(
+				await Provider.createVerifierAttestation(provider, params, issuer, f.anchors, {
+					...options,
+				}),
+			);
+			const terminal = new CredentialVerifierInstance(options);
+			const signature = value(
+				await terminal.createDcApiSignature({
+					verifierId: f.ids.verifier,
+					request,
+					verifierAttestation: jwt,
+					instanceSigner: instance,
+				}),
+			);
+			const verify = (data: typeof signature, signatureIndex = 0, platform = origin) =>
+				wallet.verifyDcApiRequest(
+					{ protocol: "openid4vp-v1-multisigned", data, signatureIndex },
+					platform,
+					options,
+				);
+			const organization = value(
+				await Verifier.createDcApiSignature(
+					f.ids.verifier,
+					request,
+					new SigningEntryFixture(f.protocol.verifier.privateKey),
+					options,
+				),
+			);
+			const combined = value(combineDcApiSignatures(organization, signature));
+			t.equal(value(await verify(combined, 0)).clientId, base.client_id);
+			const broken = {
+				...combined,
+				signatures: [
+					{ ...organization.signatures[0]!, signature: "invalid" },
+					signature.signatures[0]!,
+				],
+			};
+			t.false((await verify(broken, 0)).ok);
+			t.true((await verify(broken, 1)).ok);
+			const checked = value(await verify(combined, 1));
+			t.equal(checked.clientId, client);
+			t.equal(checked.signatureIndex, 1);
+			t.equal(checked.responseAudience, `origin:${origin}`);
+			t.deepEqual(checked.result.activeQueries, [walletQuery]);
+			t.false((await verify(combined, 1, "https://another.example")).ok);
+			t.false((await verify(combined, 2)).ok);
+			t.false(
+				(
+					await verify({
+						...signature,
+						signatures: [{ ...signature.signatures[0]!, header: { client_id: client } }],
+					})
+				).ok,
+			);
+			t.false(combineDcApiSignatures(signature, { ...signature, payload: "different" }).ok);
+			const terminalRequest = value(
+				await terminal.createAttestedAuthorizationRequest({
+					verifierId: f.ids.verifier,
+					request,
+					verifierAttestation: jwt,
+					instanceSigner: instance,
+				}),
+			);
+			const compact = {
+				protocol: "openid4vp-v1-signed" as const,
+				data: { request: terminalRequest },
+			};
+			t.true((await wallet.verifyDcApiRequest(compact, origin, options)).ok);
+			t.false((await wallet.verifyDcApiRequest(compact, "https://another.example", options)).ok);
+			const prepared = value(
+				await wallet.prepareAuthorizationRequest(
+					{ client_id: client, request: terminalRequest },
+					options,
+				),
+			);
+			t.false((await otherWallet.completeAuthorizationRequest(prepared, terminalRequest)).ok);
+			t.false(otherWallet.validateResponseRedirect(checked.result, response_uri).ok);
+			t.deepEqual(f.requests, []);
+			// Sign independently so creation defaults cannot mask receiver-side audience failures.
+			const terminalHeader = decodeCompactJws(terminalRequest).header;
+			const multiPart = signature.signatures[0]!;
+			const multiJwt = decodeCompactJws(
+				[multiPart.protected, signature.payload, multiPart.signature].join("."),
+			);
+			const dynamic = "https://wallet.example";
+			for (const aud of [
+				undefined,
+				"https://self-issued.me/v2",
+				dynamic,
+				"https://other.example",
+			]) {
+				const encode = (payload: Record<string, unknown>) =>
+					new TextEncoder().encode(JSON.stringify({ ...payload, aud }));
+				const single = await instance.signJwt(
+					encode(decodeCompactJws(terminalRequest).payload),
+					terminalHeader,
+				);
+				const multi = await instance.signJwt(encode(multiJwt.payload), multiJwt.header);
+				const [protectedHeader, payload, signatureBytes] = multi.split(".") as [
+					string,
+					string,
+					string,
+				];
+				const inputs = [
+					{ ...compact, data: { request: single } },
+					{
+						protocol: "openid4vp-v1-multisigned" as const,
+						signatureIndex: 0,
+						data: {
+							payload,
+							signatures: [{ protected: protectedHeader, signature: signatureBytes }],
+						},
+					},
+				];
+				for (const input of inputs) {
+					t.equal(
+						(await wallet.verifyDcApiRequest(input, origin, options)).ok,
+						aud === "https://self-issued.me/v2",
+					);
+					t.equal(
+						(await wallet.verifyDcApiRequest(input, origin, { ...options, walletIssuer: dynamic }))
+							.ok,
+						aud === dynamic,
+					);
+				}
+			}
+			const swapped = {
+				...combined,
+				signatures: [
+					{ ...organization.signatures[0]!, protected: signature.signatures[0]!.protected },
+				],
+			};
+			t.false((await verify(swapped)).ok, "each signature authenticates its own signer evidence");
+			const [protectedHeader, payload, signatureBytes] = terminalRequest.split(".");
+			t.false(
+				(
+					await verify({
+						payload: payload!,
+						signatures: [{ protected: protectedHeader!, signature: signatureBytes! }],
+					})
+				).ok,
+				"client_id in a general JWS payload",
+			);
+			const encryptedRequest = value(
+				await terminal.createAttestedAuthorizationRequest({
+					verifierId: f.ids.verifier,
+					request: { ...request, response_mode: "dc_api.jwt" },
+					verifierAttestation: jwt,
+					instanceSigner: instance,
+				}),
+			);
+			const discovered = await wallet.verifyDcApiRequest(
+				{ protocol: "openid4vp-v1-signed", data: { request: encryptedRequest } },
+				origin,
+				{ ...options, offline: false, entityChains: new Map() },
+			);
+			t.true(discovered.ok, JSON.stringify(discovered));
+		});
 		test("two independent chains authorize delegated and self-issued attestations offline", async (t) => {
 			for (const self of [false, true]) {
 				const { f, provider, issue, sign, validate, client } = await setup(self);

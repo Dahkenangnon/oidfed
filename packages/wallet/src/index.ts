@@ -42,6 +42,7 @@ export type {
 	VerifiedCredentialSignature,
 	VerifiedFederatedCredential,
 } from "./credential-verification.js";
+export { combineDcApiSignatures, type DcApiJws, type SignedDcApiRequest } from "./dc-api.js";
 export {
 	type AttestedAuthorizationRequestInput,
 	CredentialVerifierInstance,
