@@ -1,3 +1,5 @@
+/** Display the encoded JWT and its decoded contents. */
+
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@oidfed/ui";
 import { useState } from "react";
 import { decodeJwtPart } from "@/lib/jwt";

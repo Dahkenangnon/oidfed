@@ -1,4 +1,9 @@
-/** Cryptographic contracts and portable JWS helpers; no backend is initialized here. */
+/**
+ * Use the engine from `@oidfed/crypto/web` or `@oidfed/crypto/jose` to verify signatures.
+ * For signing, supply a `Signer` through the host’s keyring. The web subpath includes
+ * `SoftwareSigner` for signing with Web Crypto.
+ * @packageDocumentation
+ */
 
 export * from "./compact.js";
 export { assertEcPublicPoint } from "./ec-public-key.js";

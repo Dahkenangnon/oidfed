@@ -1,3 +1,5 @@
+/** Lay out adjoining controls as a single visual group. */
+
 "use client";
 
 import { mergeProps } from "@base-ui/react/merge-props";

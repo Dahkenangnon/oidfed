@@ -40,6 +40,7 @@ export const ClientAttestationMetadataSchema = z.looseObject({
 	client_attestation_pop_signing_alg_values_supported: proofAlgorithms.optional(),
 	client_attestation_pop_methods_supported: proofMethods.optional(),
 });
+/** Validates the authorization server's advertised client attestation settings. */
 export const AttestationServerMetadataSchema = ClientAttestationMetadataSchema.extend({
 	client_attestation_pop_methods_supported: proofMethods.min(1).optional(),
 	dpop_signing_alg_values_supported: proofAlgorithms.optional(),
@@ -270,18 +271,40 @@ const publication = z
 	.partial()
 	.superRefine((meta, ctx) => requirements(meta, ctx, true));
 
+/**
+ * Effective OAuth authorization-server metadata, checked after Superior metadata and policy have been
+ * applied.
+ */
 export type OAuthAuthorizationServerMetadata = z.infer<typeof effective>;
+/**
+ * OAuth authorization-server metadata suitable for publication before a Superior completes missing
+ * fields.
+ */
 export type OAuthAuthorizationServerPublicationMetadata = z.infer<typeof publication>;
 
-/** Parse effective protocol metadata. This does not authenticate its issuer or signed_metadata. */
+/**
+ * Validate effective OAuth Authorization Server metadata. An omitted profile selects OAuth.
+ * @returns A safe-parse result with the parsed metadata or validation issues. Issuer
+ * authentication and signed_metadata verification are separate steps.
+ */
 export function parseOAuthAuthorizationServerMetadata(
 	metadata: unknown,
 	options?: MetadataValidationOptions & { profile?: "oauth" },
 ): ReturnType<typeof effective.safeParse>;
+/**
+ * Validate effective Authorization Server metadata using the OpenID4VCI profile.
+ * @returns A safe-parse result with the parsed metadata or validation issues. Issuer
+ * authentication and signed_metadata verification are separate steps.
+ */
 export function parseOAuthAuthorizationServerMetadata(
 	metadata: unknown,
 	options: MetadataValidationOptions & { profile: "openid4vci" },
 ): ReturnType<typeof vciEffective.safeParse>;
+/**
+ * Validate metadata under the OAuth or OpenID4VCI profile selected by the caller.
+ * @returns A safe-parse result with the parsed metadata or validation issues. Issuer
+ * authentication and signed_metadata verification are separate steps.
+ */
 export function parseOAuthAuthorizationServerMetadata(
 	metadata: unknown,
 	options: MetadataValidationOptions & { profile?: "oauth" | "openid4vci" },

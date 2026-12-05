@@ -1,3 +1,5 @@
+/** Compose a trigger with content that can be shown or hidden. */
+
 "use client";
 
 import { Collapsible as CollapsiblePrimitive } from "@base-ui/react/collapsible";

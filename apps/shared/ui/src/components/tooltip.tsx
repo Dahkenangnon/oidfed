@@ -1,3 +1,5 @@
+/** Display explanatory text anchored to a trigger. */
+
 "use client";
 
 import { Tooltip as TooltipPrimitive } from "@base-ui/react/tooltip";

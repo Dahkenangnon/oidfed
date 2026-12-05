@@ -1,3 +1,5 @@
+/** Compose styled data tables with headers, rows, cells and captions. */
+
 import type * as React from "react";
 import { cn } from "../lib/utils";
 

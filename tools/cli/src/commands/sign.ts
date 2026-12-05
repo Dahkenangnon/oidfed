@@ -1,3 +1,5 @@
+/** Sign a JSON payload as a JWT entity statement. */
+
 import {
 	DEFAULT_ALLOWED_ALGORITHMS,
 	err,

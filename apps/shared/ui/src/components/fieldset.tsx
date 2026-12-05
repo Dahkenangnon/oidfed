@@ -1,3 +1,5 @@
+/** Group related form fields under a legend. */
+
 "use client";
 
 import { Fieldset as FieldsetPrimitive } from "@base-ui/react/fieldset";

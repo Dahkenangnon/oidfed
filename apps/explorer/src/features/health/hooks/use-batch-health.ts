@@ -1,3 +1,5 @@
+/** Coordinate concurrent health checks for multiple entities. */
+
 import {
 	decodeEntityStatement,
 	fetchEntityConfiguration,

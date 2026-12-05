@@ -1,3 +1,5 @@
+/** Display critical metadata policy operators along a Trust Chain. */
+
 import { Badge } from "@oidfed/ui";
 import { AlertTriangle } from "lucide-react";
 

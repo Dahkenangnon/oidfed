@@ -27,6 +27,11 @@ const BaseEntityStatementFields = {
 	aud: z.union([z.string(), z.array(z.string())]).optional(),
 } as const;
 
+/**
+ * Parse the common Entity Statement fields and require `exp > iat`. The schema preserves extension
+ * claims. It does not enforce all EC/SS-specific claim placement, critical-claim semantics, signature,
+ * or trust rules.
+ */
 export const BaseEntityStatementSchema = z
 	.looseObject(BaseEntityStatementFields)
 	.refine((obj) => obj.exp > obj.iat, {
@@ -88,6 +93,9 @@ export const EntityStatementPayloadSchema = z
 	.looseObject(CombinedEntityStatementFields)
 	.refine((obj) => obj.exp > obj.iat, { message: "exp must be after iat", path: ["exp"] });
 
+/** Claims shared by Entity Configurations and Subordinate Statements. */
 export type EntityStatementPayload = z.infer<typeof EntityStatementPayloadSchema>;
+/** Claims in an entity's self-issued Entity Configuration. */
 export type EntityConfigurationPayload = z.infer<typeof EntityConfigurationSchema>;
+/** Claims in a Superior's statement about a specific subordinate. */
 export type SubordinateStatementPayload = z.infer<typeof SubordinateStatementSchema>;

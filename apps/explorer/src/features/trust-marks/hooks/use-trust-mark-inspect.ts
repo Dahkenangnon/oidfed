@@ -1,3 +1,5 @@
+/** Decode a Trust Mark and gather its verification details. */
+
 import {
 	decodeEntityStatement,
 	fetchEntityConfiguration,

@@ -1,3 +1,5 @@
+/** Label metadata policy operators and format their operands. */
+
 import { PolicyOperator, type PolicyOperatorDefinition } from "@oidfed/core";
 import { Badge } from "@oidfed/ui";
 

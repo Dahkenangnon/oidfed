@@ -1,3 +1,5 @@
+/** List the Trust Marks associated with a chain. */
+
 import type { TrustMarkEvaluation } from "@oidfed/core";
 import { Badge } from "@oidfed/ui";
 import { BadgeCheck } from "lucide-react";

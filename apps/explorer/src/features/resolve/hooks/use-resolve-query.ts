@@ -1,3 +1,5 @@
+/** Send Resolve requests and track outcomes per Trust Anchor. */
+
 import {
 	decodeEntityStatement,
 	fetchEntityConfiguration,

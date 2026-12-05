@@ -1,3 +1,5 @@
+/** Sign and verify protocol JWK Sets using Federation Entity Keys. */
+
 import { JwtTyp } from "../constants.js";
 import { bindFederationOptions, federationSigningOptions } from "../crypto-context.js";
 import { err, type FederationError, type Result } from "../errors.js";
@@ -18,6 +20,10 @@ import { type BoundFederationOptions, type CryptoContext, entityId, nowSeconds }
 import { prepareProtocolJwkSet } from "./public-material.js";
 import { hasConsistentJwkUse, validateJwkSetUseRequirement } from "./use-requirement.js";
 
+/**
+ * Public protocol keys, their owner and the issuer's signing context for a signed JWK Set. Set
+ * ttlSeconds to include an expiry.
+ */
 export interface SignProtocolJwkSetOptions {
 	readonly issuer: string;
 	/** The Entity Identifier of the protocol key owner. Defaults to the issuer. */
@@ -64,6 +70,7 @@ export async function signProtocolJwkSet(input: SignProtocolJwkSetOptions): Prom
 	});
 }
 
+/** Identity and time checks for a signed JWK Set response. */
 export interface VerifySignedJwkSetOptions extends VerifyOptions {
 	/** Key owner from trusted context; §5.2.1 permits an owner distinct from the issuer. */
 	expectedOwner: string;

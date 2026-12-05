@@ -1,8 +1,9 @@
+/** Client Attestation and proof-of-possession creation, verification, and authentication. */
+
+// biome-ignore assist/source/organizeImports: Preserve dependency evaluation order.
 import { assertVerificationKey } from "@oidfed/crypto";
 import { randomUuid } from "./crypto-runtime.js";
 import { cloneData } from "./data-copy.js";
-
-/** Client Attestation and proof-of-possession creation, verification, and authentication. */
 
 import type { KeyringEntry } from "@oidfed/crypto";
 import { CryptoError } from "@oidfed/crypto";
@@ -88,16 +89,30 @@ const SingleAudienceProofSchema = PopSchema.extend({
 	iss: nonempty.optional(),
 	aud: z.union([nonempty, z.tuple([nonempty])]),
 });
+/**
+ * OAuth draft-12 attestation claims for a client instance. The token carries an issuance time and
+ * confirmation key. Its issuer claim is optional.
+ */
 export type ClientInstanceAttestation = z.infer<typeof ClientInstanceAttestationSchema>;
+/**
+ * Draft-07 claims, including the confirmation key. For draft 12, `ClientInstanceAttestation` requires
+ * `iat` and accepts an optional `iss`.
+ */
 export type ClientAttestation = z.infer<typeof AttestationSchema>;
+/** Shared federation settings and an optional chain used by client-attestation operations. */
 export interface ClientAttestationOptions extends FederationOptions {
 	readonly profile?: "draft-07";
 	readonly trustChain?: readonly string[];
 }
+/**
+ * Select OAuth Client Attestation draft 12 when issuing a client instance attestation. An
+ * optional trust chain travels with the signed token.
+ */
 export interface ClientInstanceAttestationOptions
 	extends Omit<ClientAttestationOptions, "profile"> {
 	readonly profile: "draft-12";
 }
+/** Verification keys accepted for an attester, with an optional trust-evidence deadline. */
 export interface TrustedClientAttester {
 	/** Try unlabeled attester keys after exact kid matches, within the verification candidate limit. */
 	readonly allowUnidentifiedKeys?: boolean;
@@ -105,16 +120,19 @@ export interface TrustedClientAttester {
 	/** Expiry of the attester's trust evidence, independently of the attestation lifetime. */
 	readonly expiresAt?: number;
 }
+/** The attestation and proof information returned after successful client authentication. */
 export interface VerifiedClientAttestation<T = ClientAttestation> {
 	readonly attestation: T;
 	readonly attester: TrustedClientAttester;
 	/** Current verification deadline, including trust and proof freshness where applicable. */
 	readonly expiresAt: number;
 }
+/** Challenge evidence returned after verification. */
 export interface VerifiedAttestationChallenge {
 	readonly issuedAt: number;
 	readonly expiresAt: number;
 }
+/** Policy for deciding whether attestation evidence is recent enough. */
 export type ClientAttestationFreshness =
 	| { readonly mode: "iat"; readonly maxAgeSeconds?: number }
 	| {
@@ -124,6 +142,7 @@ export type ClientAttestationFreshness =
 				signal: AbortSignal,
 			) => Result<VerifiedAttestationChallenge> | Promise<Result<VerifiedAttestationChallenge>>;
 	  };
+/** Replay-protection settings for attestation proofs. */
 export type ClientAttestationReplay =
 	| { readonly mode: "jti" }
 	| {
@@ -136,6 +155,7 @@ export type ClientAttestationReplay =
 			) => boolean | Promise<boolean>;
 	  }
 	| { readonly mode: "freshness-only" };
+/** Subject, confirmation key, expiry, and additional claims for creating a client attestation. */
 export interface CreateClientAttestationParams {
 	readonly subject: string;
 	readonly confirmationKey: JWK;
@@ -154,6 +174,7 @@ export interface ClientAttestationVerificationOptions extends ClientAttestationO
 		signal: AbortSignal,
 	) => Result<TrustedClientAttester> | Promise<Result<TrustedClientAttester>>;
 }
+/** Trust, freshness, audience, and replay settings for client-attestation authentication. */
 export interface AuthenticateClientAttestationOptions
 	extends Omit<ClientAttestationVerificationOptions, "expectedAudience"> {
 	/** Proof allowlist. An explicit general protocol policy further restricts it. */
@@ -170,6 +191,10 @@ export interface AuthenticateClientAttestationOptions
 	) => boolean | Promise<boolean>;
 }
 
+/**
+ * Verify an OAuth draft-12 attestation using keys authorized by getAttester. The issuer hint may
+ * be absent and cannot establish trust on its own.
+ */
 export interface ClientInstanceVerificationOptions
 	extends Omit<ClientAttestationVerificationOptions, "profile" | "getAttester"> {
 	readonly profile: "draft-12";
@@ -182,6 +207,10 @@ export interface ClientInstanceVerificationOptions
 }
 /** A receiver can request a newer attestation even while its signature and expiry are valid. */
 export type ClientAcceptanceDecision = boolean | { readonly error: "use_fresh_attestation" };
+/**
+ * Authenticate a draft-12 client with a dedicated Client Attestation PoP JWT. The receiver
+ * supplies audience, replay protection and the final client acceptance policy.
+ */
 export interface DedicatedProofAuthenticationOptions
 	extends Omit<AuthenticateClientAttestationOptions, "profile" | "getAttester" | "acceptClient">,
 		Omit<ClientInstanceVerificationOptions, "expectedAudience"> {
@@ -912,6 +941,7 @@ function validateAudience(value: string, requestProfile: boolean) {
 	if (url.protocol !== "https:" || url.username || url.password || value.includes("#"))
 		throw new TypeError("Expected an HTTPS receiver identifier");
 }
+/** Client identity, audience, and signing inputs for an attestation proof of possession. */
 export interface CreateClientAttestationProofParams {
 	readonly clientId: string;
 	readonly audience: string;

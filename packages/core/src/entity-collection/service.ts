@@ -1,3 +1,6 @@
+/** Collection refresh coordination, snapshot queries, and HTTP endpoint hosting. */
+
+// biome-ignore assist/source/organizeImports: Preserve dependency evaluation order.
 import { utf8Encode } from "@oidfed/crypto";
 import { randomUuid } from "../crypto-runtime.js";
 import { cloneData } from "../data-copy.js";
@@ -7,7 +10,6 @@ import {
 	EntityCollectionCursorSchema,
 	parseStorageRecord,
 } from "../storage/record-schemas.js";
-/** Collection refresh coordination, snapshot queries, and HTTP endpoint hosting. */
 
 import { waitForOperation } from "../async-operation.js";
 import { callSynchronous, freezeSnapshot } from "../callbacks.js";
@@ -60,6 +62,7 @@ import type {
 
 /** Shared unsigned collection service for federation entities and independent providers. */
 export class EntityCollectionService {
+	/** Storage used for this component's authoritative records. */
 	readonly store: EntityCollectionStore;
 	private readonly config: EntityCollectionConfig;
 	private readonly snapshotSchema: ReturnType<typeof collectionReadSchema>;

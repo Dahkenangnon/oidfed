@@ -1,3 +1,5 @@
+/** Construct federation HTTP requests and read their bodies with byte limits. */
+
 import { utf8Decode } from "@oidfed/crypto";
 import { waitForOperation } from "../async-operation.js";
 import { BodyLimitExceeded, readStreamBytes } from "./body-bytes.js";

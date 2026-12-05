@@ -32,11 +32,19 @@ interface DpopTarget {
 	/** Externally visible request URI, supplied by the host's trusted HTTP integration. */
 	readonly url: string;
 }
+/**
+ * HTTP method and URL to bind into a DPoP proof. A protected-resource request also binds the
+ * access token.
+ */
 export type DpopRequest = DpopTarget &
 	(
 		| { readonly endpoint: "authorization-server" }
 		| { readonly endpoint: "protected-resource"; readonly accessToken: string }
 	);
+/**
+ * Expected HTTP target supplied by the receiver. At a protected resource, supply the access token
+ * and its bound key thumbprint.
+ */
 export type DpopVerificationRequest = DpopTarget &
 	(
 		| { readonly endpoint: "authorization-server" }
@@ -55,6 +63,10 @@ type DpopFreshness =
 				signal: AbortSignal,
 			) => Result<VerifiedAttestationChallenge> | Promise<Result<VerifiedAttestationChallenge>>;
 	  };
+/**
+ * Bind a DPoP proof to the receiving HTTP request and apply the receiver's algorithm, freshness
+ * and replay policies.
+ */
 export interface DpopVerificationPolicy {
 	readonly freshness?: DpopFreshness;
 	readonly request: DpopVerificationRequest;
@@ -64,8 +76,13 @@ export interface DpopVerificationPolicy {
 	/** Defaults to atomic jti consumption in the configured replay store. */
 	readonly replay?: "jti" | "freshness-only";
 }
+/**
+ * Evidence from the DPoP proof verified for this HTTP request. Generate a fresh proof for
+ * the next request.
+ */
 export interface VerifiedDpopProof {
 	readonly keyThumbprint: string;
+	/** Exclusive Unix time, in seconds, until which this request’s proof evidence is valid. */
 	readonly expiresAt: number;
 }
 

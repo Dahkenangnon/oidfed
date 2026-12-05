@@ -1,5 +1,7 @@
-import { cloneData } from "../data-copy.js";
 /** Registration and isolated execution of application-defined trust chain constraints. */
+
+// biome-ignore assist/source/organizeImports: Preserve dependency evaluation order.
+import { cloneData } from "../data-copy.js";
 
 import { callSynchronous, freezeSnapshot, isObject } from "../callbacks.js";
 import { InternalErrorCode } from "../constants.js";

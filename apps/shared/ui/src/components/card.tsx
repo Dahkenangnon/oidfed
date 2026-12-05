@@ -1,3 +1,5 @@
+/** Compose cards from headers, content, footers and actions. */
+
 "use client";
 
 import { mergeProps } from "@base-ui/react/merge-props";

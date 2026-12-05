@@ -1,3 +1,5 @@
+/** Connect form controls with labels, descriptions and validation messages. */
+
 "use client";
 
 import { Field as FieldPrimitive } from "@base-ui/react/field";

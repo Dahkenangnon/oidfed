@@ -21,6 +21,10 @@ export const HistoricalKeyEntrySchema = JWKSchema.safeExtend({
 		.optional(),
 });
 
+/**
+ * Validates the `HistoricalKeysPayload` data shape. Use `safeParse` to receive a success/error result,
+ * or `parse` when a thrown validation error is appropriate.
+ */
 export const HistoricalKeysPayloadSchema = z.looseObject({
 	iss: EntityIdSchema,
 	iat: z.number().finite(),
@@ -73,11 +77,19 @@ export const TrustMarkStatusResponsePayloadSchema = z.looseObject({
 	status: z.string(),
 });
 
+/**
+ * Validates the `FetchQuery` data shape. Use `safeParse` to receive a success/error result, or `parse`
+ * when a thrown validation error is appropriate.
+ */
 export const FetchQuerySchema = z.object({
 	sub: EntityIdSchema,
 	iss: EntityIdSchema.optional(),
 });
 
+/**
+ * Validates the `ListQuery` data shape. Use `safeParse` to receive a success/error result, or `parse`
+ * when a thrown validation error is appropriate.
+ */
 export const ListQuerySchema = z.object({
 	entity_type: z.string().optional(),
 	trust_marked: z
@@ -91,12 +103,20 @@ export const ListQuerySchema = z.object({
 		.optional(),
 });
 
+/**
+ * Validates the `ResolveQuery` data shape. Use `safeParse` to receive a success/error result, or
+ * `parse` when a thrown validation error is appropriate.
+ */
 export const ResolveQuerySchema = z.object({
 	sub: EntityIdSchema,
 	trust_anchor: z.union([EntityIdSchema, z.array(EntityIdSchema)]),
 	entity_type: z.union([z.string(), z.array(z.string())]).optional(),
 });
 
+/**
+ * Parse a Status request body with a nonempty `trust_mark` string. This object schema strips unknown
+ * fields; signature, issuer, and active-state checks occur in the Status workflow.
+ */
 export const TrustMarkStatusBodySchema = z.object({
 	trust_mark: z.string().min(1),
 });
@@ -111,6 +131,9 @@ export interface HistoricalKeyEntry extends Jwk {
 		| { readonly revoked_at: number; readonly reason?: string | undefined }
 		| undefined;
 }
+/** Claims and key history carried by a signed Historical Keys response. */
 export type HistoricalKeysPayload = z.infer<typeof HistoricalKeysPayloadSchema>;
+/** The subject's resolved metadata and chain evidence carried in a signed Resolve response. */
 export type ResolveResponsePayload = z.infer<typeof ResolveResponsePayloadSchema>;
+/** Claims in the issuer's signed response about a mark's status. */
 export type TrustMarkStatusResponsePayload = z.infer<typeof TrustMarkStatusResponsePayloadSchema>;

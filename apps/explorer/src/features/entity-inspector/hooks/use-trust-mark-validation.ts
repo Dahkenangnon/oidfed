@@ -1,3 +1,5 @@
+/** Run Trust Mark validation for the entity inspector and track the results. */
+
 import {
 	decodeEntityStatement,
 	fetchEntityConfiguration,

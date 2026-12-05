@@ -28,6 +28,7 @@ import {
 } from "../types.js";
 import { checkTrustMarkProfile } from "./profiles.js";
 
+/** Expected identities, time policy, and delegation settings for validating a mark. */
 export interface TrustMarkValidationOptions extends FederationOptions {
 	trustMarkOwners?: Record<string, TrustMarkOwner>;
 	/** Entity whose configuration contains this mark; supply independently of the JWT (§7.3). */

@@ -1,7 +1,8 @@
+/** Standalone signing of Trust Marks and owner-to-issuer delegations. */
+
+// biome-ignore assist/source/organizeImports: Preserve dependency evaluation order.
 import { federationSigningOptions } from "../crypto-context.js";
 import { cloneData } from "../data-copy.js";
-
-/** Standalone signing of Trust Marks and owner-to-issuer delegations. */
 
 import type { KeyringEntry } from "@oidfed/crypto";
 import { isJsonData, setOwn } from "../callbacks.js";
@@ -12,10 +13,12 @@ import { assertPositiveTtlSeconds } from "../ttl.js";
 import { type Clock, nowSeconds } from "../types.js";
 import { checkTrustMarkProfile, type TrustMarkProfile } from "./profiles.js";
 
+/** The choice between an expiring Trust Mark and one without an `exp` claim. */
 export interface TrustMarkLifetime {
 	readonly ttlSeconds?: number;
 	readonly noExpiry?: boolean;
 }
+/** Signing and extension settings for an owner's delegation JWT. */
 export interface SignTrustMarkDelegationOptions extends TrustMarkLifetime {
 	readonly issuer: string;
 	readonly subject: string;
@@ -29,6 +32,7 @@ export interface SignTrustMarkDelegationOptions extends TrustMarkLifetime {
 	readonly ref?: string;
 	readonly additionalClaims?: Readonly<Record<string, unknown>>;
 }
+/** Signing and extension settings for a Trust Mark JWT. */
 export interface SignTrustMarkOptions extends SignTrustMarkDelegationOptions {
 	readonly logoUri?: string;
 	readonly delegation?: string;
@@ -104,6 +108,7 @@ export async function signTrustMarkDelegation(
 	});
 }
 
+/** Lifetime and extension claims used when issuing an owner delegation. */
 export type TrustMarkDelegationIssuanceOptions = Omit<
 	SignTrustMarkDelegationOptions,
 	"issuer" | "subject" | "trustMarkType" | "signer" | "clock" | "algorithmRegistry"

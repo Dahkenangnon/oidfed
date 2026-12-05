@@ -1,3 +1,5 @@
+/** Display a Resolve response with its metadata and timestamps. */
+
 import type { ResolveResponsePayload } from "@oidfed/core";
 import {
 	Badge,

@@ -1,3 +1,5 @@
+/** Export the shared UI components used by OidFed applications. */
+
 export * from "./components/accordion";
 export * from "./components/alert";
 export * from "./components/alert-dialog";

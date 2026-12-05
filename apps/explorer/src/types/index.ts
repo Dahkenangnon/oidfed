@@ -1,3 +1,5 @@
+/** Define shared Explorer navigation, settings and entity-history types. */
+
 export interface NavItem {
 	readonly label: string;
 	readonly path: string;

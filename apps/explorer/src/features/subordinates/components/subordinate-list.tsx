@@ -1,3 +1,5 @@
+/** Paginate and display subordinate entities. */
+
 import { Badge, Button, Skeleton } from "@oidfed/ui";
 import { useEffect, useState } from "react";
 import { CopyButton } from "@/components/shared/copy-button";

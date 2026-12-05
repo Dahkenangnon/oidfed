@@ -1,3 +1,5 @@
+/** Build and explore a federation topology graph. */
+
 import { Globe } from "lucide-react";
 import { useCallback, useRef, useState } from "react";
 import { useLocalStorage } from "@/hooks/use-local-storage";

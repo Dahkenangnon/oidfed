@@ -1,3 +1,5 @@
+/** Generate a signing key pair. */
+
 import {
 	DEFAULT_ALLOWED_ALGORITHMS,
 	err,

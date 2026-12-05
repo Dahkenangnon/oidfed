@@ -55,6 +55,12 @@ export interface AutomaticRegistrationContext {
 	readonly clock?: Clock;
 }
 
+/**
+ * Validated client registration evidence shared by processing results. Historical rp/op field names
+ * also apply to OAuthClientRole and OAuthAuthorizationServerRole. This data does not itself create a
+ * client record or a protocol response; public provider role processing invokes configured persistence
+ * callbacks.
+ */
 export interface ProcessedRegistration {
 	readonly rpEntityId: EntityId;
 	readonly resolvedRpMetadata: Readonly<Record<string, unknown>>;

@@ -18,6 +18,11 @@ import {
 } from "../schemas/entity-collection.js";
 import type { FederationOptions } from "../types.js";
 
+/**
+ * Selectors, authentication, and transport settings for an Entity Collection request. Inherited
+ * chain-operation fields have the scope described at the top of this reference; they do not start
+ * discovery or validation here.
+ */
 export interface FetchEntityCollectionOptions extends FederationOptions {
 	method?: "GET" | "POST";
 	clientAssertion?: string;

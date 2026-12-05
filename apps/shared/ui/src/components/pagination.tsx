@@ -1,3 +1,5 @@
+/** Compose page links and controls for paginated content. */
+
 "use client";
 
 import { mergeProps } from "@base-ui/react/merge-props";

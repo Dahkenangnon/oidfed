@@ -1,3 +1,5 @@
+/** Compare Resolve endpoint outcomes across selected Trust Anchors. */
+
 import {
 	Badge,
 	Card,

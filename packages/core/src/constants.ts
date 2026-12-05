@@ -2,6 +2,10 @@
 
 export const WELL_KNOWN_OPENID_FEDERATION = "/.well-known/openid-federation";
 
+/**
+ * Conventional endpoint path values, with a type union of those values. These constants do not discover
+ * an entity's endpoints; use its validated `federation_entity` metadata for remote calls.
+ */
 export const FederationEndpoint = {
 	Fetch: "/federation_fetch",
 	List: "/federation_list",
@@ -16,6 +20,7 @@ export const FederationEndpoint = {
 } as const;
 export type FederationEndpoint = (typeof FederationEndpoint)[keyof typeof FederationEndpoint];
 
+/** An HTTP media type used by federation artifacts and endpoints. */
 export const MediaType = {
 	EntityEventsStatement: "application/entity-events-statement+jwt",
 	EntityStatement: "application/entity-statement+jwt",
@@ -31,6 +36,7 @@ export const MediaType = {
 } as const;
 export type MediaType = (typeof MediaType)[keyof typeof MediaType];
 
+/** A JWT `typ` value recognized by the library. */
 export const JwtTyp = {
 	EntityEventsStatement: "entity-events-statement+jwt",
 	EntityStatement: "entity-statement+jwt",
@@ -42,6 +48,7 @@ export const JwtTyp = {
 } as const;
 export type JwtTyp = (typeof JwtTyp)[keyof typeof JwtTyp];
 
+/** An Entity Type Identifier supported by the library. */
 export const EntityType = {
 	FederationEntity: "federation_entity",
 	OpenIDRelyingParty: "openid_relying_party",
@@ -65,6 +72,10 @@ export type EntityType = (typeof EntityType)[keyof typeof EntityType];
  */
 export type EntityTypeIdentifier = EntityType | (string & Record<never, never>);
 
+/**
+ * String enum naming the seven built-in policy operators. It is available as both a runtime enum and
+ * its TypeScript enum type; custom definitions cannot replace these names.
+ */
 export enum StandardPolicyOperator {
 	VALUE = "value",
 	ADD = "add",
@@ -75,6 +86,7 @@ export enum StandardPolicyOperator {
 	SUPERSET_OF = "superset_of",
 }
 
+/** A standard metadata-policy operator name. */
 export const PolicyOperator = {
 	Value: StandardPolicyOperator.VALUE,
 	Add: StandardPolicyOperator.ADD,
@@ -86,6 +98,7 @@ export const PolicyOperator = {
 } as const;
 export type PolicyOperator = (typeof PolicyOperator)[keyof typeof PolicyOperator];
 
+/** A protocol error code used in federation error responses. */
 export const FederationErrorCode = {
 	InvalidRequest: "invalid_request",
 	InvalidClient: "invalid_client",
@@ -104,6 +117,7 @@ export const FederationErrorCode = {
 } as const;
 export type FederationErrorCode = (typeof FederationErrorCode)[keyof typeof FederationErrorCode];
 
+/** An error code used within library operations. */
 export const InternalErrorCode = {
 	CryptoOperationFailed: "ERR_CRYPTO_OPERATION_FAILED",
 	InvalidClock: "ERR_INVALID_CLOCK",
@@ -124,12 +138,14 @@ export const InternalErrorCode = {
 } as const;
 export type InternalErrorCode = (typeof InternalErrorCode)[keyof typeof InternalErrorCode];
 
+/** Prefixes used to namespace Entity Configuration, Entity Statement, and Trust Chain cache keys. */
 export const CachePrefix = {
 	EntityConfiguration: "ec:",
 	EntityStatement: "es:",
 	TrustChain: "chain:",
 } as const;
 
+/** A Trust Mark status value. */
 export const TrustMarkStatus = {
 	Active: "active",
 	Expired: "expired",
@@ -160,22 +176,79 @@ export const STANDARD_ENTITY_STATEMENT_CLAIMS = new Set([
 	"trust_anchor",
 ]);
 
+/**
+ * Default maximum fetched response size, in bytes. Check the calling API for overrides and
+ * operation-specific defaults.
+ */
 export const DEFAULT_MAX_RESPONSE_BYTES = 512 * 1024;
+/**
+ * Default maximum accepted request-body size, in bytes. Check the calling API for overrides and
+ * operation-specific defaults.
+ */
 export const DEFAULT_MAX_REQUEST_BODY_BYTES = 64 * 1024;
+/**
+ * Default HTTP operation timeout, in milliseconds. Check the calling API for overrides and
+ * operation-specific defaults.
+ */
 export const DEFAULT_HTTP_TIMEOUT_MS = 10_000;
+/**
+ * Default leeway for supported time-claim checks, in seconds. Check the calling API for overrides and
+ * operation-specific defaults.
+ */
 export const DEFAULT_CLOCK_SKEW_SECONDS = 60;
+/**
+ * Default maximum statement count in a validated chain. Check the calling API for overrides and
+ * operation-specific defaults.
+ */
 export const DEFAULT_MAX_CHAIN_LENGTH = 100;
+/** Default discovery depth limit. Check the calling API for overrides and operation-specific defaults. */
 export const DEFAULT_MAX_CHAIN_DEPTH = 8;
+/**
+ * Default upper bound on branch expansion during chain resolution. Check the calling API for overrides
+ * and operation-specific defaults.
+ */
 export const DEFAULT_MAX_RESOLUTION_STEPS = 1000;
+/**
+ * Default limit on authority hints examined for an entity. Check the calling API for overrides and
+ * operation-specific defaults.
+ */
 export const DEFAULT_MAX_AUTHORITY_HINTS = 10;
+/**
+ * Default cache-entry lifetime, in seconds. Check the calling API for overrides and operation-specific
+ * defaults.
+ */
 export const DEFAULT_CACHE_TTL_SECONDS = 3600;
+/**
+ * Maximum default cache retention, in seconds. Check the calling API for overrides and
+ * operation-specific defaults.
+ */
 export const DEFAULT_CACHE_MAX_TTL_SECONDS = 86400;
 
+/**
+ * Default Entity Statement lifetime, in seconds. Check the calling API for overrides and
+ * operation-specific defaults.
+ */
 export const DEFAULT_ENTITY_STATEMENT_TTL_SECONDS = 86400;
+/**
+ * Default Trust Mark delegation lifetime, in seconds. Check the calling API for overrides and
+ * operation-specific defaults.
+ */
 export const DEFAULT_DELEGATION_TTL_SECONDS = 86400;
+/**
+ * Default signed Request Object lifetime, in seconds. Check the calling API for overrides and
+ * operation-specific defaults.
+ */
 export const DEFAULT_REQUEST_OBJECT_TTL_SECONDS = 300;
+/**
+ * Default private-key JWT client-assertion lifetime, in seconds. Check the calling API for overrides
+ * and operation-specific defaults.
+ */
 export const DEFAULT_CLIENT_ASSERTION_TTL_SECONDS = 60;
 
+/**
+ * The JWT bearer assertion-type value placed in client_assertion_type for private-key JWT
+ * authentication.
+ */
 export const JWT_BEARER_CLIENT_ASSERTION_TYPE =
 	"urn:ietf:params:oauth:client-assertion-type:jwt-bearer" as const;
 

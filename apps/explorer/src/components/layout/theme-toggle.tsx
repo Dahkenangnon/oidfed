@@ -1,3 +1,5 @@
+/** Switch the Explorer color theme. */
+
 import { Button, Tooltip, TooltipPopup, TooltipTrigger } from "@oidfed/ui";
 import { Monitor, Moon, Sun } from "lucide-react";
 import { useTheme } from "@/hooks/use-theme";

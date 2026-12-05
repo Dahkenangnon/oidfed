@@ -138,6 +138,7 @@ export function endpointAuthenticationErrorResponse(error: EndpointAuthenticatio
 	}
 }
 
+/** A registered authentication method and the parameters or headers it understands. */
 export interface EndpointAuthenticationMethod {
 	readonly parameters?: readonly string[];
 	readonly headers?: readonly string[];
@@ -148,6 +149,7 @@ export interface EndpointAuthenticationMethod {
 		| Result<{ entityId: string }, EndpointAuthenticationError>
 		| Promise<Result<{ entityId: string }, EndpointAuthenticationError>>;
 }
+/** Request information supplied to endpoint authentication. */
 export interface EndpointAuthenticationInput {
 	readonly signal?: AbortSignal;
 	readonly receiverEntityId: string;
@@ -156,11 +158,13 @@ export interface EndpointAuthenticationInput {
 	/** Supplied by the host transport integration, never inferred from identity headers. */
 	readonly transport?: unknown;
 }
+/** Custom endpoint authentication methods and the hook for obtaining trusted transport evidence. */
 export interface EndpointAuthentication {
 	readonly methods?: Readonly<Record<string, EndpointAuthenticationMethod>>;
 	/** May return evidence synchronously or asynchronously; failures reject authentication. */
 	readonly transportEvidence?: (request: Request) => unknown | Promise<unknown>;
 }
+/** Accepted methods and verification dependencies for a federation endpoint. */
 export interface EndpointAuthenticationConfig {
 	readonly receiverEntityId: string;
 	readonly methods: readonly string[];

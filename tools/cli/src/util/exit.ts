@@ -1,3 +1,5 @@
+/** Map command results to process exit codes. */
+
 import type { Result } from "@oidfed/core";
 
 /** Exit codes: 0 = success, 1 = federation error, 2 = usage error */

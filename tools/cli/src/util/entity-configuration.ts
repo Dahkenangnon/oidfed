@@ -1,3 +1,5 @@
+/** Extract the public Federation Entity Keys from a decoded Entity Configuration. */
+
 import {
 	err,
 	FederationErrorCode,

@@ -1,3 +1,5 @@
+/** Validate subordinate records and pages returned by storage adapters. */
+
 import { z } from "zod";
 import type { EntityId } from "../types.js";
 import { InvalidStorageRecordError } from "./errors.js";
@@ -100,6 +102,10 @@ function listed(
 	};
 }
 
+/**
+ * Read and validate the registration for the requested Entity Identifier. A missing registration
+ * resolves to undefined. Malformed data or a mismatched identifier rejects the promise.
+ */
 export async function fetchStoredSubordinate(
 	store: SubordinateReadStore,
 	id: EntityId,
@@ -108,6 +114,10 @@ export async function fetchStoredSubordinate(
 	return fetched(await store.fetch(id), id, options);
 }
 
+/**
+ * Read a filtered page from the store and validate its records and pagination data before
+ * returning it. Invalid storage responses reject the promise.
+ */
 export async function listStoredSubordinates(
 	store: SubordinateReadStore,
 	filter?: ListFilter,

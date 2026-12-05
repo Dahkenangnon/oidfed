@@ -1,8 +1,9 @@
+/** Managed Trust Mark issuance, revocation, eligibility, and HTTP endpoints. */
+
+// biome-ignore assist/source/organizeImports: Preserve dependency evaluation order.
 import { federationSigningOptions } from "../crypto-context.js";
 import { cloneData } from "../data-copy.js";
 import { federationEntry, federationPublicationJwks } from "../federation-keys.js";
-
-/** Managed Trust Mark issuance, revocation, eligibility, and HTTP endpoints. */
 
 import { freezeSnapshot, isJsonData, setOwn } from "../callbacks.js";
 import {
@@ -45,6 +46,7 @@ import { validateTrustMark } from "./validate.js";
 type CandidateFilter = { trustMarkType?: string; subject?: EntityId };
 type Eligibility = { readonly status: string; readonly expiresAt?: number };
 
+/** Claims, lifetime, and renewal choices for issuing a Trust Mark. */
 export interface TrustMarkIssuanceOptions extends TrustMarkLifetime {
 	readonly renewal?: "reuse" | "renew";
 	readonly logoUri?: string;
@@ -52,34 +54,41 @@ export interface TrustMarkIssuanceOptions extends TrustMarkLifetime {
 	readonly additionalClaims?: Readonly<Record<string, unknown>>;
 	readonly typ?: string;
 }
+/** Optional revocation time, in Unix seconds, for withdrawing a specific issued Trust Mark. */
 export interface TrustMarkExactWithdrawalOptions {
 	readonly revokedAt?: number;
 }
 
+/** A Trust Mark Status response payload and its verification deadline. */
 export interface TrustMarkStatusAssessment {
 	readonly payload: Readonly<TrustMarkStatusResponsePayload>;
 	readonly verificationExpiresAt?: number;
 }
+/** The mark and base status supplied to the issuer's status policy. */
 export interface TrustMarkStatusPolicyContext {
 	readonly baseStatus: string;
 	readonly record: Readonly<TrustMarkRecord>;
 }
+/** A callback through which the issuer applies its own status policy. */
 export type TrustMarkStatusPolicy = (context: TrustMarkStatusPolicyContext) =>
 	| { readonly status: string; readonly additionalClaims?: Readonly<Record<string, unknown>> }
 	| Promise<{
 			readonly status: string;
 			readonly additionalClaims?: Readonly<Record<string, unknown>>;
 	  }>;
+/** Request and authentication information supplied to a Trust Mark endpoint extension. */
 export interface TrustMarkRequestContext {
 	readonly endpoint: "status" | "list" | "retrieval";
 	readonly issuer: string;
 	readonly caller?: string;
 	readonly parameters: Readonly<Record<string, readonly string[]>>;
 }
+/** A host-defined extension for a Trust Mark request parameter. */
 export type TrustMarkRequestExtension = (
 	values: readonly string[],
 	context: Readonly<TrustMarkRequestContext>,
 ) => Result<void> | Promise<Result<void>>;
+/** Keys, storage, lifetime defaults, delegations, and policies for a Trust Mark Issuer. */
 export interface TrustMarkIssuerConfig {
 	readonly trustMarkRequestExtensions?: Readonly<Record<string, TrustMarkRequestExtension>>;
 	readonly storage: FederationStorage;
@@ -91,6 +100,7 @@ export interface TrustMarkIssuerConfig {
 	readonly issuerEvidence?: readonly TrustMarkIssuerContext[];
 	readonly trustMarkStatusPolicy?: TrustMarkStatusPolicy;
 }
+/** HTTP endpoint and authentication settings for a hosted Trust Mark Issuer service. */
 export interface TrustMarkIssuerServiceOptions extends TrustMarkIssuerConfig {
 	readonly issuer: string;
 	readonly statusEndpointPublished?: boolean;
@@ -141,6 +151,7 @@ const sameJson = (a: unknown, b: unknown): boolean => {
 
 /** Shared managed issuance and eligibility for Leaf and Authority hosts. */
 export class TrustMarkIssuerService {
+	/** The issuer identifier bound to this service. */
 	readonly issuer: EntityId;
 	private readonly defaults: TrustMarkIssuanceOptions;
 	private readonly typeDefaults: Readonly<Record<string, TrustMarkIssuanceOptions>>;

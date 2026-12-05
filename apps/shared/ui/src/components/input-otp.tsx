@@ -1,3 +1,5 @@
+/** Render a one-time code input with individually styled slots. */
+
 "use client";
 
 import { OTPInput, OTPInputContext } from "input-otp";

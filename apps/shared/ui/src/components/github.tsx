@@ -1,3 +1,5 @@
+/** Render the GitHub icon used by shared interfaces. */
+
 import type { SVGProps } from "react";
 
 export function GitHubIcon({ className, ...props }: SVGProps<SVGSVGElement>) {

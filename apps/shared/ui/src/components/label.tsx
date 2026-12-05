@@ -1,3 +1,5 @@
+/** Render a label for a form control. */
+
 "use client";
 
 import { mergeProps } from "@base-ui/react/merge-props";

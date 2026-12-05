@@ -1,5 +1,7 @@
-import { cloneData } from "../data-copy.js";
 /** Base and application-defined Trust Mark JWT profile validation. */
+
+// biome-ignore assist/source/organizeImports: Preserve dependency evaluation order.
+import { cloneData } from "../data-copy.js";
 
 import { freezeSnapshot } from "../callbacks.js";
 import { InternalErrorCode, JwtTyp } from "../constants.js";

@@ -1,3 +1,5 @@
+/** List entities holding an active Trust Mark of a given type. */
+
 import {
 	type EntityId,
 	err,

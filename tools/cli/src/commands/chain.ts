@@ -1,3 +1,5 @@
+/** Resolve and validate trust chains for an entity. */
+
 import {
 	chainRemainingTtl,
 	checkConstraints,

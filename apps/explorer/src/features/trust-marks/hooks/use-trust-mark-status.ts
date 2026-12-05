@@ -1,3 +1,5 @@
+/** Query the issuer for the status of a Trust Mark. */
+
 import {
 	decodeEntityStatement,
 	fetchEntityConfiguration,

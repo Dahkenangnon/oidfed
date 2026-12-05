@@ -1,3 +1,5 @@
+/** Render date selection with shared calendar navigation and day styles. */
+
 "use client";
 
 import { ChevronLeftIcon, ChevronRightIcon, ChevronsUpDownIcon } from "lucide-react";

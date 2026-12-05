@@ -1,3 +1,5 @@
+/** Load configured Trust Anchor keys and prepare anchor selections for CLI operations. */
+
 import {
 	decodeEntityStatement,
 	type EntityId,

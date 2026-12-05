@@ -1,3 +1,5 @@
+/** Bind a host-verified credential signature to a trusted issuer’s effective signing keys. */
+
 import {
 	cloneData,
 	DEFAULT_MAX_CHAIN_LENGTH,
@@ -31,6 +33,11 @@ import {
 	type WalletTrustOptions,
 } from "./trust.js";
 
+/**
+ * The adapter's inspection returns the technical HTTPS `issuerId`, credential `format`, and, for
+ * offline verification, `protectedTrustChain` from the issuer signature's protected header. Oidfed uses
+ * these values to locate evidence.
+ */
 export interface CredentialIssuerHint {
 	readonly issuerId: string;
 	readonly format: string;
@@ -38,6 +45,15 @@ export interface CredentialIssuerHint {
 	readonly protectedTrustChain?: readonly string[];
 }
 
+/**
+ * The adapter returns the authenticated hint fields, the exact public `signingKey` used, and the
+ * authenticated `algorithm`. Use the protected JOSE algorithm name for JWS or `{ formatSpecific: name
+ * }` for another proof scheme. Supply `validUntil` as the earliest exclusive Unix expiry of the
+ * credential and the evidence used to verify it, or `null` when all of it has unlimited validity. For a
+ * format-specific proof, the adapter verifies that its algorithm supports the signing key. Oidfed
+ * checks the reported algorithm against any configured `allowedAlgorithms` list and the published key’s
+ * `alg` when present.
+ */
 export interface VerifiedCredentialSignature extends CredentialIssuerHint {
 	/** The exact public key that the adapter used to verify the issuer signature. */
 	readonly signingKey: Jwk;
@@ -49,6 +65,10 @@ export interface VerifiedCredentialSignature extends CredentialIssuerHint {
 	readonly credentialType?: string | readonly string[];
 }
 
+/**
+ * Federation discovery and validation errors retain their Core error codes. When present, `reason`
+ * identifies the stage that failed.
+ */
 export interface FederatedCredentialError extends FederationError {
 	readonly reason?:
 		| "cancelled"
@@ -69,14 +89,30 @@ export interface FederatedCredentialError extends FederationError {
 type SignatureDecision = VerifiedCredentialSignature | "no_matching_key" | undefined;
 type EntitlementDecision = false | { readonly validUntil: number | null };
 
+/**
+ * Issuer path and current effective signing key matched to the signature verified by the host's
+ * credential adapter. The exclusive validUntil deadline includes the chain, credential and any
+ * issuance entitlement.
+ */
 export interface VerifiedFederatedCredential {
+	/** Issuer path whose effective metadata authorized the signing key. */
 	readonly issuer: TrustedWalletEntity;
+	/** Public key matched by material to the key reported by the credential adapter. */
 	readonly signingKey: PublicJwk;
+	/** Whether discovery or the credential’s embedded chain established the issuer path. */
 	readonly source: "discovery" | "embedded";
 	/** Exclusive Unix expiry of the chain, credential verification, and entitlement combined. */
 	readonly validUntil: number;
 }
 
+/**
+ * Options for the Wallet Draft 06 §8.7 verifier. The host supplies `credentialAdapter.inspect` and
+ * `credentialAdapter.verify`. Both receive the original serialized credential and a cancellation
+ * signal. Inspection returns a format and technical HTTPS issuer ID as lookup hints. Verification must
+ * authenticate the issuer signature using the supplied keys and return the authenticated issuer,
+ * format, and exact public key used. When available, return the authenticated credential type for the
+ * Trust Framework.
+ */
 export interface FederatedCredentialVerificationOptions
 	extends Omit<WalletTrustOptions, "trustChain" | "entityChains"> {
 	readonly credentialAdapter: {

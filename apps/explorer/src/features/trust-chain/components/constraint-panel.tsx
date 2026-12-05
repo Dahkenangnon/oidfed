@@ -1,3 +1,5 @@
+/** Show the constraints associated with a Trust Chain. */
+
 import type { ParsedEntityStatement } from "@oidfed/core";
 import { Badge } from "@oidfed/ui";
 import { AlertTriangle, CheckCircle, XCircle } from "lucide-react";

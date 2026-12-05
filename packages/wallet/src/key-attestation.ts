@@ -64,6 +64,10 @@ const claimsSchema = z.looseObject({
 	status: z.record(z.string(), z.unknown()).optional(),
 });
 
+/**
+ * Context for the host's Key Attestation signer lookup. Use authenticated provider evidence when
+ * present and treat decoded header values as lookup hints.
+ */
 export interface KeyAttestationSignerContext {
 	/** Unverified lookup hints. The resolver authorizes the signer independently. */
 	readonly header: Readonly<Record<string, unknown>>;
@@ -71,11 +75,22 @@ export interface KeyAttestationSignerContext {
 	readonly provider?: TrustedWalletEntity;
 	readonly offline: boolean;
 }
+/**
+ * Verify the Key Attestation for the selected OpenID4VCI proof type. The issuer authenticates the
+ * surrounding proof and checks the server nonce separately. A JWT proof requires an expiry on the
+ * embedded Key Attestation.
+ */
 export interface KeyAttestationVerificationOptions extends WalletTrustOptions {
+	/**
+	 * The surrounding Credential Request proof type. Select jwt if the attestation is in a JWT
+	 * proof header.
+	 */
 	readonly proofType: "jwt" | "attestation";
+	/** Expected Wallet Provider Entity Identifier when verifying provider evidence. */
 	readonly providerId?: string;
 	/** Recipient identifier for a Key Attestation that carries aud. */
 	readonly expectedAudience?: string;
+	/** Select protocol or Federation Entity Keys when using a provider as the signer. */
 	readonly providerKeySource?: ProviderKeySource;
 	/** Use an independently trusted storage component, certificate or local key policy. */
 	readonly resolveSignerKeys?: (
@@ -83,13 +98,29 @@ export interface KeyAttestationVerificationOptions extends WalletTrustOptions {
 		signal: AbortSignal,
 	) => KeyAttestationSigner | undefined | Promise<KeyAttestationSigner | undefined>;
 }
+/**
+ * Public keys authorized by the host to verify a Key Attestation, with an optional exclusive Unix
+ * expiry for that authorization.
+ */
 export interface KeyAttestationSigner {
 	readonly jwks: JWKSet;
 	readonly expiresAt?: number;
 }
+/**
+ * Authenticated Key Attestation claims, including attested_keys and the optional nonce. keySource
+ * identifies the authorized signing keys. A standalone signer authorized by the host can have no
+ * federation provider. The issuer still checks the surrounding Credential Request proof and
+ * nonce.
+ */
 export interface VerifiedKeyAttestation {
+	/**
+	 * Includes iat, attested_keys and any nonce to check against the
+	 * issuer’s challenge.
+	 */
 	readonly claims: Readonly<z.infer<typeof claimsSchema>>;
+	/** Validated Wallet Provider when federation evidence identified one. */
 	readonly provider?: TrustedWalletEntity;
+	/** Identifies provider keys or a signer explicitly authorized by the host. */
 	readonly keySource: ProviderKeySource | "host";
 	/** Exclusive acceptance deadline including JWT clock tolerance and any earlier trust deadline. */
 	readonly expiresAt?: number;

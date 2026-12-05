@@ -1,3 +1,9 @@
+/**
+ * Build and validate Federation Trust Chains, apply metadata policy and verify signed federation
+ * artifacts. Standalone operations take an explicit cryptographic engine.
+ * @packageDocumentation
+ */
+
 export type { FederationArtifact } from "@oidfed/crypto";
 export {
 	createConcurrencyLimiter,

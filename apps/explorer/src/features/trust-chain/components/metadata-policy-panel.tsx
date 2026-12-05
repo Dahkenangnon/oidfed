@@ -1,3 +1,5 @@
+/** Display metadata policy for the selected chain. */
+
 import type { ParsedEntityStatement } from "@oidfed/core";
 import { Badge } from "@oidfed/ui";
 import { JsonTree } from "@/components/shared/json-tree";

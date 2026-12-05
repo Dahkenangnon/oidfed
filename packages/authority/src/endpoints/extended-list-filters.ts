@@ -1,9 +1,8 @@
-import { cloneData } from "@oidfed/core";
-
 /** Standard and application-defined filters for Extended Subordinate Listing. */
 
 import type { SubordinateRecord } from "@oidfed/core";
 import {
+	cloneData,
 	endpointCredentialParameterNames,
 	err,
 	FederationErrorCode,
@@ -16,7 +15,12 @@ import {
 } from "@oidfed/core";
 import type { HandlerContext } from "./context.js";
 
+/**
+ * Context passed to a custom filter: its only field is the operation’s `AbortSignal`. It does not
+ * contain a request or authenticated caller identity.
+ */
 export interface ExtendedListingFilterContext {
+	/** Observe cancellation while parsing or matching custom listing filters. */
 	readonly signal: AbortSignal;
 }
 
@@ -27,6 +31,7 @@ export interface ExtendedListingRequestFilter {
 		values: readonly string[],
 		context: Readonly<ExtendedListingFilterContext>,
 	) => Result<unknown> | Promise<Result<unknown>>;
+	/** Return true to include this Subordinate record under the value produced by parse. */
 	readonly matches: (
 		record: Readonly<SubordinateRecord>,
 		value: unknown,

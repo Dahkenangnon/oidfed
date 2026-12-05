@@ -1,3 +1,5 @@
+/** Compose a selection control with a trigger and popup options. */
+
 "use client";
 
 import { mergeProps } from "@base-ui/react/merge-props";

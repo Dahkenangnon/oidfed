@@ -1,3 +1,5 @@
+/** Render the label and visual state for a validation outcome. */
+
 import { Badge } from "@oidfed/ui";
 import { AlertTriangle, CheckCircle, XCircle } from "lucide-react";
 

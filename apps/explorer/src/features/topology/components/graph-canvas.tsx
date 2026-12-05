@@ -1,3 +1,5 @@
+/** Render the federation topology with Cytoscape and handle graph interactions. */
+
 import { Button } from "@oidfed/ui";
 import cytoscape from "cytoscape";
 import fcose from "cytoscape-fcose";

@@ -86,19 +86,41 @@ export interface OidcRelyingPartyRoleConfig {
 	/** Map requestObject and clientAssertion to host keyring purposes; no implicit sharing. */
 	readonly signing?: Readonly<Partial<Record<"requestObject" | "clientAssertion", KeyPurpose>>>;
 	readonly metadata?: Record<string, unknown>;
+	/** Lifetime of a newly signed Request Object in seconds. */
 	readonly requestObjectTtlSeconds?: number;
+	/**
+	 * Include a provider chain ending at the anchor selected for the client chain. Both chains
+	 * must reach that anchor.
+	 */
 	readonly includePeerTrustChain?: boolean;
+	/** Deliver the Request Object using form_post (default), query, request_uri or PAR. */
 	readonly requestDelivery?: RequestDelivery;
+	/** Caller-hosted URL for the signed Request Object when using request_uri delivery. */
 	readonly requestUri?: string;
+	/** Local anchors used to validate federation evidence for the request. */
 	readonly trustAnchors?: TrustAnchorSet;
 	readonly authorityHints?: readonly EntityId[];
 }
 
+/**
+ * Per-call settings for client authorization-request creation. These override role and host options
+ * where used. requestDelivery defaults to form_post; request_uri requires a caller-hosted Request
+ * Object URL, while par mode performs the request. The trustAnchors field overrides the explicit anchor
+ * argument of createAuthorizationRequest.
+ */
 export interface CreateAuthorizationRequestOptions extends FederationOptions {
+	/** Deliver the Request Object using form_post (default), query, request_uri or PAR. */
 	readonly requestDelivery?: RequestDelivery;
+	/** Caller-hosted URL for the signed Request Object when using request_uri delivery. */
 	readonly requestUri?: string;
+	/**
+	 * Include a provider chain ending at the anchor selected for the client chain. Both chains
+	 * must reach that anchor.
+	 */
 	readonly includePeerTrustChain?: boolean;
+	/** Lifetime of a newly signed Request Object in seconds. */
 	readonly requestObjectTtlSeconds?: number;
+	/** Local anchors used to validate federation evidence for the request. */
 	readonly trustAnchors?: TrustAnchorSet;
 }
 
@@ -159,6 +181,11 @@ abstract class ClientRole implements EntityRole {
 			this.type === "oauth_client" ? "oauth_authorization_server" : "openid_provider",
 		);
 	}
+	/**
+	 * Mutable metadata block copied from constructor input. Hosts compose a detached publication snapshot;
+	 * changing this role object after attachment does not automatically update a Leaf or Authority EC.
+	 * Validate proposed values with the static publication parser before constructing a new host.
+	 */
 	public readonly metadata: Record<string, unknown>;
 	private context?: EntityContext;
 	private composedMetadata?: Record<string, unknown>;
@@ -401,7 +428,17 @@ abstract class ClientRole implements EntityRole {
 	}
 }
 
+/**
+ * Client role for `openid_relying_party` metadata. It discovers a server, prepares signed authorization
+ * requests, performs Explicit Client Registration, and prepares PAR requests through the selected OIDC
+ * or OAuth profile. Constructors copy metadata; registration and instance assertion signing require
+ * host initialization. Assessments and static parsers can be used independently.
+ */
 export class OidcRelyingPartyRole extends ClientRole {
+	/**
+	 * Entity Type Identifier `openid_relying_party`, used to select this role's metadata block and
+	 * registration profile.
+	 */
 	readonly type = "openid_relying_party";
 	/**
 	 * Return a parse result for effective protocol metadata. Establish federation trust separately.
@@ -443,11 +480,15 @@ export interface OidcProviderRoleConfig extends RegistrationAccreditationPolicy 
 	readonly registrationPath?: string;
 	readonly metadata?: Record<string, unknown>;
 	readonly trustAnchors?: TrustAnchorSet;
+	/** Lifetime in seconds of signed registration responses. */
 	readonly registrationResponseTtlSeconds?: number;
+	/** Delegate protocol-specific registration processing to the host’s adapter. */
 	readonly registrationProtocolAdapter?: RegistrationProtocolAdapter;
+	/** Return a secret to include in the registration response, or undefined to omit it. */
 	readonly generateClientSecret?: (sub: EntityId) => Promise<string | undefined>;
 	/** Late pre-commit hook called after validation and response preparation, before `onRegistration`. */
 	readonly onRegistrationInvalidation?: (sub: EntityId) => Promise<void>;
+	/** Persist the accepted client metadata and optional secret for the identified client. */
 	readonly onRegistration?: (
 		sub: EntityId,
 		clientMetadata: Record<string, unknown>,
@@ -528,7 +569,16 @@ abstract class ProviderRole implements EntityRole {
 	}
 
 	abstract readonly type: "openid_provider" | "oauth_authorization_server";
+	/**
+	 * Mutable metadata block copied from constructor input. Hosts compose a detached publication snapshot;
+	 * changing this role object after attachment does not automatically update a Leaf or Authority EC.
+	 * Validate proposed values with the static publication parser before constructing a new host.
+	 */
 	public readonly metadata: Record<string, unknown> = {};
+	/**
+	 * Map populated with the explicit-registration handler during initialization. The host copies these
+	 * routes while composing roles; later map changes are not automatically remounted.
+	 */
 	public readonly routes = new Map<string, (request: Request) => Promise<Response>>();
 	private context?: EntityContext;
 
@@ -729,7 +779,17 @@ abstract class ProviderRole implements EntityRole {
 	}
 }
 
+/**
+ * Provider role for `openid_provider` metadata. Host initialization installs an Explicit Registration
+ * endpoint and requires nonempty Trust Anchors. Its composed metadata must declare
+ * `client_registration_types_supported` containing `explicit`, including when automatic processing is
+ * also used. Automatic registration and PAR processing additionally require a replay store.
+ */
 export class OidcProviderRole extends ProviderRole {
+	/**
+	 * Entity Type Identifier `openid_provider`, used to select this role's metadata block and registration
+	 * profile.
+	 */
 	readonly type = "openid_provider";
 	/**
 	 * Return a parse result for effective protocol metadata. Establish federation trust separately.
@@ -746,8 +806,23 @@ export class OidcProviderRole extends ProviderRole {
 	}
 }
 
+/**
+ * Alias of OidcRelyingPartyRoleConfig. OAuthClientRole selects the OAuth client/authorization-server
+ * profile while sharing the client configuration contract; the alias does not introduce different
+ * defaults.
+ */
 export type OAuthClientRoleConfig = OidcRelyingPartyRoleConfig;
+/**
+ * Client role for `oauth_client` metadata. It discovers a server, prepares signed authorization
+ * requests, performs Explicit Client Registration, and prepares PAR requests through the selected OIDC
+ * or OAuth profile. Constructors copy metadata; registration and instance assertion signing require
+ * host initialization. Assessments and static parsers can be used independently.
+ */
 export class OAuthClientRole extends ClientRole {
+	/**
+	 * Entity Type Identifier `oauth_client`, used to select this role's metadata block and registration
+	 * profile.
+	 */
 	readonly type = "oauth_client";
 	/**
 	 * Return a parse result for effective protocol metadata. Establish federation trust separately.
@@ -785,8 +860,23 @@ export class OAuthClientRole extends ClientRole {
 	}
 }
 
+/**
+ * Alias of OidcProviderRoleConfig. The OAuth role uses oauth_client and oauth_authorization_server
+ * metadata for its registration processing; both provider classes share the configuration and callback
+ * contracts.
+ */
 export type OAuthAuthorizationServerRoleConfig = OidcProviderRoleConfig;
+/**
+ * Provider role for `oauth_authorization_server` metadata. Host initialization installs an Explicit
+ * Registration endpoint and requires nonempty Trust Anchors. Its composed metadata must declare
+ * `client_registration_types_supported` containing `explicit`, including when automatic processing is
+ * also used. Automatic registration and PAR processing additionally require a replay store.
+ */
 export class OAuthAuthorizationServerRole extends ProviderRole {
+	/**
+	 * Entity Type Identifier `oauth_authorization_server`, used to select this role's metadata block and
+	 * registration profile.
+	 */
 	readonly type = "oauth_authorization_server";
 	/**
 	 * Return a parse result for effective protocol metadata. Establish federation trust separately.
@@ -803,6 +893,11 @@ export class OAuthAuthorizationServerRole extends ProviderRole {
 	}
 }
 
+/**
+ * Resource metadata, optional protocol keys, and trust defaults. Supplied jwks replaces metadata.jwks
+ * in the copied role block. This role publishes metadata and assesses entities; it does not install a
+ * protected-resource API or process access tokens.
+ */
 export interface OAuthResourceRoleConfig {
 	readonly trustAnchors?: TrustAnchorSet;
 	readonly options?: BoundFederationOptions;
@@ -810,6 +905,11 @@ export interface OAuthResourceRoleConfig {
 	readonly jwks?: JWKSet;
 }
 
+/**
+ * Publish `oauth_resource` metadata and assess other protocol entities. This role has no
+ * token-validation, authorization-enforcement, or resource HTTP handler. Construction copies metadata
+ * and any separately supplied protocol JWKS; the latter overrides `metadata.jwks`.
+ */
 export class OAuthResourceRole implements EntityRole {
 	/** Assess effective protocol metadata with explicitly supplied anchors and options. */
 	static assessEntity = assessProtocolEntity;
@@ -852,8 +952,21 @@ export class OAuthResourceRole implements EntityRole {
 		assertPublicationMetadata(this.type, metadata, context?.crypto);
 	}
 
+	/**
+	 * Entity Type Identifier `oauth_resource`, used to select this role's metadata block and registration
+	 * profile.
+	 */
 	public readonly type = "oauth_resource";
+	/**
+	 * Mutable metadata block copied from constructor input. Hosts compose a detached publication snapshot;
+	 * changing this role object after attachment does not automatically update a Leaf or Authority EC.
+	 * Validate proposed values with the static publication parser before constructing a new host.
+	 */
 	public readonly metadata: Record<string, unknown> = {};
+	/**
+	 * Empty route map supplied to satisfy the host composition contract. This resource role installs no
+	 * protocol endpoint by itself.
+	 */
 	public readonly routes = new Map<string, (request: Request) => Promise<Response>>();
 
 	/**

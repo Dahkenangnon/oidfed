@@ -1,3 +1,5 @@
+/** Validate the claims a stored subordinate registration will publish in its statement. */
+
 import type { MetadataPolicyOptions } from "../metadata-policy/index.js";
 import {
 	type EntityStatementExtensions,

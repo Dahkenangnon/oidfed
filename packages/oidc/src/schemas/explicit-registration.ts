@@ -107,5 +107,17 @@ function registrationSchemas(clientType: "openid_relying_party" | "oauth_client"
 export const oidcRegistrationSchemas = registrationSchemas("openid_relying_party");
 export const oauthRegistrationSchemas = registrationSchemas("oauth_client");
 
+/**
+ * Exported OIDC explicit-registration EC envelope type. It includes a self-issued client identity,
+ * intended provider audience, Federation public keys, nonempty Superior hints, and metadata containing
+ * openid_relying_party. The OAuth role uses a corresponding internal OAuth envelope; this export is the
+ * OIDC form. Parsing and complete cryptographic registration checks are separate.
+ */
 export type ExplicitRegistrationRequestPayload = z.infer<typeof oidcRegistrationSchemas.request>;
+/**
+ * Exported OIDC registration-response envelope type. The provider identifies the client as subject and
+ * audience, carries exactly one Immediate Superior hint and the selected anchor, and places credentials
+ * inside metadata.openid_relying_party. The OAuth profile uses a separate internal envelope. Its JWT
+ * signature, recipient, times, and metadata policy must also be verified.
+ */
 export type ExplicitRegistrationResponsePayload = z.infer<typeof oidcRegistrationSchemas.response>;

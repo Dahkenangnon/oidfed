@@ -1,21 +1,3 @@
-import {
-	assertStorageCapabilities,
-	type BoundFederationOptions,
-	bindFederationOptions,
-	cloneData,
-	composeRolePublicationMetadata,
-	createFederationRequest,
-	describeStorageRequirements,
-	federationEntry,
-	fetchStoredSubordinate,
-	listStoredSubordinates,
-	type PrimeAnonymousResolveInput,
-	type StorageCapability,
-	type StorageFeature,
-	snapshotCryptoContext,
-	validateCryptoContext,
-} from "@oidfed/core";
-
 /** Authority hosts composing federation handlers, role metadata, signing keys, and storage. */
 
 import type {
@@ -30,13 +12,20 @@ import {
 	assertEndpointAuthenticationCompanions,
 	assertMetadataValuesNotNull,
 	assertPositiveTtlSeconds,
+	assertStorageCapabilities,
 	assessEntity,
+	type BoundFederationOptions,
+	bindFederationOptions,
 	buildExtendedListRequestParameters,
 	COLLECTION_UNORDERED_PARAMETERS,
 	type CryptoContext,
+	cloneData,
 	composeEntityMetadata,
+	composeRolePublicationMetadata,
+	createFederationRequest,
 	createHistoricalKeysHandler,
 	decodeEntityStatement,
+	describeStorageRequirements,
 	discoverEntity,
 	discoverEntityFromChain,
 	ENDPOINT_OPERATION_PARAMETERS,
@@ -61,21 +50,28 @@ import {
 	FederationErrorCode,
 	type FederationOptions,
 	type FetchAndAttachTrustMarkOptions,
+	federationEntry,
 	federationError,
+	fetchStoredSubordinate,
 	isOk,
 	isValidEntityId,
 	LIST_UNORDERED_PARAMETERS,
+	listStoredSubordinates,
 	ok,
+	type PrimeAnonymousResolveInput,
 	prepareEndpointParameters,
 	prepareEntityStatementExtensions,
 	RESOLVE_UNORDERED_PARAMETERS,
 	type RemoveTrustMarkSelector,
 	type Result,
 	SECURITY_HEADERS,
+	type StorageCapability,
+	type StorageFeature,
 	type SubordinateEvent,
 	safeLogger,
 	signHistoricalKeysResponse,
 	signTrustMarkDelegation,
+	snapshotCryptoContext,
 	type TrustAnchorSet,
 	type TrustMarkDelegationIssuanceOptions,
 	type TrustMarkExactWithdrawalOptions,
@@ -86,6 +82,7 @@ import {
 	type TrustMarkRecord,
 	type TrustMarkRef,
 	type TrustMarkStatusResponsePayload,
+	validateCryptoContext,
 } from "@oidfed/core";
 import { createAuthenticatedHandler } from "./endpoints/client-auth.js";
 import type { AuthorityClientKeyProvider, HandlerContext } from "./endpoints/context.js";
@@ -146,11 +143,20 @@ function assertTrustAnchorHintsConfig(config: AuthorityConfig, isTrustAnchor: bo
 	}
 }
 
+/**
+ * Configuration for a `TrustAnchor`. `metadata.federation_entity` must advertise Fetch and Listing
+ * endpoints. A Trust Anchor can publish both Superior hints and Trust Mark policy maps.
+ */
 export interface AuthorityConfig extends EntityStatementExtensions {
+	/** Default issuance settings for Trust Marks managed by this authority. */
 	trustMarkDefaults?: TrustMarkIssuerConfig["trustMarkDefaults"];
+	/** Configure the authority’s Trust Mark status checks. */
 	trustMarkStatusPolicy?: TrustMarkIssuerConfig["trustMarkStatusPolicy"];
+	/** Extensions accepted when processing Trust Mark requests. */
 	trustMarkRequestExtensions?: TrustMarkIssuerConfig["trustMarkRequestExtensions"];
+	/** Configure authentication for incoming federation endpoint requests. */
 	endpointAuthentication?: EndpointAuthentication;
+	/** Enable managed Trust Mark issuance using the host storage. */
 	trustMarkIssuer?: Omit<TrustMarkIssuerConfig, "storage">;
 	/**
 	 * Require authentication for fresh HTTP Resolve discovery (default: true).
@@ -218,6 +224,7 @@ export interface AuthorityConfig extends EntityStatementExtensions {
 /** An Intermediate has at least one Superior and publishes its own delegation JWTs when configured. */
 export interface IntermediateConfig
 	extends Omit<AuthorityConfig, "authorityHints" | "trustMarkIssuers" | "trustMarkOwners"> {
+	/** Identify at least one immediate Superior for this Intermediate. */
 	authorityHints: readonly [EntityId | string, ...(EntityId | string)[]];
 	trustMarkIssuers?: never;
 	trustMarkOwners?: never;
@@ -1246,6 +1253,10 @@ abstract class AuthorityHost {
 		return this.server.collection;
 	}
 
+	/**
+	 * The exact configured Entity Identifier used in Entity Configurations, role context, and hosted
+	 * services. The authority removes a trailing slash when constructing the well-known URL.
+	 */
 	public readonly entityId: EntityId;
 	private readonly routes: Map<string, (request: Request) => Promise<Response>>;
 	protected readonly server: AuthorityServer;

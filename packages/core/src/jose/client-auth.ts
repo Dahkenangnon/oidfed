@@ -10,6 +10,7 @@ import { requireReplayStorage } from "../storage/capabilities.js";
 import type { FederationStorage } from "../storage/contracts.js";
 import { type Clock, InvalidClockError, nowSeconds } from "../types.js";
 
+/** The client identity and claims obtained from a verified client assertion. */
 export interface VerifiedClientAssertion {
 	readonly clientId: string;
 	readonly issuedAt?: number;

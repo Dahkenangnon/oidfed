@@ -1,3 +1,5 @@
+/** Show an avatar image with fallback content. */
+
 "use client";
 
 import { Avatar as AvatarPrimitive } from "@base-ui/react/avatar";

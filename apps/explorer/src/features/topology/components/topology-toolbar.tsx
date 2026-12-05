@@ -1,3 +1,5 @@
+/** Provide graph filters and layout controls. */
+
 import {
 	Badge,
 	Button,

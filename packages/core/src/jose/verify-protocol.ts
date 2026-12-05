@@ -3,11 +3,13 @@
 import type { Result } from "../errors.js";
 import { JwsService, type JwsServiceOptions } from "../jws-service.js";
 import type { JWKSet } from "../schemas/jwk.js";
+/** Expected type, identity, algorithms, and claim checks for a protocol JWT. */
 export interface VerifyProtocolJwtOptions extends JwsServiceOptions {
 	/** Undefined requires the protected typ to be absent. */
 	readonly expectedTyp: string | undefined;
 	readonly keyIdPolicy?: "required" | "single-key";
 }
+/** A protocol JWT's header and payload returned after verification. */
 export interface VerifiedProtocolJwt {
 	header: Record<string, unknown>;
 	payload: Record<string, unknown>;

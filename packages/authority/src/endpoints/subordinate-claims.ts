@@ -1,10 +1,9 @@
-import { cloneData } from "@oidfed/core";
-
 /** Validate subordinate publication claims for Fetch and Extended Listing. */
 
 import type { SubordinateRecord } from "@oidfed/core";
 import {
 	assertMetadataValuesNotNull,
+	cloneData,
 	sanitizeSubordinateMetadata,
 	validateRoleMetadata,
 	validateSubordinateStatementPublicationClaims,

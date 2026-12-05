@@ -74,26 +74,38 @@ import {
  * metadata; refreshing its EC re-reads keys, not the original metadata object.
  */
 export interface LeafConfig extends EntityStatementExtensions {
+	/** Serve Resolve using the supplied resolver integration. */
 	resolver?: FederationResolverIntegration;
+	/** Enable Trust Mark issuer operations backed by this host’s storage. */
 	trustMarkIssuer?: Omit<TrustMarkIssuerConfig, "storage">;
 	/** Caller key lookup or custom authentication for the managed Historical Keys endpoint. */
 	historicalKeysAuthentication?: Omit<
 		EndpointAuthenticationConfig,
 		"receiverEntityId" | "methods" | "advertisedAlgorithms"
 	>;
+	/** Storage for configured features that persist federation state. */
 	readonly storage?: FederationStorage;
+	/** Enable Entity Collection using the supplied integration. */
 	collection?: EntityCollectionIntegration;
+	/** The leaf’s HTTPS Entity Identifier. */
 	entityId: EntityId | string;
+	/** Immediate Superiors advertised in the leaf’s Entity Configuration. */
 	authorityHints: readonly (EntityId | string)[];
+	/** Entity-type metadata published by the leaf. */
 	metadata: EntityStatementMetadata;
 	/** Explicit host crypto operations and signing snapshots. */
 	crypto: CryptoContext;
+	/** Protocol roles to initialize on this leaf. */
 	roles?: EntityRole[];
+	/** Federation operation defaults bound to this host. */
 	options?: BoundFederationOptions;
+	/** Trust Mark references to publish in the Entity Configuration. */
 	trustMarks?: TrustMarkRef[];
+	/** Preferred anchors advertised to parties discovering a chain. */
 	trustAnchorHints?: readonly (EntityId | string)[];
 	/** Positive safe-integer EC lifetime in seconds; omission uses the core default. */
 	entityConfigurationTtlSeconds?: number;
+	/** Locally trusted anchor identifiers and public keys used for validation. */
 	trustAnchors?: TrustAnchorSet;
 }
 
@@ -138,6 +150,11 @@ function sameAdvertisedValues(expected: unknown, published: unknown): boolean {
 	);
 }
 
+/**
+ * Host a non-authority Federation participant: publish its Entity Configuration, compose protocol
+ * roles, and optionally serve Resolve, Entity Collection, or Trust Mark endpoints. A Leaf never issues
+ * Subordinate Statements.
+ */
 export class Leaf {
 	readonly resolver?: FederationResolverService;
 	/** Initialize roles and validate mandatory signing purposes before returning a host. */
@@ -236,6 +253,11 @@ export class Leaf {
 	private readonly issuerService?: TrustMarkIssuerService;
 	private readonly holder: TrustMarkHolder;
 
+	/**
+	 * The configured HTTPS Entity Identifier. Leaf uses the exact value in signed Entity Configurations and
+	 * host operations. When constructing the well-known URL, it removes one trailing slash before appending
+	 * the federation path.
+	 */
 	public readonly entityId: EntityId;
 	private readonly routes = new Map<string, (request: Request) => Promise<Response>>();
 	private readonly config: Omit<LeafConfig, "options"> & { options: FederationOptions };

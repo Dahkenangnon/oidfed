@@ -1,3 +1,5 @@
+/** Compose the in-memory repositories into a federation storage adapter. */
+
 import type { CryptoEngine } from "@oidfed/crypto";
 import { createConcurrencyLimiter } from "../async-operation.js";
 import { cloneData } from "../data-copy.js";

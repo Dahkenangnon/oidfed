@@ -37,10 +37,18 @@ type CombinedProof = {
 	readonly dpopJwt: string;
 	readonly popJwt?: never;
 };
+/**
+ * Compact JWTs to place in a draft-12 client authentication request, using either dedicated
+ * attestation PoP or combined DPoP.
+ */
 export type ClientAttestationRequestFields = { readonly attestationJwt: string } & (
 	| DedicatedProof
 	| CombinedProof
 );
+/**
+ * Receiver policy for OAuth draft-12 request authentication. Dedicated attestation PoP can
+ * accompany a separate DPoP proof. Combined mode requires the DPoP verification policy.
+ */
 export type ClientAttestationRequestOptions =
 	| (DedicatedProofAuthenticationOptions & {
 			readonly proofMethod?: "attestation_pop_jwt";

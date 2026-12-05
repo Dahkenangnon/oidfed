@@ -1,3 +1,5 @@
+/** Browse an authority’s subordinates and inspect their metadata and expiry. */
+
 import { Badge, Button, Input, Skeleton } from "@oidfed/ui";
 import { AlertTriangle, Clock, HeartPulse, List, RefreshCw, Search, Square, X } from "lucide-react";
 import { useCallback, useState } from "react";

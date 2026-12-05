@@ -1,9 +1,12 @@
+/** Define subordinate registration, pagination and event-history storage contracts. */
+
 import type { z } from "zod";
 import type { EntityTypeIdentifier } from "../constants.js";
 import type { SubordinateEvent } from "../schemas/subordinate-events.js";
 import type { EntityId } from "../types.js";
 import type { SubordinateRecordSchema } from "./record-schemas.js";
 
+/** Read the authority's subordinate registrations individually or as filtered pages. */
 export interface SubordinateReadStore {
 	/** Return a detached record; changing it does not update storage. */
 	fetch(entityId: EntityId): Promise<SubordinateRecord | undefined>;
@@ -14,6 +17,7 @@ export interface SubordinateReadStore {
 	list(filter?: ListFilter, options?: ListPageOptions): Promise<ListPage>;
 }
 
+/** Read and maintain subordinate registrations in the current storage namespace. */
 export interface SubordinateStore extends SubordinateReadStore {
 	/** Capture and validate input before queuing. Reject duplicate identifiers. */
 	register(record: SubordinateRecord): Promise<void>;
@@ -22,6 +26,7 @@ export interface SubordinateStore extends SubordinateReadStore {
 	remove(entityId: EntityId): Promise<void>;
 }
 
+/** An inclusive starting cursor, a page limit, and optional update bounds. */
 export interface ListPageOptions {
 	/** EntityId of the first record to return. */
 	cursor?: EntityId;
@@ -30,6 +35,7 @@ export interface ListPageOptions {
 	updatedBefore?: number;
 }
 
+/** Records in Entity Identifier order and, when more data is available, the first unreturned position. */
 export interface ListPage {
 	readonly items: SubordinateRecord[];
 	/**
@@ -39,6 +45,10 @@ export interface ListPage {
 	readonly nextCursor?: EntityId;
 }
 
+/**
+ * A subordinate's Entity Identifier, public Federation Entity Keys, optional statement claims, and
+ * finite creation and update NumericDates.
+ */
 export type SubordinateRecord = Readonly<z.infer<typeof SubordinateRecordSchema>>;
 
 /** Annotations applied to each event captured by one lifecycle operation. */
@@ -47,10 +57,12 @@ export interface SubordinateEventAnnotations {
 	readonly informationUri?: string;
 }
 
+/** Changes to mutable claims. Pass the update NumericDate to the repository. */
 export type SubordinateRecordUpdate = Partial<
 	Omit<SubordinateRecord, "entityId" | "createdAt" | "updatedAt">
 >;
 
+/** Filters applied before paging the live subordinate list. */
 export interface ListFilter {
 	/**
 	 * Match records having any requested Entity Type (union semantics). These are listing

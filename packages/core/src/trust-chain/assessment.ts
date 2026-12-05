@@ -1,5 +1,7 @@
-import { cloneData } from "../data-copy.js";
 /** Entity assessments from local chain validation or an explicitly trusted resolver. */
+
+// biome-ignore assist/source/organizeImports: Preserve dependency evaluation order.
+import { cloneData } from "../data-copy.js";
 
 import { freezeSnapshot } from "../callbacks.js";
 import {
@@ -38,6 +40,7 @@ import { discoverEntity, discoverEntityFromChain } from "./discovery.js";
 import { createTrustChainOperation } from "./operation.js";
 import { validateResolvedMetadata } from "./validate.js";
 
+/** The resolver identity, verification policy, and trust configuration accepted by the host. */
 export interface TrustedResolverConfig {
 	readonly entityId: EntityId | string;
 	readonly endpoint: string;
@@ -48,15 +51,18 @@ export interface TrustedResolverConfig {
 	/** Recipient identity for custom endpoint authentication; private_key_jwt infers its clientId. */
 	readonly requester?: EntityId | string;
 }
+/** Identifies how an entity's trust assessment was obtained. */
 export type TrustResolutionSource =
 	| { readonly kind: "bottom-up" }
 	| { readonly kind: "resolver"; readonly resolver: TrustedResolverConfig };
+/** The trust-resolution mode and inputs used to assess an entity. */
 export interface EntityAssessmentOptions extends FederationOptions {
 	/** Delegation is explicit. The default locally validates the subject chain. */
 	mode?: "local" | "resolver";
 	/** Explicit subject evidence for local assessment, including offline use. */
 	trustChain?: readonly string[];
 }
+/** The result of assessing an entity through a locally validated chain or a trusted resolver. */
 export type EntityAssessment =
 	| {
 			readonly kind: "local";

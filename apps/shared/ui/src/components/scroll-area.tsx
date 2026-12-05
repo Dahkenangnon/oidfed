@@ -1,3 +1,5 @@
+/** Render a scrollable viewport with styled scrollbars. */
+
 "use client";
 
 import { ScrollArea as ScrollAreaPrimitive } from "@base-ui/react/scroll-area";

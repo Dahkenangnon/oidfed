@@ -13,16 +13,21 @@ export type JwsSignatureFormat =
 
 /** Describe public material and JWS signature bytes. The engine performs signature verification. */
 export interface JwsAlgorithmDefinition {
+	/** JOSE alg identifier recognized by the registry. */
 	readonly id: string;
+	/** Registered JWK kty accepted by this algorithm. */
 	readonly keyType: string;
 	/** Throw for a public key that cannot be used with this algorithm. */
 	readonly validatePublicKey: (key: PublicJwk) => void;
+	/** Size constraints for the encoded JWS signature bytes. */
 	readonly signature: JwsSignatureFormat;
 }
 
 /** Describe a public asymmetric JWK format. List only fields safe to publish. */
 export interface JwkTypeDefinition {
+	/** JWK kty identifier registered by this definition. */
 	readonly keyType: string;
+	/** Type-specific JWK members safe to include in the public key projection. */
 	readonly publicMembers: readonly string[];
 	/** Required public string members for RFC 7638. The registry adds kty. */
 	readonly thumbprintMembers: readonly string[];
@@ -38,7 +43,9 @@ export interface JwsRegistryExtensions {
 
 /** Public lookups into an immutable set of JWS and JWK definitions. */
 export interface JwsAlgorithmRegistry {
+	/** Look up a registered JOSE algorithm. Returns undefined for an unknown identifier. */
 	algorithm(id: string): JwsAlgorithmDefinition | undefined;
+	/** Look up a registered JWK key type. Returns undefined for an unknown identifier. */
 	keyType(id: string): JwkTypeDefinition | undefined;
 }
 

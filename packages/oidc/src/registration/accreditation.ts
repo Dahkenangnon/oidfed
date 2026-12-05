@@ -13,12 +13,29 @@ import {
 	type ValidatedTrustChain,
 } from "@oidfed/core";
 
+/**
+ * Validated client-chain evidence and the automatic/explicit flow discriminator supplied to
+ * beforeRegistration. The callback receives a detached, recursively frozen copy; it cannot alter the
+ * original authentication evidence.
+ */
 export interface RegistrationAccreditationContext {
 	readonly chain: ValidatedTrustChain;
 	readonly registrationType: "automatic" | "explicit";
 }
+/**
+ * Optional declarative Trust Mark requirements followed by an application callback. A failing
+ * declarative check prevents the callback. beforeRegistration receives detached, recursively frozen
+ * client-chain evidence and a cancellation signal; it must return a successful Result to continue. A
+ * failure, throw, rejection, timeout, or cancellation rejects registration before acceptance side
+ * effects. Status queries and external accreditation policy remain explicit host choices.
+ */
 export interface RegistrationAccreditationPolicy {
+	/** Trust Marks required before invoking the registration policy callback. */
 	readonly trustMarkRequirements?: TrustMarkRequirements;
+	/**
+	 * Evaluate the validated registration context before accepting the client. Return a failed
+	 * Result to deny registration.
+	 */
 	readonly beforeRegistration?: (
 		context: Readonly<RegistrationAccreditationContext>,
 		signal?: AbortSignal,

@@ -1,3 +1,5 @@
+/** Compose expandable sections with triggers and collapsible content. */
+
 "use client";
 
 import { Accordion as AccordionPrimitive } from "@base-ui/react/accordion";

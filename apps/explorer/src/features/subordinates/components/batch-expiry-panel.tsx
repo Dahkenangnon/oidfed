@@ -1,3 +1,5 @@
+/** Display batch expiration checks for subordinate entities. */
+
 import { Badge, Collapsible, CollapsibleContent, CollapsibleTrigger, Progress } from "@oidfed/ui";
 import { useMemo } from "react";
 import { EntityLink } from "@/components/shared/entity-link";

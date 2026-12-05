@@ -1,3 +1,5 @@
+/** Show the Explorer fallback page for an unknown route. */
+
 import { Button } from "@oidfed/ui";
 import { useNavigate } from "react-router";
 import { usePageTitle } from "@/hooks/use-page-title";

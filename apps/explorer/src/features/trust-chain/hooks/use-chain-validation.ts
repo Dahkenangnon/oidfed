@@ -1,3 +1,5 @@
+/** Validate discovered chains and collect their validation details. */
+
 import {
 	type TrustAnchorSet,
 	type TrustChain,

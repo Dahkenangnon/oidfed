@@ -11,6 +11,7 @@ import {
 import { JwtTyp } from "../constants.js";
 import { federationAlgorithms } from "../crypto-context.js";
 import type { FederationOptions } from "../types.js";
+/** Header and signing options for an Entity Statement JWT. */
 export interface SignEntityStatementOptions {
 	readonly alg?: JwsAlgorithm;
 	readonly typ?: string;

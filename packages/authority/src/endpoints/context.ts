@@ -20,6 +20,10 @@ import type {
 
 /** Resolves public Federation Entity Keys for authenticated authority endpoint clients. */
 export interface AuthorityClientKeyProvider {
+	/**
+	 * Return the trusted public Federation Entity Keys for this client’s exact Entity Identifier,
+	 * or undefined when its keys are unknown.
+	 */
 	getClientFederationJwks(entityId: EntityId): Promise<JWKSet | undefined>;
 }
 

@@ -1,4 +1,9 @@
-/** Optional Web Crypto backend. Global crypto is resolved at construction, never import. */
+/**
+ * Create a Web Crypto engine using the supplied or runtime crypto implementation. The factory
+ * resolves the runtime backend when called.
+ * @packageDocumentation
+ */
+
 import {
 	assertSigningPublicJwk,
 	assertVerificationKey,

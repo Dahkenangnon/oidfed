@@ -1,3 +1,5 @@
+/** Probe advertised federation endpoints and record their response characteristics. */
+
 import { MediaType } from "@oidfed/core";
 
 export interface EndpointResult {

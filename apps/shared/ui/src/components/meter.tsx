@@ -1,3 +1,5 @@
+/** Display a measured value within a range. */
+
 "use client";
 
 import { Meter as MeterPrimitive } from "@base-ui/react/meter";

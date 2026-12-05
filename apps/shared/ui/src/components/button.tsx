@@ -1,3 +1,5 @@
+/** Provide shared button styles, variants and sizes. */
+
 "use client";
 
 import { mergeProps } from "@base-ui/react/merge-props";

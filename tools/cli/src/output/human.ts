@@ -1,3 +1,5 @@
+/** Format command results as human-readable terminal output. */
+
 import { colors } from "./colors.js";
 import type { OutputFormatter } from "./index.js";
 

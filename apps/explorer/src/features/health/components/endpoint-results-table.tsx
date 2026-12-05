@@ -1,3 +1,5 @@
+/** Show endpoint probe status, latency and response content type. */
+
 import { Badge, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@oidfed/ui";
 import { CheckCircle, XCircle } from "lucide-react";
 import type { EndpointResult } from "../hooks/use-health-check";

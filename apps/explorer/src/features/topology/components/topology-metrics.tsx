@@ -1,3 +1,5 @@
+/** Summarize the entities and relationships in a topology graph. */
+
 import type { TopologyMetrics } from "../hooks/use-topology-graph";
 
 const TYPE_LABELS: Record<string, string> = {

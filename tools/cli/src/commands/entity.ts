@@ -1,3 +1,5 @@
+/** Fetch and display an entity configuration. */
+
 import {
 	decodeEntityStatement,
 	fetchEntityConfiguration,

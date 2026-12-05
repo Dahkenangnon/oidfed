@@ -1,5 +1,7 @@
-import { cloneData } from "../data-copy.js";
 /** Collection request encoding, claim projection, and localized text selection. */
+
+// biome-ignore assist/source/organizeImports: Preserve dependency evaluation order.
+import { cloneData } from "../data-copy.js";
 
 import { FederationErrorCode } from "../constants.js";
 import { COLLECTION_UNORDERED_PARAMETERS } from "../endpoint-parameters.js";

@@ -13,6 +13,10 @@ const invalid = () =>
 function valid(value: unknown): value is string {
 	return typeof value === "string" && value.length > 0 && !/[\r\n]/.test(value);
 }
+/**
+ * Challenge values returned by the endpoint in one response. The attestation challenge is read
+ * from the JSON body and the DPoP nonce from the response header.
+ */
 export interface AttestationChallenges {
 	readonly attestationChallenge?: string;
 	readonly dpopNonce?: string;

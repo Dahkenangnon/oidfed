@@ -1,3 +1,5 @@
+/** Display entities returned by a Trust Marked Entities Listing endpoint. */
+
 import { Button, Label, Textarea } from "@oidfed/ui";
 import { List, Search } from "lucide-react";
 import { useLocalStorage } from "@/hooks/use-local-storage";

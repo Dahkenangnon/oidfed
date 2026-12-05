@@ -1,3 +1,5 @@
+/** Subscribe shared UI components to responsive breakpoint queries. */
+
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";

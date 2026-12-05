@@ -1,3 +1,5 @@
+/** Verify signed Status Lists and evaluate the entry referenced by a Wallet or Verifier Attestation. */
+
 import {
 	BodyLimitExceeded,
 	DEFAULT_CLOCK_SKEW_SECONDS,
@@ -53,6 +55,7 @@ export const AttestationStatusClaimSchema = z.looseObject({
 	}),
 });
 
+/** Reference in an attestation to a Status List URI and the entry index to check. */
 export type AttestationStatusClaim = z.infer<typeof AttestationStatusClaimSchema>;
 
 const claimsSchema = z.looseObject({
@@ -67,6 +70,10 @@ const claimsSchema = z.looseObject({
 		aggregation_uri: z.url().optional(),
 	}),
 });
+/**
+ * Inputs for authorizing Status List verification keys. The attester identity comes from verified
+ * attestation evidence. The list's issuer claim is an unverified lookup hint.
+ */
 export interface StatusListSignerContext {
 	/** Identity from the already authenticated attestation. */
 	readonly attesterId: string;
@@ -101,6 +108,16 @@ interface SharedStatusOptions extends Omit<JwsServiceOptions, "signal"> {
 	};
 }
 
+/**
+ * Both modes require an `engine` to verify signatures and a `resolveSignerKeys` callback
+ * to authorize public keys for the authenticated attester and list URI.
+ * @remarks Online mode requires httpClient. Cache-only mode forbids network retrieval and needs a
+ * usable cached list. A shared cache takes a store and a stable policy scope. cache.maxAgeSeconds
+ * limits reuse after retrieval; maxListAgeSeconds limits age since list issuance.
+ * expectedAudience binds an audience-restricted list. maxResponseBytes and maxDecompressedBytes
+ * bound retrieval and decoding. Use acceptApplicationStatus to interpret application-specific
+ * values.
+ */
 export type AttestationStatusValidatorOptions = SharedStatusOptions &
 	(
 		| {
@@ -111,6 +128,10 @@ export type AttestationStatusValidatorOptions = SharedStatusOptions &
 		| { readonly mode: "cache-only"; readonly httpClient?: never }
 	);
 
+/**
+ * Reason a status check failed validation. Use this for diagnostics when the result kind is
+ * invalid.
+ */
 export type AttestationStatusInvalidReason =
 	| "configuration"
 	| "reference"
@@ -132,15 +153,26 @@ export type AttestationStatusInvalidReason =
 	| "verification_timeout"
 	| "status_policy";
 
+/**
+ * A checked list yields a status value and an accepted decision. Check accepted even when
+ * signature verification succeeded. Unavailable means retrieval or cached evidence was
+ * unavailable; invalid means the check failed validation or policy; cancelled means the operation
+ * was interrupted.
+ * @remarks expiresAt is the list token's exclusive Unix expiry when present. usableUntil can
+ * impose an earlier deadline under local freshness or cache policy.
+ */
 export type AttestationStatusResult =
 	| {
 			readonly kind: "checked";
+			/** Decoded status value at the attestation’s index. */
 			readonly value: number;
+			/** Whether the value allows the attestation under the configured status policy. */
 			readonly accepted: boolean;
 			/** Exclusive Unix expiry of the signed Status List Token, when present. */
 			readonly expiresAt?: number;
 			/** Earlier limit on this decision when local list freshness or cache policy applies. */
 			readonly usableUntil?: number;
+			/** Where the verified Status List Token was obtained. */
 			readonly source: "network" | "cache";
 	  }
 	| {
@@ -150,15 +182,30 @@ export type AttestationStatusResult =
 	| { readonly kind: "invalid"; readonly reason: AttestationStatusInvalidReason }
 	| { readonly kind: "cancelled" };
 
+/**
+ * Check the status reference from an already authenticated attestation against its attester's
+ * policy. Set offline to use available local evidence only.
+ */
 export interface AttestationStatusCheck {
 	/** Claim from an already authenticated attestation, validated again here before use. */
 	readonly status: unknown;
+	/** Authenticated attester identity supplied to signer authorization and cache scoping. */
 	readonly attesterId: string;
+	/** Require a cached list for this check. */
 	readonly offline?: boolean;
+	/** Cancel retrieval and verification for this check. */
 	readonly signal?: AbortSignal;
 }
 
+/**
+ * Checks a Wallet or Verifier Attestation status reference. Inspect the returned kind and, for a
+ * checked list, its accepted decision.
+ */
 export interface AttestationStatusValidator {
+	/**
+	 * Verify the signed list and evaluate the referenced entry. Inspect kind first, then accepted
+	 * for a checked list.
+	 */
 	check(input: AttestationStatusCheck): Promise<AttestationStatusResult>;
 }
 
@@ -237,7 +284,40 @@ function httpFreshUntil(
 		: receivedAt;
 }
 
-/** Verify signed draft-21 JWT Status Lists for authenticated Wallet or Verifier Attestations. */
+/**
+ * Create a checker for signed Token Status List draft-21 JWTs referenced by authenticated Wallet
+ * or Verifier Attestations.
+ * @param options - Supply a crypto engine, a signer-key resolver and either a protected HTTP
+ * client for online checks or `mode: "cache-only"` for offline checks.
+ * @returns A reusable validator. Its `check` method reports the entry decision, a retrieval or
+ * validation failure, or cancellation.
+ * @throws TypeError during construction for invalid configuration, such as a missing engine,
+ * missing signer-key resolver, or an HTTP client supplied in cache-only mode.
+ * @throws RangeError during construction for invalid numeric limits.
+ *
+ * @example
+ * Configure an online check for one provider and its Status List. Supply the provider’s
+ * independently trusted status-signing keys and a transport that enforces network policy.
+ * ```ts
+ * import type { HttpClient, JWKSet } from "@oidfed/core";
+ * import { createWebCryptoEngine } from "@oidfed/crypto/web";
+ * import { createAttestationStatusValidator } from "@oidfed/wallet";
+ *
+ * export function providerStatus(httpClient: HttpClient, trustedKeys: JWKSet) {
+ *   const provider = "https://provider.example";
+ *   return createAttestationStatusValidator({
+ *     engine: createWebCryptoEngine(),
+ *     httpClient,
+ *     allowedHosts: ["provider.example"],
+ *     resolveSignerKeys({ attesterId, listUri, statusIssuer }) {
+ *       if (attesterId !== provider || listUri !== provider + "/status") return undefined;
+ *       if (statusIssuer !== undefined && statusIssuer !== provider) return undefined;
+ *       return trustedKeys;
+ *     },
+ *   });
+ * }
+ * ```
+ */
 export function createAttestationStatusValidator(
 	options: AttestationStatusValidatorOptions,
 ): AttestationStatusValidator {

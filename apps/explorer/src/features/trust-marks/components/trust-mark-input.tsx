@@ -1,3 +1,5 @@
+/** Accept a compact Trust Mark JWT for inspection. */
+
 import { isValidEntityId } from "@oidfed/core";
 import { Button, Input, Label, Textarea } from "@oidfed/ui";
 import { RefreshCw, Search, X } from "lucide-react";

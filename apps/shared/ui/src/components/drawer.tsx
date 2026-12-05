@@ -1,3 +1,5 @@
+/** Compose slide-in drawers with configurable placement. */
+
 "use client";
 
 import { Checkbox as CheckboxPrimitive } from "@base-ui/react/checkbox";

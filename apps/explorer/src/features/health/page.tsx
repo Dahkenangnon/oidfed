@@ -1,3 +1,5 @@
+/** Present endpoint health checks, batch results and anchor key comparisons. */
+
 import {
 	Badge,
 	Button,

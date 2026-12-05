@@ -1,3 +1,5 @@
+/** Subscribe Explorer components to viewport media queries. */
+
 "use client";
 
 import { useCallback, useSyncExternalStore } from "react";

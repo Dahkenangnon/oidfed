@@ -1,3 +1,5 @@
+/** Compose numeric inputs with increment and decrement controls. */
+
 "use client";
 
 import { NumberField as NumberFieldPrimitive } from "@base-ui/react/number-field";

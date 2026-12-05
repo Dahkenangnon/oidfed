@@ -1,3 +1,5 @@
+/** Show the individual checks on an inspected Entity Configuration. */
+
 import { Card, CardContent, CardHeader, CardTitle } from "@oidfed/ui";
 import { ClipboardCheck } from "lucide-react";
 import { ValidationBadge } from "@/components/shared/validation-badge";

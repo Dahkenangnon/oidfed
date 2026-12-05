@@ -1,3 +1,5 @@
+/** Decode a JWT entity statement without verification. */
+
 import { decodeEntityStatement, ok, type Result } from "@oidfed/core";
 import type { Command } from "commander";
 import type { OutputFormatter } from "../output/index.js";

@@ -1,3 +1,5 @@
+/** Display warnings about combinations of metadata policy operators. */
+
 import { AlertTriangle } from "lucide-react";
 import type { PolicyWarning } from "../hooks/use-policy-validation";
 

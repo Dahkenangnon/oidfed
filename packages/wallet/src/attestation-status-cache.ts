@@ -1,3 +1,5 @@
+/** Validate cached Status List snapshots and order updates by issuance time and fingerprint. */
+
 import { z } from "zod";
 
 const snapshotSchema = z.object({
@@ -14,12 +16,26 @@ const versionSchema = z.object({
 
 const cacheEntrySchema = z.object({ version: versionSchema, snapshot: z.unknown().optional() });
 
+/**
+ * The version retains ordering evidence through retainUntil. The optional snapshot contains the
+ * signed list and can expire earlier, at usableUntil.
+ */
 export interface AttestationStatusCacheEntry {
+	/** List issuance time, fingerprint and conflict flag retained until retainUntil (Unix seconds). */
 	readonly version: z.infer<typeof versionSchema>;
+	/** Signed list JWT and exclusive Unix deadline for reusing it. */
 	readonly snapshot?: z.infer<typeof snapshotSchema>;
 }
 
+/**
+ * Shared store for signed Status List snapshots and their ordering history. Implement transact
+ * atomically across all readers and writers in the policy scope.
+ */
 export interface AttestationStatusCache {
+	/**
+	 * Read the entry under the validator’s opaque cache key. Return undefined on a miss and
+	 * observe cancellation.
+	 */
 	get(key: string, signal: AbortSignal): Promise<unknown>;
 	/**
 	 * Run select against the current entry with serializable semantics, including when there

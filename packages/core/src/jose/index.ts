@@ -1,3 +1,5 @@
+/** Public entry point for federation signing, verification and JWK helpers. */
+
 export { type VerifiedClientAssertion, verifyClientAssertion } from "./client-auth.js";
 export {
 	isValidAlgorithm,

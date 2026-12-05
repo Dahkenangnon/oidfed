@@ -427,6 +427,12 @@ const oauthAuthorizationServerPublicationMetadataSchema = (options?: MetadataVal
 		}
 		return parsed.data;
 	});
+/**
+ * Effective AS metadata type shared structurally with core's RFC 8414 parser.
+ * OAuthAuthorizationServerRole.parseMetadata checks the complete object, including conditional
+ * endpoints and attestation requirements. Standalone parsing does not establish issuer trust, bind it
+ * to a known Entity Identifier, or authenticate signed_metadata.
+ */
 export type OAuthAuthorizationServerMetadata = z.infer<
 	ReturnType<typeof oauthAuthorizationServerMetadataSchema>
 >;
@@ -529,11 +535,30 @@ const openIDProviderPublicationMetadataSchema = (options?: MetadataValidationOpt
 type OpenIDRelyingPartyResponseOnlyFields = {
 	readonly [K in (typeof OPENID_RP_REGISTRATION_RESPONSE_FIELDS)[number]]?: never;
 };
+/**
+ * Effective OIDC relying-party metadata type. Required relationships, including redirect-based flows,
+ * are enforced at runtime even where fields remain optional in TypeScript. Use the matching role's
+ * parseMetadata method. Registration-response credentials are rejected in publication metadata; unknown
+ * extensions are preserved.
+ */
 export type OpenIDRelyingPartyMetadata = z.infer<typeof OpenIDRelyingPartyMetadataSchema> &
 	OpenIDRelyingPartyResponseOnlyFields;
+/**
+ * Client metadata carried in a verified Explicit Registration response. client_id is required; optional
+ * secrets and management credentials belong in this block. The OIDC response rejects plural RP Metadata
+ * Choices inputs after the protocol engine selects singular values. Shape validity alone does not
+ * authenticate a response or enforce read-only token permissions.
+ */
 export type OpenIDRelyingPartyRegistrationResponseMetadata = z.infer<
 	typeof OpenIDRelyingPartyRegistrationResponseMetadataSchema
 >;
+/**
+ * Effective OP metadata, validated through OidcProviderRole.parseMetadata. The parser combines OP and
+ * shared AS checks, including required issuer, authorization endpoint, response types, subject types,
+ * RS256 support, and a public-key representation. Conditional token, explicit-registration, CIBA, and
+ * attestation requirements also apply. A standalone parse does not bind issuer to an independently
+ * known Entity Identifier; federation-aware consumption performs that check.
+ */
 export type OpenIDProviderMetadata = z.infer<ReturnType<typeof openIDProviderMetadataSchema>>;
 
 // ---------------------------------------------------------------------------
@@ -595,10 +620,22 @@ export const OAuthClientRegistrationResponseMetadataSchema = z
 		...RegistrationCredentialShape,
 	})
 	.superRefine((meta, ctx) => registrationResponseRequirements(meta, ctx, false));
+/**
+ * Client metadata carried in a verified Explicit Registration response. client_id is required; optional
+ * secrets and management credentials belong in this block. The OIDC response rejects plural RP Metadata
+ * Choices inputs after the protocol engine selects singular values. Shape validity alone does not
+ * authenticate a response or enforce read-only token permissions.
+ */
 export type OAuthClientRegistrationResponseMetadata = z.infer<
 	typeof OAuthClientRegistrationResponseMetadataSchema
 >;
 
+/**
+ * Effective OAuth client metadata type. Required relationships, including redirect-based flows, are
+ * enforced at runtime even where fields remain optional in TypeScript. Use the matching role's
+ * parseMetadata method. Registration-response credentials are rejected in publication metadata; unknown
+ * extensions are preserved.
+ */
 export type OAuthClientMetadata = z.infer<typeof OAuthClientMetadataSchema>;
 
 // ---------------------------------------------------------------------------
@@ -648,6 +685,12 @@ export const OAuthResourceDocumentMetadataSchema = z
 	})
 	.superRefine(checkAttestationServerMetadata);
 
+/**
+ * Resource metadata as a Federation Entity Type, where resource is optional.
+ * OAuthResourceRole.parseMetadata uses this default profile; pass profile: rfc9728 when validating a
+ * complete protected-resource metadata document, which requires resource. Parsing does not fetch the
+ * resource or its keys, validate a token, or authenticate signed_metadata.
+ */
 export type OAuthResourceMetadata = z.infer<typeof OAuthResourceMetadataSchema>;
 
 export const effectiveRoleSchemas = {
@@ -679,15 +722,36 @@ export type OpenIDRelyingPartyPublicationMetadata = z.infer<
 	ReturnType<typeof publicationRoleSchemas.openid_relying_party>
 > &
 	OpenIDRelyingPartyResponseOnlyFields;
+/**
+ * Partial OP publication metadata. The role publication parser checks supplied values while allowing a
+ * Superior to complete requirements. Missing fields in this type are permitted for publication, not
+ * proof that the same object is valid effective OP metadata.
+ */
 export type OpenIDProviderPublicationMetadata = z.infer<
 	ReturnType<typeof publicationRoleSchemas.openid_provider>
 >;
+/**
+ * Partial AS publication metadata. The shared core rules are used by
+ * OAuthAuthorizationServerRole.parsePublicationMetadata so omitted requirements can be completed by a
+ * Superior; supplied values and applicable relationships are still checked.
+ */
 export type OAuthAuthorizationServerPublicationMetadata = z.infer<
 	ReturnType<typeof publicationRoleSchemas.oauth_authorization_server>
 >;
+/**
+ * Publication metadata type for a client EC or Superior statement whose missing fields may be completed
+ * later. The matching role's parsePublicationMetadata checks supplied fields and applicable consistency
+ * rules, while deferring effective requirements. Registration-response credential fields cannot be
+ * published.
+ */
 export type OAuthClientPublicationMetadata = z.infer<
 	ReturnType<typeof publicationRoleSchemas.oauth_client>
 >;
+/**
+ * Publication form of resource metadata, using the same optional field shape as the Federation resource
+ * profile. OAuthResourceRole.parsePublicationMetadata validates supplied values and mixed-key use
+ * requirements without requiring a full RFC 9728 document.
+ */
 export type OAuthResourcePublicationMetadata = z.infer<
 	ReturnType<typeof publicationRoleSchemas.oauth_resource>
 >;
