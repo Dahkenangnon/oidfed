@@ -25,7 +25,9 @@ Wallet Provider, Credential Verifier Provider, Credential Issuer, and Credential
 
 > **Warning.** Support for Wallet Architectures drafts is experimental. The Credential Verifier Provider role and verifier instance attestations follow [draft 06 §8.1](https://openid.net/specs/openid-federation-wallet-1_0-06.html#section-8.1). Adopting a newer draft may require integration changes and affect interoperability.
 
-Attach these roles to a `Leaf`, `TrustAnchor`, or `Intermediate` in its `roles` option. Wallet applications can use static discovery and verification methods without a federation identity. For trust discovery, supply a verification engine and pinned Trust Anchors. Core supplies trust-chain validation, metadata policies, key resolution, and replay storage contracts.
+Attach these roles to a `Leaf`, `TrustAnchor`, or `Intermediate` in its `roles` option. A holder’s wallet uses `WalletInstance`. An attested terminal uses `CredentialVerifierInstance`. Both clients run directly in the application. For trust discovery, supply a verification engine and pinned Trust Anchors. Core supplies trust-chain validation, metadata policies, key resolution, and replay storage contracts.
+
+The examples below use the draft-06 development build. Published `@oidfed/wallet@3.0.0` predates `WalletInstance`, `CredentialVerifierInstance`, `authenticateWalletRequest`, and `verifyFederatedCredential`. To try these APIs before release, build the packages from this checkout with `pnpm build`.
 
 Install `@oidfed/wallet` for standalone wallet operations. To attach a wallet role to a Leaf, run `pnpm add @oidfed/leaf @oidfed/wallet`.
 

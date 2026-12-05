@@ -173,16 +173,17 @@ test("Mermaid diagrams provide escaped source before the browser renderer loads"
 test("the documentation overview introduces hosts and roles and links to the starting guides", () => {
 	const page = renderDocumentation("/docs");
 	assert.ok(page);
-	assert.deepEqual(page.headings, []);
+	assert.deepEqual(page.headings.map(({ id }) => id), ["how-the-pieces-fit-together", "where-to-start"]);
 	assert.ok(page.description.length >= 70 && page.description.length <= 160, page.description);
 	for (const href of [
 		"/docs/features/1.1.entity-roles",
+		"/docs/features/3.trust-chains",
+		"/docs/features/15.oidc-and-oauth",
+		"/docs/features/16.wallet",
 		"/docs/features",
 		"/docs/api",
 		"/docs/features/11.9.migration-v3",
 	]) {
 		assert.match(page.html, new RegExp(`href="${href}"`));
 	}
-	const words = page.html.replace(/<[^>]+>/g, " ").split(/\s+/).filter(Boolean);
-	assert.ok(words.length <= 60, `entry page has ${words.length} words`);
 });

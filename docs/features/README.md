@@ -1,33 +1,5 @@
 # Feature guides
 
-> A federation can be expressed as an agreement between parties that trust each other.
->
-> [OpenID Federation, Abstract](https://openid.net/specs/openid-federation-1_0.html#abstract)
-
-In OpenID Federation, participants establish trust through signed statements that lead to a configured **Trust Anchor**. After validating that path, an application derives the participant's metadata under the federation's policies. The application then uses that metadata for its protocol interaction.
-
-The academic example in [Appendix A](https://openid.net/specs/openid-federation-1_0.html#appendix-A) follows a researcher signing in through Umeå University's OP to access the LIGO Wiki:
-
-```text
-                       eduGAIN
-                    [Trust Anchor]
-                          |
-              +-----------+-----------+
-              |                       |
-           SWAMID                  InCommon
-        [Intermediate]          [Intermediate]
-              |                       |
-           umu.se                     |
-        [Intermediate]                |
-              |                       |
-          op.umu.se              wiki.ligo.org
-          [Leaf: OP]              [Leaf: RP]
-```
-
-The branches show federation relationships, not browser redirects. Both participants can establish paths to eduGAIN even though their immediate Superiors differ. SWAMID and InCommon can also act as Trust Anchors for their own federations; the diagram shows their intermediate position under eduGAIN.
-
-These guides connect that model to `TrustAnchor`, `Intermediate`, and `Leaf`, and to the OIDC and Wallet role APIs. The [Wallet overview](16.wallet.md) uses a separate driving licence example based on the Wallet specification's architecture. Runnable examples use the reserved addresses listed below.
-
 ## Choose a topic
 
 | Guide | What you can do |
@@ -59,9 +31,37 @@ These guides connect that model to `TrustAnchor`, `Intermediate`, and `Leaf`, an
 | [15. OIDC and OAuth workflows](15.oidc-and-oauth.md) | Connect OIDC/OAuth roles and client registration to federation trust. |
 | [16. Wallet workflows](16.wallet.md) | Establish trust for wallet providers, issuers, and verifiers. |
 
+> A federation can be expressed as an agreement between parties that trust each other.
+>
+> [OpenID Federation, Abstract](https://openid.net/specs/openid-federation-1_0.html#abstract)
+
+In OpenID Federation, participants establish trust through signed statements that lead to a configured **Trust Anchor**. After validating that path, an application derives the participant's metadata under the federation's policies. The application then uses that metadata for its protocol interaction.
+
+The academic example in [Appendix A](https://openid.net/specs/openid-federation-1_0.html#appendix-A) follows a researcher signing in through Umeå University's OP to access the LIGO Wiki:
+
+```text
+                       eduGAIN
+                    [Trust Anchor]
+                          |
+              +-----------+-----------+
+              |                       |
+           SWAMID                  InCommon
+        [Intermediate]          [Intermediate]
+              |                       |
+           umu.se                     |
+        [Intermediate]                |
+              |                       |
+          op.umu.se              wiki.ligo.org
+          [Leaf: OP]              [Leaf: RP]
+```
+
+The branches show federation relationships, not browser redirects. Both participants can establish paths to eduGAIN even though their immediate Superiors differ. SWAMID and InCommon can also act as Trust Anchors for their own federations; the diagram shows their intermediate position under eduGAIN.
+
+These guides connect that model to `TrustAnchor`, `Intermediate`, and `Leaf`, and to the OIDC and Wallet role APIs. The [Wallet overview](16.wallet.md) uses a separate driving licence example based on the Wallet specification's architecture. Runnable examples use the reserved addresses listed below.
+
 ## Shared scenarios
 
-The topic overviews keep the relevant actors in an expandable context section. The academic story follows Federation Appendix A. The driving licence story illustrates the Wallet profile without changing its trust or protocol responsibilities.
+The guides use two examples. The academic federation comes from Federation Appendix A. The driving licence federation illustrates the Wallet profile.
 
 <details>
 <summary>Meet the academic federation from Appendix A</summary>
