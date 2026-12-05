@@ -32,6 +32,7 @@
 		"lint:fix": "biome check --write biome.json packages apps tools tests scripts examples/adapters",
 		"clean": "turbo run clean",
 		"setup:e2e": "bash scripts/setup-e2e.sh",
+		"test:ml-dsa": "OIDFED_REQUIRE_ML_DSA=1 pnpm test:e2e tests/e2e/scenarios/ml-dsa.test.ts",
 		"test:e2e": "NODE_EXTRA_CA_CERTS=$(cat .certs/ca-path.txt)/rootCA.pem vitest run --config tests/e2e/vitest.config.ts",
 		"dev:federation": "NODE_EXTRA_CA_CERTS=$(cat .certs/ca-path.txt)/rootCA.pem tsx --tsconfig scripts/tsconfig.json scripts/dev-federation.ts",
 		"cli": "NODE_TLS_REJECT_UNAUTHORIZED=0 node --no-warnings tools/cli/dist/bin.js",

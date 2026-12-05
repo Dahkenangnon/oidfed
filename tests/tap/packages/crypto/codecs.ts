@@ -1,9 +1,11 @@
 import {
+	assertPublicJwk,
 	assertSigningPublicJwk,
 	assertSupportedHeader,
 	assertVerificationKey,
 	type BuiltinJwsAlgorithm,
 	CryptoError,
+	createJwsAlgorithmRegistry,
 	decodeBase64url,
 	decodeCompactJws,
 	derToJws,
@@ -26,6 +28,31 @@ export default (qunit: QUnit) => {
 	const { module, test } = qunit;
 
 	module("crypto / codecs and public keys", () => {
+		test("AKP keys use the validator registered for their bound algorithm", async (t) => {
+			const alg = "https://example.test/signatures/custom";
+			const key = { kty: "AKP", alg, pub: "AQ" };
+			const registry = createJwsAlgorithmRegistry({
+				algorithms: [
+					{
+						id: alg,
+						keyType: "AKP",
+						signature: { byteLength: 64 },
+						validatePublicKey(input) {
+							if (input.pub !== "AQ") throw new TypeError("Unexpected key material");
+						},
+					},
+				],
+			});
+			t.deepEqual(assertPublicJwk(key, registry), key);
+			t.deepEqual(assertVerificationKey(key, alg, registry), key);
+			t.equal((await jwkThumbprint(engine, key, registry)).length, 32);
+			t.throws(() => assertPublicJwk(key));
+			for (const pub of ["Ag", "AQ==", ""]) {
+				t.throws(() => assertPublicJwk({ ...key, pub }, registry));
+			}
+			t.throws(() => assertVerificationKey(key, "ML-DSA-65", registry));
+		});
+
 		test("matches native UTF-8 encoding and fatal decoding across Unicode and malformed bytes", (a) => {
 			const encoder = new TextEncoder();
 			const decoder = new TextDecoder("utf-8", { fatal: true });

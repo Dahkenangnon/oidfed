@@ -1,3 +1,5 @@
+/** Explicit software custody and malformed-token signing used by test fixtures. */
+
 import {
 	type CryptoContext,
 	cloneData,
@@ -5,7 +7,6 @@ import {
 	type JWKSchema,
 	validateFederationKeySet,
 } from "@oidfed/core";
-/** Explicit software custody and malformed-token signing used by test fixtures. */
 import {
 	type BuiltinJwsAlgorithm,
 	decodeBase64url,
@@ -68,13 +69,14 @@ export class SigningEntryFixture implements KeyringEntry {
 
 /** Test setup; application policies such as scheduled retirement stay in each test. */
 export class FixtureCrypto implements CryptoContext {
-	readonly engine = testEngine;
+	readonly engine: CryptoContext["engine"];
 	readonly keyring: MemoryRotatingKeyring;
 	readonly history;
 	constructor(
 		initial: { signer: KeyringEntry; publicJwk?: Jwk; jwks?: { keys: readonly Jwk[] } },
-		options?: { nowMs?: () => number },
+		options?: { nowMs?: () => number; engine?: CryptoContext["engine"] },
 	) {
+		this.engine = options?.engine ?? testEngine;
 		if (initial.publicJwk)
 			validateFederationKeySet({
 				signer: initial.signer.signer,
@@ -214,7 +216,7 @@ export function fixtureHostConfig(config: {
 			published?.length === keys.length &&
 			keys.every((key) =>
 				published.some((candidate) =>
-					["kid", "kty", "crv", "x", "y", "n", "e", "alg"].every(
+					["kid", "kty", "crv", "x", "y", "n", "e", "alg", "pub"].every(
 						(name) => key[name] === candidate[name],
 					),
 				),

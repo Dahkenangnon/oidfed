@@ -1,3 +1,4 @@
+import { ML_DSA_ALGORITHMS } from "@oidfed/crypto";
 import { decodeJwt } from "jose";
 import type QUnit from "qunit";
 import { signEntityStatement } from "../../../../packages/core/src/index.js";
@@ -279,6 +280,18 @@ export default (QUnit: QUnit) => {
 					credential_response_encryption: response,
 				}).success,
 			);
+			for (const alg of ML_DSA_ALGORITHMS) {
+				for (const field of ["alg_values_supported", "enc_values_supported"] as const) {
+					t.false(
+						CredentialIssuerRole.parseMetadata({
+							...base,
+							credential_request_encryption: supported,
+							credential_response_encryption: { ...response, [field]: [alg] },
+						}).success,
+						`${alg} is ineligible for ${field}`,
+					);
+				}
+			}
 			// Publication permits a superior to supply the request-encryption member.
 			const role = new CredentialIssuerRole({
 				metadata: { ...base, credential_response_encryption: response },

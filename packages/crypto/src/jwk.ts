@@ -65,6 +65,11 @@ export function assertPublicJwk(key: Jwk, registry = DEFAULT_JWS_REGISTRY): Publ
 	for (const value of Object.values(publicKey)) if (Array.isArray(value)) Object.freeze(value);
 	Object.freeze(publicKey);
 	try {
+		if (publicKey.kty === "AKP") {
+			const algorithm = publicKey.alg === undefined ? undefined : registry.algorithm(publicKey.alg);
+			if (algorithm?.keyType !== "AKP") malformed("Expected a registered AKP algorithm");
+			algorithm.validatePublicKey(publicKey);
+		}
 		definition.validatePublicKey(publicKey);
 	} catch (cause) {
 		if (cause instanceof CryptoError) throw cause;
@@ -91,6 +96,8 @@ export function assertVerificationKey(
 		malformed("JWK use does not permit signatures");
 	if (publicKey.key_ops !== undefined && !publicKey.key_ops.includes("verify"))
 		malformed("JWK key_ops must permit verification");
+	// AKP material was already validated against its mandatory alg above.
+	if (publicKey.kty === "AKP") return key;
 	try {
 		definition.validatePublicKey(publicKey);
 	} catch (cause) {
@@ -109,7 +116,7 @@ export function assertSigningPublicJwk(
 	return toPublicJwk(assertVerificationKey(key, key.alg, registry), registry) as SigningPublicJwk;
 }
 
-/** Compare canonical public material, independently of kid, algorithm and usage. */
+/** Compare public thumbprint members. AKP identity includes alg (RFC 9964 §6). */
 export function samePublicKey(left: Jwk, right: Jwk, registry = DEFAULT_JWS_REGISTRY): boolean {
 	if (left.kty !== right.kty) return false;
 	const definition = registry.keyType(left.kty);

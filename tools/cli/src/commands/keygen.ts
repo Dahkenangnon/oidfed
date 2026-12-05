@@ -1,17 +1,9 @@
 /** Generate a signing key pair. */
 
-import {
-	DEFAULT_ALLOWED_ALGORITHMS,
-	err,
-	federationError,
-	InternalErrorCode,
-	ok,
-	type Result,
-	type SupportedAlgorithm,
-} from "@oidfed/core";
+import { err, federationError, InternalErrorCode, ok, type Result } from "@oidfed/core";
 import type { Command } from "commander";
 import type { OutputFormatter } from "../output/index.js";
-import { generateSigningKey } from "../util/crypto.js";
+import { cliAlgorithms, generateSigningKey, isCliAlgorithm } from "../util/crypto.js";
 import type { Logger } from "../util/logger.js";
 
 export interface KeygenDeps {
@@ -25,16 +17,28 @@ export interface KeygenArgs {
 }
 
 export async function handler(args: KeygenArgs, deps: KeygenDeps): Promise<Result<string>> {
-	if (!(DEFAULT_ALLOWED_ALGORITHMS as readonly string[]).includes(args.algorithm)) {
+	if (!isCliAlgorithm(args.algorithm)) {
 		return err(
 			federationError(
 				InternalErrorCode.UnsupportedAlg,
-				`Unsupported algorithm: ${args.algorithm}. Supported: ${DEFAULT_ALLOWED_ALGORITHMS.join(", ")}`,
+				`Unsupported algorithm: ${args.algorithm}. Supported: ${cliAlgorithms.join(", ")}`,
 			),
 		);
 	}
 
-	const keyPair = await generateSigningKey(args.algorithm as SupportedAlgorithm);
+	let keyPair: Awaited<ReturnType<typeof generateSigningKey>>;
+	try {
+		keyPair = await generateSigningKey(args.algorithm);
+	} catch (cause) {
+		if (cause instanceof Error && cause.name === "NotSupportedError")
+			return err(
+				federationError(
+					InternalErrorCode.UnsupportedAlg,
+					`This runtime cannot generate ${args.algorithm} keys`,
+				),
+			);
+		throw cause;
+	}
 
 	const output = args.publicOnly
 		? { keys: [keyPair.publicKey] }

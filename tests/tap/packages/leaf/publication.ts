@@ -1,4 +1,5 @@
 import { createFederationRequest } from "@oidfed/core";
+import { encodeBase64url } from "@oidfed/crypto";
 import type QUnit from "qunit";
 import * as CorePublic from "../../../../packages/core/src/index.js";
 import {
@@ -27,6 +28,35 @@ export default (QUnit: QUnit) => {
 	const { module, test } = QUnit;
 
 	module("leaf / critical extension publication", () => {
+		test("only approved AKP members reach a published Entity Configuration", async (t) => {
+			const { config } = await createLeafConfig();
+			const key = {
+				kty: "AKP",
+				alg: "ML-DSA-44",
+				pub: encodeBase64url(new Uint8Array(1312)),
+				kid: "test",
+			};
+			const create = (extra: Record<string, string>) =>
+				Leaf.create(
+					fixtureHostConfig({
+						...config,
+						metadata: {
+							openid_relying_party: {
+								...config.metadata?.openid_relying_party,
+								jwks: { keys: [{ ...key, ...extra }] },
+							},
+						},
+					}),
+				);
+			const leaf = await create({});
+			const result = decodeEntityStatement(await leaf.getEntityConfiguration());
+			t.true(result.ok);
+			if (result.ok)
+				t.deepEqual(result.value.payload.metadata?.openid_relying_party?.jwks, { keys: [key] });
+			await t.rejects(create({ seed: "unapproved-marker" }), /approved public fields/);
+			await t.rejects(create({ priv: "private-marker" }), /public JWK/);
+		});
+
 		test("configured extensions are detached and survive EC refresh", async (t) => {
 			const additionalClaims = { x_rules: { versions: [1] } };
 			const crit = ["x_rules"];

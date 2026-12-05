@@ -87,7 +87,7 @@ function prepareKeySet(
 	for (const [index, key] of keys.entries()) {
 		if (!registry.keyType(key.kty))
 			return invalid(`keys[${index}].kty`, "unsupported public key type");
-		if (DEFAULT_JWS_REGISTRY.keyType(key.kty)) {
+		if (key.kty !== "AKP" && DEFAULT_JWS_REGISTRY.keyType(key.kty)) {
 			const check = validateMaterial(key, `keys[${index}]`);
 			if (!check.ok) return check;
 		} else {

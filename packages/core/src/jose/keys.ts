@@ -33,6 +33,8 @@ export function selectVerificationKey(
 	const keys = jwks.keys.filter(
 		(key) =>
 			registry.keyType(key.kty) !== undefined &&
+			(key.kty !== "AKP" ||
+				(typeof key.alg === "string" && registry.algorithm(key.alg)?.keyType === "AKP")) &&
 			(key.key_ops === undefined || key.key_ops.includes("verify")),
 	);
 
@@ -87,6 +89,7 @@ export const JWK_PUBLIC_FIELDS: ReadonlySet<string> = new Set([
 	"x5c",
 	"x5t",
 	"x5t#S256",
+	"pub",
 	"crv",
 	"x",
 	"y",
@@ -110,7 +113,7 @@ export function stripPrivateFields(key: JWK): JWK {
 	}
 	const pub: Record<string, unknown> = {};
 	for (const [k, v] of Object.entries(raw)) {
-		if (JWK_PUBLIC_FIELDS.has(k)) {
+		if (JWK_PUBLIC_FIELDS.has(k) && (k !== "pub" || key.kty === "AKP")) {
 			pub[k] = v;
 		}
 	}

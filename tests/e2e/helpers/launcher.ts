@@ -8,6 +8,8 @@ import {
 	sanitizeSubordinateMetadata,
 	stripPrivateFields,
 } from "@oidfed/core";
+import { type BuiltinJwsAlgorithm, CLASSICAL_ALGORITHMS } from "@oidfed/crypto";
+import { createWebCryptoEngine } from "@oidfed/crypto/web";
 import { Leaf } from "@oidfed/leaf";
 import { OidcRelyingPartyRole } from "@oidfed/oidc";
 import type { Express } from "express";
@@ -33,7 +35,12 @@ import {
 	type FederationTestServer,
 } from "./federation-server.js";
 
-export interface LaunchOptions extends FederationServerOptions {}
+export interface LaunchOptions extends FederationServerOptions {
+	/** Explicit federation signing algorithm by entity. Protocol keys remain independent. */
+	readonly signingAlgorithms?: ReadonlyMap<string, BuiltinJwsAlgorithm>;
+	/** Optional second RP protocol key for client assertions during key rotation. */
+	readonly clientAssertionAlgorithms?: ReadonlyMap<string, BuiltinJwsAlgorithm>;
+}
 
 export function federationSigningKey(signingKey: JWK) {
 	return { signer: new SigningEntryFixture(signingKey), publicJwk: stripPrivateFields(signingKey) };
@@ -81,6 +88,13 @@ export async function launchFederation(
 ): Promise<FederationTestBed> {
 	const testServer = await createAndStartFederationTestServer(options);
 	const port = testServer.port;
+	const algorithms = [
+		...new Set([...CLASSICAL_ALGORITHMS, ...(options?.signingAlgorithms?.values() ?? [])]),
+	];
+	const engine = options?.signingAlgorithms
+		? createWebCryptoEngine(undefined, { algorithms })
+		: testEngine;
+	const policy = { allowedFederationAlgorithms: algorithms };
 
 	// Rewrite URLs to include ephemeral port
 	const rewriteUrl = (url: string): string =>
@@ -121,9 +135,12 @@ export async function launchFederation(
 		}
 	>();
 	for (const entity of topology.entities) {
-		const key = await generateSigningKey("ES256");
+		const key = await generateSigningKey(options?.signingAlgorithms?.get(entity.id));
 		const protocolKey = await generateSigningKey("ES256");
 		const additional = entity.protocolRole === "op" ? [await generateSigningKey("RS256")] : [];
+		const assertionAlgorithm = options?.clientAssertionAlgorithms?.get(entity.id);
+		if (entity.protocolRole === "rp" && assertionAlgorithm)
+			additional.push(await generateSigningKey(assertionAlgorithm));
 		entityKeys.set(entity.id, {
 			signing: key.privateKey as JWK,
 			public: key.publicKey as JWK,
@@ -164,7 +181,7 @@ export async function launchFederation(
 			...metadata,
 			openid_relying_party: {
 				...rpMetadata,
-				jwks: { keys: [keys.protocolPublic] },
+				jwks: { keys: [keys.protocolPublic, ...keys.additionalProtocolPublic] },
 			},
 		};
 	};
@@ -220,7 +237,7 @@ export async function launchFederation(
 
 		const authorityHints = entity.authorityHints?.map((h) => entityId(rewriteUrl(h)));
 
-		const crypto = new FixtureCrypto(federationSigningKey(keys.signing));
+		const crypto = new FixtureCrypto(federationSigningKey(keys.signing), { engine });
 		const oidcProtocolKeyProvider = new PurposeBindingsFixture({
 			requestObjectSigner: new SigningEntryFixture(keys.protocolSigning),
 			clientAssertionSigner: new SigningEntryFixture(keys.protocolSigning),
@@ -228,6 +245,7 @@ export async function launchFederation(
 
 		const authorityConfig: AuthorityConfig = {
 			entityId: entityId(eid),
+			options: policy,
 			crypto,
 			metadata: {
 				federation_entity:
@@ -286,10 +304,12 @@ export async function launchFederation(
 		const eid = rewriteUrl(entity.id);
 		const keys = getKeys(entity.id);
 		const metadata = addProtocolJwks(entity, rewriteMetadata(entity.metadata), keys);
-		const crypto = new FixtureCrypto(federationSigningKey(keys.signing));
+		const crypto = new FixtureCrypto(federationSigningKey(keys.signing), { engine });
 		const oidcProtocolKeyProvider = new PurposeBindingsFixture({
 			requestObjectSigner: new SigningEntryFixture(keys.protocolSigning),
-			clientAssertionSigner: new SigningEntryFixture(keys.protocolSigning),
+			clientAssertionSigner: new SigningEntryFixture(
+				(entity.protocolRole === "rp" && keys.additionalProtocolSigning[0]) || keys.protocolSigning,
+			),
 		});
 
 		const authorityHints = entity.authorityHints?.map((h) => entityId(rewriteUrl(h))) ?? [];
@@ -297,9 +317,13 @@ export async function launchFederation(
 		const roles: EntityRole[] = [];
 		let oidcClient: OidcRelyingPartyRole | undefined;
 		if (entity.protocolRole === "rp") {
+			const assertionAlgorithm = options?.clientAssertionAlgorithms?.get(entity.id);
 			oidcClient = new OidcRelyingPartyRole({
 				signing: oidcProtocolKeyProvider,
 				trustAnchors,
+				...(assertionAlgorithm && {
+					options: { allowedAlgorithms: [...CLASSICAL_ALGORITHMS, assertionAlgorithm] },
+				}),
 				...(metadata.openid_relying_party !== undefined
 					? { metadata: metadata.openid_relying_party }
 					: {}),
@@ -309,6 +333,7 @@ export async function launchFederation(
 
 		const leafConfig: Record<string, unknown> = {
 			entityId: entityId(eid),
+			options: policy,
 			crypto,
 			authorityHints,
 			metadata: metadata as Record<string, Record<string, unknown>>,
@@ -339,6 +364,7 @@ export async function launchFederation(
 					entityId: eid,
 					trustAnchors,
 					federationKeyProvider: crypto,
+					allowedFederationAlgorithms: algorithms,
 					oidcSigningKey: keys.protocolSigning,
 					additionalSigningKeys: keys.additionalProtocolSigning,
 					allowedRequestUriHosts,

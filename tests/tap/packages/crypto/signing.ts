@@ -11,6 +11,7 @@ import {
 	type Jwk,
 	jwkThumbprint,
 	jwsToDer,
+	ML_DSA_ALGORITHMS,
 	parseCompactJws,
 	type Signer,
 	signatureByteLength,
@@ -35,9 +36,19 @@ export default async (qunit: QUnit) => {
 		if (!(cause instanceof Error) || cause.name !== "NotSupportedError") throw cause;
 		edwards = false;
 	}
+	const unsupported = new Set<string>();
+	for (const algorithm of ML_DSA_ALGORITHMS) {
+		try {
+			await crypto.subtle.generateKey(algorithm, true, ["sign", "verify"]);
+		} catch (cause) {
+			if (!(cause instanceof Error) || cause.name !== "NotSupportedError") throw cause;
+			unsupported.add(algorithm);
+		}
+	}
 	module("crypto / engines and signing", () => {
 		for (const algorithm of JWS_ALGORITHMS) {
-			const register = algorithm.startsWith("Ed") && !edwards ? test.skip : test;
+			const register =
+				(algorithm.startsWith("Ed") && !edwards) || unsupported.has(algorithm) ? test.skip : test;
 			register(`interoperates with JOSE using ${algorithm}`, async (a) => {
 				const f = await cryptoFixture(algorithm);
 				const backend = createWebCryptoEngine(undefined, { algorithms: [algorithm] });
