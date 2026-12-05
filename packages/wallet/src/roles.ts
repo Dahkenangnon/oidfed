@@ -377,16 +377,11 @@ abstract class AttestationConsumer<Config extends WalletRoleConfig> extends Wall
 	/**
 	 * Verify a JWT Wallet Attestation. Select walletProfile "draft-06" for the provider chain
 	 * and status checks. Holder authentication requires a separate proof.
+	 * Bound settings can select draft 06. Its signed claims may omit iss.
 	 */
 	verifyWalletAttestation(
 		jwt: string,
-		options?: BoundFederationOptions<WalletAttestationVerificationOptions> & {
-			walletProfile?: undefined;
-		},
-	): Promise<Result<VerifiedWalletAttestation, ClientAttestationError>>;
-	verifyWalletAttestation(
-		jwt: string,
-		options: BoundFederationOptions<WalletAttestationVerificationOptions>,
+		options?: BoundFederationOptions<WalletAttestationVerificationOptions>,
 	): Promise<
 		Result<
 			VerifiedWalletAttestation<ClientInstanceAttestation | ClientAttestation>,

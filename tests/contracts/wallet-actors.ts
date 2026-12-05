@@ -47,3 +47,15 @@ export async function receivePlatformRequest(
 	const { clientId, responseAudience, signatureIndex, result } = response.value;
 	return { clientId, responseAudience, signatureIndex, queries: result.activeQueries };
 }
+
+/** Bound role settings can select draft 06 even when the call has no profile argument. */
+export async function inheritedAttestationProfile(jwt: string) {
+	const options = { offline: true, walletProfile: "draft-06" as const };
+	const issuer = new CredentialIssuerRole({ options });
+	const result = await issuer.verifyWalletAttestation(jwt);
+	if (result.ok) {
+		// @ts-expect-error A draft-12 Client Attestation may omit iss.
+		const issuerId: string = result.value.attestation.iss;
+		return issuerId;
+	}
+}

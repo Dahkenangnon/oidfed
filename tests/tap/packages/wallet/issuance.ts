@@ -13,7 +13,11 @@ import {
 	CredentialVerifierRole as Verifier,
 	WalletInstance,
 } from "../../../../packages/wallet/src/index.js";
-import { SigningEntryFixture } from "../../fixtures/software-crypto.js";
+import {
+	FixtureCrypto,
+	fixtureRoleContext,
+	SigningEntryFixture,
+} from "../../fixtures/software-crypto.js";
 import { atomicCache } from "../../fixtures/status-cache.js";
 import { walletFederation } from "../../fixtures/wallet.js";
 
@@ -328,6 +332,15 @@ export default (QUnit: QUnit) => {
 			const verified = value(await Issuer.verifyWalletAttestation(jwt, f.anchors, options));
 			t.equal(verified.provider.entityId, f.ids.provider);
 			t.false(Object.hasOwn(verified.attestation, "iss"), "preserve the signed claims");
+			const { engine: _engine, ...bound } = options;
+			const role = new Issuer({ trustAnchors: f.anchors, options: bound });
+			await role.initialize(
+				fixtureRoleContext(role, {
+					entityId: f.ids.issuer,
+					crypto: FixtureCrypto.fromJWK(f.keys.issuer.privateKey),
+				}),
+			);
+			t.false(Object.hasOwn(value(await role.verifyWalletAttestation(jwt)).attestation, "iss"));
 			const auth = await Issuer.authenticateWalletRequest(await headers(jwt), f.anchors, {
 				...options,
 				audience: f.ids.server,
