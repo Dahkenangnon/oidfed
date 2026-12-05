@@ -125,9 +125,10 @@ export async function performFetchWithHeaders(
 
 	try {
 		if (controller.signal.aborted) throw new DOMException("Request aborted", "AbortError");
+		const redirect = options.allowedHosts ? "error" : options.redirect;
 		const init: RequestInit = {
 			signal: controller.signal,
-			...(options.redirect !== undefined ? { redirect: options.redirect } : {}),
+			...(redirect !== undefined && { redirect }),
 			method: options.method ?? "GET",
 			...(options.body ? { body: options.body.toString() } : {}),
 			headers: {
@@ -136,9 +137,9 @@ export async function performFetchWithHeaders(
 				...(options.body ? { "Content-Type": "application/x-www-form-urlencoded" } : {}),
 			},
 		};
-		let response: Response;
+		let pending: Promise<Response>;
 		if (statement === undefined) {
-			response = await fetchFn(url, init);
+			pending = fetchFn(url, init);
 		} else {
 			const headers = new Headers(init.headers);
 			headers.set("Content-Type", MediaType.EntityStatement);
@@ -147,25 +148,31 @@ export async function performFetchWithHeaders(
 				headers,
 				body: statement,
 			});
-			// Release callers at the deadline even when a custom transport ignores the signal.
-			const pending = fetchFn(request);
-			try {
-				response = await waitForOperation(pending, [controller.signal]);
-			} catch (cause) {
-				if (controller.signal.aborted)
-					void pending.then((reply) => reply.body?.cancel()).catch(() => {});
-				throw cause;
-			}
+			pending = fetchFn(request);
+		}
+		let response: Response;
+		try {
+			response = await waitForOperation(pending, [controller.signal]);
+		} catch (cause) {
+			if (controller.signal.aborted)
+				void pending.then((reply) => reply.body?.cancel()).catch(() => {});
+			throw cause;
 		}
 		receivedResponse = true;
 
-		if (statement !== undefined && response.redirected) {
+		if (
+			(statement !== undefined || options.allowedHosts) &&
+			(response.redirected || response.type === "opaqueredirect")
+		) {
 			void response.body?.cancel().catch(() => {});
 			return err(
 				fetchFailure(
 					{
 						code: InternalErrorCode.Network,
-						description: "Entity Statement POST must not redirect",
+						description:
+							statement !== undefined
+								? "Entity Statement POST must not redirect"
+								: "Discovery with allowedHosts must not redirect",
 					},
 					{ kind: "response" },
 				),

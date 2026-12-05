@@ -198,7 +198,7 @@ export interface FederationOptions {
 	resolveTrustMarkCandidates?: ResolveTrustMarkCandidates;
 	/** Bound the age of exact issuer status evidence used for Resolve disclosure. */
 	resolveTrustMarkStatusMaxAge?: ResolveTrustMarkStatusMaxAge;
-	/** Transport for network operations. Enforce destination and DNS policy in the transport. */
+	/** Transport must honor abort signals and redirect settings, and enforce destination and DNS policy. */
 	httpClient?: HttpClient;
 	/** Signed subject ECs keyed by exact Entity Identifier. Each is validated against the chain. */
 	entityConfigurations?: ReadonlyMap<string, string> | undefined;
@@ -229,7 +229,7 @@ export interface FederationOptions {
 	maxResponseBytes?: number;
 	/** Additional IPv4 ranges to reject when checking destination URLs. */
 	blockedCIDRs?: string[];
-	/** Restrict outgoing requests to the listed hostnames. */
+	/** Allow only listed destination hostnames. Core discovery rejects redirects when this is set. */
 	allowedHosts?: string[];
 	/** Return true to follow this Superior hint during discovery for the given subject. */
 	authorityHintFilter?: (hint: URL, subject: EntityId) => boolean;

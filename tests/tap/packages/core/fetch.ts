@@ -1,6 +1,8 @@
 import type QUnit from "qunit";
 import { FederationErrorCode, JwtTyp } from "../../../../packages/core/src/constants.js";
 import { isErr, isOk } from "../../../../packages/core/src/errors.js";
+import { performFetch } from "../../../../packages/core/src/http/fetch.js";
+import { isAvailabilityFailure } from "../../../../packages/core/src/http/fetch-failure.js";
 import {
 	expandIPv6,
 	ipv4ToInt,
@@ -27,6 +29,52 @@ import {
 export default (QUnit: QUnit) => {
 	const { module, test } = QUnit;
 
+	module("core / bounded discovery transport", () => {
+		test("an allowlist disables redirects before transport", async (t) => {
+			const url = "https://example.com/config";
+			let requests = 0;
+			for (const redirects of [false, true]) {
+				const result = await performFetch(url, {
+					engine: testEngine,
+					allowedHosts: ["example.com"],
+					expectedContentType: null,
+					httpClient: async (_url, init) => {
+						requests++;
+						t.equal(init?.redirect, "error");
+						return redirects
+							? new Response(null, {
+									status: 302,
+									headers: { location: "https://elsewhere.example/config" },
+								})
+							: new Response("ok");
+					},
+				});
+				t.equal(result.ok, !redirects);
+			}
+			t.equal(requests, 2);
+		});
+		test("timeout and cancellation release an uncooperative discovery transport", async (t) => {
+			for (const cancel of [false, true]) {
+				const controller = new AbortController();
+				let finish!: (response: Response) => void;
+				const task = performFetch("https://example.com/config", {
+					engine: testEngine,
+					httpTimeoutMs: 30,
+					signal: controller.signal,
+					httpClient: () =>
+						new Promise((resolve) => {
+							finish = resolve;
+						}),
+				});
+				if (cancel) controller.abort();
+				const result = await task;
+				t.false(result.ok);
+				if (result.ok) return;
+				t.equal(isAvailabilityFailure(result.error), !cancel);
+				finish(new Response("late"));
+			}
+		});
+	});
 	// ── trust-chain/fetch ─────────────────────────────────────────────
 	module("core / validateFetchUrl", () => {
 		test("accepts valid HTTPS URL", (t) => {
