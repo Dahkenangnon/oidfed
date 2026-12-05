@@ -1,5 +1,7 @@
-import { cloneData } from "../data-copy.js";
 /** Issuer trust establishment and evidence-aware Trust Mark verification. */
+
+// biome-ignore assist/source/organizeImports: Preserve dependency evaluation order.
+import { cloneData } from "../data-copy.js";
 
 import { freezeSnapshot } from "../callbacks.js";
 import {
@@ -62,7 +64,9 @@ export interface OutOfBandTrustMarkIssuer {
 	/** Independently trusted endpoint metadata, never taken from the submitted token. */
 	readonly metadata?: FederationEntityMetadata;
 }
+/** Issuer identity and authenticated evidence used to verify its marks. */
 export type TrustMarkIssuerContext = FederationTrustMarkIssuerEvidence | OutOfBandTrustMarkIssuer;
+/** Historical-key sources and policy for checking marks signed with retired keys. */
 export interface HistoricalTrustMarkOptions {
 	readonly mode: "on-missing-kid" | "supplied-only";
 	readonly responses?: readonly string[];
@@ -70,12 +74,17 @@ export interface HistoricalTrustMarkOptions {
 	readonly allowedRevocationReasons?: readonly string[];
 	readonly securityRevocationReasons?: readonly string[];
 }
+/**
+ * Issuer evidence, accreditation anchors, resolution mode, and historical-key settings for published
+ * marks.
+ */
 export interface TrustMarkVerificationOptions {
 	readonly mode?: "provided" | "resolve";
 	readonly issuerEvidence?: readonly TrustMarkIssuerContext[];
 	readonly trustAnchors?: TrustAnchorSet;
 	readonly historicalKeys?: HistoricalTrustMarkOptions;
 }
+/** Issuer identity, accreditation policy, and trust inputs for establishing issuer evidence. */
 export interface EstablishTrustMarkIssuerOptions {
 	readonly issuer: string;
 	readonly trustMarkType: string;
@@ -259,6 +268,7 @@ export function trustMarkIssuerContext(
 	}
 }
 
+/** Expected mark type, holder, time, and historical-key settings used with issuer evidence. */
 export interface ValidateTrustMarkWithIssuerOptions extends TrustMarkValidationOptions {
 	readonly expectedTrustMarkType: string;
 	readonly historicalKeys?: HistoricalTrustMarkOptions;

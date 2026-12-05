@@ -1,3 +1,5 @@
+/** Combine conditional class names and resolve conflicting Tailwind classes. */
+
 import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
 

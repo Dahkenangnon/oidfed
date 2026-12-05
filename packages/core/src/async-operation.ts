@@ -33,6 +33,7 @@ export async function runAsyncOperation<T>(
 	const timeout = options.httpTimeoutMs ?? DEFAULT_HTTP_TIMEOUT_MS;
 	if (!Number.isFinite(timeout) || timeout <= 0)
 		throw new TypeError("Operation timeout must be positive and finite");
+	const deadline = performance.now() + timeout;
 	const controller = new AbortController();
 	let timer: ReturnType<typeof setTimeout> | undefined;
 	let onAbort: (() => void) | undefined;
@@ -48,15 +49,20 @@ export async function runAsyncOperation<T>(
 		}, timeout);
 	});
 	try {
-		const result = await Promise.race([
+		return await Promise.race([
 			Promise.resolve().then(() => {
 				if (controller.signal.aborted) throw new DOMException("Operation cancelled", "AbortError");
 				return operation(controller.signal);
 			}),
 			stopped,
-		]);
-		if (options.signal?.aborted) throw new DOMException("Operation cancelled", "AbortError");
-		return result;
+		]).finally(() => {
+			if (options.signal?.aborted) throw new DOMException("Operation cancelled", "AbortError");
+			// Synchronous host work can settle before the timer gets an event-loop turn.
+			if (performance.now() >= deadline) {
+				controller.abort();
+				throw new DOMException("Operation timed out", "TimeoutError");
+			}
+		});
 	} finally {
 		if (timer !== undefined) clearTimeout(timer);
 		if (onAbort) options.signal?.removeEventListener("abort", onAbort);

@@ -1,3 +1,5 @@
+/** Check that a storage adapter supplies the capabilities each federation feature requires. */
+
 import { cloneData } from "../data-copy.js";
 import type { EntityCollectionStore } from "./collection.js";
 import type {
@@ -52,6 +54,10 @@ const methods = {
 	namespace: ["", "withNamespace"],
 } as const satisfies Record<StorageCapability, readonly string[]>;
 
+/**
+ * Raised when a storage adapter cannot provide a repository or guarantee required by a configured
+ * feature.
+ */
 export class StorageCapabilityError extends Error {
 	constructor(
 		readonly operation: string,
@@ -63,6 +69,7 @@ export class StorageCapabilityError extends Error {
 	}
 }
 
+/** Federation workflow whose required storage capabilities are checked before use. */
 export type StorageFeature =
 	| "authority"
 	| "subordinateLifecycle"

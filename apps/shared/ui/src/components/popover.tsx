@@ -1,3 +1,5 @@
+/** Compose a trigger and its anchored popup content. */
+
 "use client";
 
 import { Popover as PopoverPrimitive } from "@base-ui/react/popover";

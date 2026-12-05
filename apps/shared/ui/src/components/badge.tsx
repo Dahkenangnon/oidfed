@@ -1,3 +1,5 @@
+/** Style compact labels by size and visual variant. */
+
 "use client";
 
 import { mergeProps } from "@base-ui/react/merge-props";

@@ -1,3 +1,5 @@
+/** Collect inputs for requesting a Trust Mark from an issuer. */
+
 import { Button, Label, Textarea } from "@oidfed/ui";
 import { Download } from "lucide-react";
 import { useEffect, useRef } from "react";

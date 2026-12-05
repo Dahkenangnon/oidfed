@@ -1,5 +1,7 @@
-import { cloneData } from "../data-copy.js";
 /** Trust Mark retrieval and signed status requests using standalone or trusted issuer context. */
+
+// biome-ignore assist/source/organizeImports: Preserve dependency evaluation order.
+import { cloneData } from "../data-copy.js";
 
 import { freezeSnapshot } from "../callbacks.js";
 import { FederationErrorCode, MediaType } from "../constants.js";
@@ -23,6 +25,7 @@ import { type TrustMarkIssuerContext, trustMarkIssuerContext } from "./evidence.
 import { trustMarkOperation } from "./operation.js";
 import { checkTrustMarkProfile } from "./profiles.js";
 
+/** Subject and Trust Mark type selectors sent to the issuance endpoint. */
 export interface FetchTrustMarkParams {
 	trustMarkType: string;
 	sub: EntityId;
@@ -111,12 +114,14 @@ async function requestTrustMark(
 	);
 }
 
+/** Verification and transport settings for a Trust Mark Status request. */
 export interface FetchTrustMarkStatusOptions extends FederationOptions {
 	expectedIssuer: string;
 	clockSkewSeconds?: number;
 	clock?: Clock;
 }
 
+/** The mark JWT and issuer evidence used for an evidence-aware Status request. */
 export interface FetchTrustMarkStatusInput extends FederationOptions {
 	jwt: string;
 	issuerEvidence: TrustMarkIssuerContext;
@@ -125,6 +130,7 @@ export interface FetchTrustMarkStatusInput extends FederationOptions {
 	freshness?: { maxAgeSeconds: number };
 }
 
+/** A mark's status together with the information returned by the status operation. */
 export interface TrustMarkStatusResult {
 	jwt: string;
 	claims: Readonly<Record<string, unknown>>;

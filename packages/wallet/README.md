@@ -21,11 +21,13 @@
   <a href="https://www.npmjs.com/package/@oidfed/cli">@oidfed/cli</a>
 </p>
 
-Wallet Provider, Credential Issuer, and Credential Verifier roles for [OpenID Federation for Wallet Architectures 1.0, Draft 05](https://openid.net/specs/openid-federation-wallet-1_0-05.html).
+Wallet Provider, Credential Verifier Provider, Credential Issuer, and Credential Verifier roles for [OpenID Federation for Wallet Architectures 1.0, Draft 06](https://openid.net/specs/openid-federation-wallet-1_0-06.html).
 
-> **Warning.** Support for Wallet Architectures Draft 05 is experimental. Adopting a newer draft may require integration changes and affect interoperability.
+> **Warning.** Support for Wallet Architectures drafts is experimental. The Credential Verifier Provider role and verifier instance attestations follow [draft 06 §8.1](https://openid.net/specs/openid-federation-wallet-1_0-06.html#section-8.1). Adopting a newer draft may require integration changes and affect interoperability.
 
-Attach these roles to a `Leaf`, `TrustAnchor`, or `Intermediate` in its `roles` option. Wallet applications can use static discovery and verification methods without a federation identity. For trust discovery, supply a verification engine and pinned Trust Anchors. Core supplies trust-chain validation, metadata policies, key resolution, and replay storage contracts.
+Attach these roles to a `Leaf`, `TrustAnchor`, or `Intermediate` in its `roles` option. A holder’s wallet uses `WalletInstance`. An attested terminal uses `CredentialVerifierInstance`. Both clients run directly in the application. For trust discovery, supply a verification engine and pinned Trust Anchors. Core supplies trust-chain validation, metadata policies, key resolution, and replay storage contracts.
+
+The examples below use the draft-06 development build. Published `@oidfed/wallet@3.0.0` predates `WalletInstance`, `CredentialVerifierInstance`, `authenticateWalletRequest`, and `verifyFederatedCredential`. To try these APIs before release, build the packages from this checkout with `pnpm build`.
 
 Install `@oidfed/wallet` for standalone wallet operations. To attach a wallet role to a Leaf, run `pnpm add @oidfed/leaf @oidfed/wallet`.
 
@@ -33,6 +35,31 @@ The package supports JWT Wallet Attestations, proof-of-possession authentication
 
 See the [wallet API reference](https://oidfed.com/docs/api/wallet) for public roles, signatures, validation contracts, and usage examples.
 
-For mobile app setup, see [React Native compatibility](https://oidfed.com/docs/api/react-native).
+## Start with your actor
 
-All three roles expose `parsePublicationMetadata()` for partial publications and `parseMetadata()` for completed effective metadata. Matching `*PublicationMetadata` types are available from the package entrypoint; see the [metadata reference](https://oidfed.com/docs/api/wallet/wallet#walletprovidermetadata).
+A wallet can verify an incoming presentation request with just its locally configured engine and anchors. For a request by reference, retrieve the JWT from the approved URI before completing it.
+
+```ts
+import { WalletInstance, type WalletInstanceConfig } from "@oidfed/wallet";
+
+export async function receiveInline(config: WalletInstanceConfig, clientId: string, jwt: string) {
+  const wallet = new WalletInstance(config);
+  const prepared = await wallet.prepareAuthorizationRequest({ client_id: clientId, request: jwt });
+  if (!prepared.ok) return prepared;
+  return wallet.completeAuthorizationRequest(prepared.value, jwt);
+}
+```
+
+A reader signs the Request Object with its own attested key. Its verifier organization supplies the Entity Identifier. The provider supplies the Verifier Attestation.
+
+```ts
+import { CredentialVerifierInstance, type AttestedAuthorizationRequestInput, type WalletInstanceConfig } from "@oidfed/wallet";
+
+export function signAtTerminal(config: WalletInstanceConfig, input: AttestedAuthorizationRequestInput) {
+  return new CredentialVerifierInstance(config).createAttestedAuthorizationRequest(input);
+}
+```
+
+For mobile app setup, see [React Native compatibility](https://oidfed.com/docs/features/11.10.react-native).
+
+All four roles expose `parsePublicationMetadata()` for partial publications and `parseMetadata()` for completed effective metadata. Matching `*PublicationMetadata` types are available from the package entrypoint; see the [metadata reference](https://oidfed.com/docs/api/wallet/reference/type-aliases/WalletProviderMetadata).

@@ -58,6 +58,11 @@ export function selectVerificationKey(
 	return undefined;
 }
 
+/**
+ * Compare the UTF-8 encodings of two strings without an early exit for a differing byte when lengths
+ * match. Different lengths return false immediately; use it for the documented public identifiers, not
+ * as a general secret-comparison guarantee.
+ */
 export function timingSafeEqual(a: string, b: string): boolean {
 	const bufA = utf8Encode(a);
 	const bufB = utf8Encode(b);

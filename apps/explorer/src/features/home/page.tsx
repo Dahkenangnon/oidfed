@@ -1,3 +1,5 @@
+/** Introduce the federation inspection tools available in Explorer. */
+
 import { Button } from "@oidfed/ui";
 import { ArrowUpRight } from "lucide-react";
 import { useNavigate } from "react-router";

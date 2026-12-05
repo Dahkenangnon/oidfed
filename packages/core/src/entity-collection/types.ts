@@ -7,6 +7,7 @@ import type { JWKSet } from "../schemas/jwk.js";
 import type { CollectionEntry } from "../storage/collection.js";
 import type { EntityId, FederationOptions, TrustAnchorSet } from "../types.js";
 
+/** Authentication configuration for an Entity Collection service. */
 export interface CollectionAuthentication {
 	extensions?: EndpointAuthentication;
 	methods: readonly string[];
@@ -48,6 +49,7 @@ export type EntityCollectionQueryMatcher = (
 	entity: Readonly<EntityCollectionEntity>,
 ) => boolean;
 
+/** Collection scope, storage, refresh, filtering, and endpoint settings. */
 export interface EntityCollectionConfig {
 	trustAnchors: TrustAnchorSet;
 	/** Defaults to core's validated federation traversal. */
@@ -71,9 +73,11 @@ export interface EntityCollectionConfig {
 	defaultEntityClaims?: readonly string[];
 	defaultInfoClaims?: readonly string[];
 }
+/** Controls for a collection snapshot refresh, including cancellation. */
 export interface CollectionRefreshOptions {
 	signal?: AbortSignal;
 }
+/** The outcome of a collection refresh and the snapshot it produced. */
 export interface CollectionRefreshResult {
 	snapshotId: string;
 	lastUpdated: number;

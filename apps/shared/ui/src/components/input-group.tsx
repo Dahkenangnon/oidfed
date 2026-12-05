@@ -1,3 +1,5 @@
+/** Compose an input with inline buttons, labels or other addons. */
+
 "use client";
 
 import { cva, type VariantProps } from "class-variance-authority";

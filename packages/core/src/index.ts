@@ -1,3 +1,9 @@
+/**
+ * Build and validate Federation Trust Chains, apply metadata policy and verify signed federation
+ * artifacts. Standalone operations take an explicit cryptographic engine.
+ * @packageDocumentation
+ */
+
 export type { FederationArtifact } from "@oidfed/crypto";
 export {
 	createConcurrencyLimiter,
@@ -5,26 +11,33 @@ export {
 	waitForOperation,
 } from "./async-operation.js";
 export {
+	type AttestationChallenges,
 	createAttestationChallengeHandler,
 	createAttestationChallengeResponse,
 	fetchAttestationChallenge,
+	fetchAttestationChallenges,
 	readAttestationChallenge,
 } from "./attestation-challenge.js";
 export { freezeSnapshot, isJsonData, setOwn } from "./callbacks.js";
 export {
 	type AuthenticateClientAttestationOptions,
 	authenticateClientAttestation,
+	type ClientAcceptanceDecision,
 	type ClientAttestation,
 	type ClientAttestationError,
 	type ClientAttestationFreshness,
 	type ClientAttestationOptions,
 	type ClientAttestationReplay,
 	type ClientAttestationVerificationOptions,
+	type ClientInstanceAttestation,
+	type ClientInstanceAttestationOptions,
+	type ClientInstanceVerificationOptions,
 	type CreateClientAttestationParams,
 	type CreateClientAttestationProofParams,
 	clientAttestationHeaders,
 	createClientAttestation,
 	createClientAttestationProof,
+	type DedicatedProofAuthenticationOptions,
 	invokeVerificationPolicy,
 	parseClientAttestationHeaders,
 	parseConcatenatedClientAttestation,
@@ -35,6 +48,13 @@ export {
 	verifyClientAttestation,
 } from "./client-attestation.js";
 export {
+	authenticateClientAttestationRequest,
+	type ClientAttestationRequestFields,
+	type ClientAttestationRequestOptions,
+	createClientAttestationRequestHeaders,
+	type VerifiedClientAttestationRequest,
+} from "./client-attestation-request.js";
+export {
 	bindFederationOptions,
 	federationSigningOptions,
 	snapshotCryptoContext,
@@ -42,6 +62,13 @@ export {
 } from "./crypto-context.js";
 export { randomUuid, sha256Hex } from "./crypto-runtime.js";
 export { cloneData } from "./data-copy.js";
+export {
+	createDpopProof,
+	type DpopRequest,
+	type DpopVerificationPolicy,
+	type DpopVerificationRequest,
+	type VerifiedDpopProof,
+} from "./dpop.js";
 export {
 	checkApplicationJwtHeader,
 	decodeApplicationJwt,
@@ -68,6 +95,9 @@ export {
 // Replay protection
 
 export {
+	AttestationServerMetadataSchema,
+	ClientAttestationMetadataSchema,
+	checkAttestationServerMetadata,
 	type OAuthAuthorizationServerMetadata,
 	type OAuthAuthorizationServerPublicationMetadata,
 	parseOAuthAuthorizationServerMetadata,
@@ -219,6 +249,7 @@ export { BodyLimitExceeded, readBytesWithLimit } from "./http/body-bytes.js";
 export { postFederationEntityStatement } from "./http/fetch.js";
 export { validateFetchUrl } from "./http/fetch-url.js";
 // HTTP helpers
+export { createFederationRequest, readFederationRequestBody } from "./http/request.js";
 export {
 	type ExtractedRequestParams,
 	errorResponse,

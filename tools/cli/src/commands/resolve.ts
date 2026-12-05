@@ -1,3 +1,5 @@
+/** Resolve trust chains for an entity. */
+
 import { type HttpClient, ok, type Result } from "@oidfed/core";
 import type { Command } from "commander";
 import type { Config } from "../config.js";

@@ -1,3 +1,5 @@
+/** Define Explorer theme tokens, fonts, animations and global styles. */
+
 @import "tailwindcss";
 @import "tw-animate-css";
 @source "../../shared/ui/src";

@@ -1,3 +1,5 @@
+/** Create the CLI fetch transport with an optional request timeout. */
+
 import type { HttpClient } from "@oidfed/core";
 
 export function createHttpClient(timeoutMs?: number): HttpClient {

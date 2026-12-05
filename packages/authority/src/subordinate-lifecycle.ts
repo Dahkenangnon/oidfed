@@ -1,11 +1,3 @@
-import {
-	assertStorageCapabilities,
-	assertStorageView,
-	cloneData,
-	describeStorageRequirements,
-	storageTransaction,
-} from "@oidfed/core";
-
 /** Subordinate registration, updates, revocation, and transactional lifecycle events. */
 
 import type {
@@ -15,7 +7,11 @@ import type {
 	TransactionView,
 } from "@oidfed/core";
 import {
+	assertStorageCapabilities,
+	assertStorageView,
 	assertSubordinatePublicationClaims,
+	cloneData,
+	describeStorageRequirements,
 	type EntityId,
 	entityId,
 	nowSeconds,
@@ -25,6 +21,7 @@ import {
 	SubordinateEventType,
 	safeLogger,
 	sanitizeSubordinateMetadata,
+	storageTransaction,
 } from "@oidfed/core";
 import type { HandlerContext } from "./endpoints/context.js";
 import { canonicalSubordinateJson as canonical } from "./endpoints/subordinate-claims.js";

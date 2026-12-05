@@ -1,3 +1,5 @@
+/** Compose edge-aligned dialog panels and their controls. */
+
 "use client";
 
 import { Dialog as SheetPrimitive } from "@base-ui/react/dialog";

@@ -1,3 +1,9 @@
+/**
+ * Attach OpenID Connect or OAuth client and server roles to a federation host for discovery,
+ * registration and authorization requests.
+ * @packageDocumentation
+ */
+
 export type {
 	RegistrationAccreditationContext,
 	RegistrationAccreditationPolicy,

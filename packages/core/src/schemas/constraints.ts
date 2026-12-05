@@ -16,11 +16,19 @@ const domainPattern = z.string().refine(isDomainConstraint, {
 		'Naming constraints must be DNS host names or domains; use ".example.com" for subdomains',
 });
 
+/**
+ * Validates the `NamingConstraints` data shape. Use `safeParse` to receive a success/error result, or
+ * `parse` when a thrown validation error is appropriate.
+ */
 export const NamingConstraintsSchema = z.object({
 	permitted: z.array(domainPattern).optional(),
 	excluded: z.array(domainPattern).optional(),
 });
 
+/**
+ * Validates the `TrustChainConstraints` data shape. Use `safeParse` to receive a success/error result,
+ * or `parse` when a thrown validation error is appropriate.
+ */
 export const TrustChainConstraintsSchema = z.looseObject({
 	max_path_length: z.number().int().nonnegative().optional(),
 	naming_constraints: NamingConstraintsSchema.optional(),
@@ -37,5 +45,7 @@ export const TrustChainConstraintsSchema = z.looseObject({
 		.optional(),
 });
 
+/** Permitted or excluded host patterns for subordinate Entity Identifiers. */
 export type NamingConstraints = z.infer<typeof NamingConstraintsSchema>;
+/** Path length, naming, entity-type, and extension constraints declared on a chain. */
 export type TrustChainConstraints = z.infer<typeof TrustChainConstraintsSchema>;

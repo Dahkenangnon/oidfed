@@ -1,3 +1,5 @@
+/** Compose breadcrumb navigation with links, separators and the current page. */
+
 "use client";
 
 import { mergeProps } from "@base-ui/react/merge-props";

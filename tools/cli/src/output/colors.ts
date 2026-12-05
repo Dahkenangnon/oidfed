@@ -1,3 +1,5 @@
+/** Provide terminal colors for human-readable CLI output. */
+
 import chalk from "chalk";
 
 export const colors = {

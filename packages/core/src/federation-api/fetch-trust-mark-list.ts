@@ -8,6 +8,7 @@ import { safeLogger } from "../logging.js";
 import { parseMetadataUrl } from "../metadata-url.js";
 import { type EntityId, entityId, type FederationOptions, isValidEntityId } from "../types.js";
 
+/** Trust Mark type and optional subject selectors for a Listing request. */
 export interface FetchTrustMarkListParams {
 	trustMarkType: string;
 	sub?: EntityId;

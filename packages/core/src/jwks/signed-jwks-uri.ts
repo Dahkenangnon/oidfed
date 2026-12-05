@@ -15,6 +15,7 @@ import type { JWKSet } from "../schemas/jwk.js";
 import type { Clock, FederationOptions } from "../types.js";
 import { type VerifySignedJwkSetOptions, verifySignedJwkSet } from "./signed-jwk-set.js";
 
+/** Identity, verification, and transport settings for fetching a signed JWK Set. */
 export interface FetchSignedJwkSetOptions extends FederationOptions, VerifySignedJwkSetOptions {
 	clockSkewSeconds?: number;
 	clock?: Clock;

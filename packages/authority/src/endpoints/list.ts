@@ -1,4 +1,3 @@
-import { listStoredSubordinates } from "@oidfed/core";
 /** Subordinate Listing requests with standard filters and bounded storage traversal. */
 
 import type { ListFilter } from "@oidfed/core";
@@ -6,6 +5,7 @@ import {
 	errorResponse,
 	FederationErrorCode,
 	jsonResponse,
+	listStoredSubordinates,
 	nowSeconds,
 	parseQueryParams,
 	requireMethod,

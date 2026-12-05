@@ -41,6 +41,11 @@ import {
 
 const CLIENT_ASSERTION_TYPE = "urn:ietf:params:oauth:client-assertion-type:jwt-bearer";
 
+/**
+ * String union selecting delivery: query places the signed Request Object in an authorization URL;
+ * form_post returns form fields; request_uri returns a URL referencing a caller-hosted JWT; par
+ * performs a PAR request and returns the resulting authorization URL. The default is form_post.
+ */
 export type RequestDelivery = "query" | "form_post" | "request_uri" | "par";
 
 /** Reserved claims that authzRequestParams MUST NOT overwrite. */

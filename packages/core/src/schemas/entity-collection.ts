@@ -6,6 +6,7 @@ import { EntityIdSchema } from "./entity-id.js";
 import { FederationEntityMetadataSchema } from "./metadata.js";
 import { TrustMarkRefSchema } from "./trust-mark.js";
 
+/** Informational metadata claim names recognized by the Entity Collection schemas. */
 export const COLLECTION_INFO_CLAIMS = [
 	"organization_name",
 	"display_name",
@@ -53,9 +54,26 @@ export function createCollectionSchemas(infoClaims: readonly string[] = []) {
 	return { info, entity, response };
 }
 const defaultSchemas = createCollectionSchemas();
+/**
+ * Validates the `EntityTypeInfo` data shape. Use `safeParse` to receive a success/error result, or
+ * `parse` when a thrown validation error is appropriate.
+ */
 export const EntityTypeInfoSchema = defaultSchemas.info;
+/**
+ * Validates the `EntityCollectionEntity` data shape. Use `safeParse` to receive a success/error result,
+ * or `parse` when a thrown validation error is appropriate.
+ */
 export const EntityCollectionEntitySchema = defaultSchemas.entity;
+/**
+ * Validates the `EntityCollectionResponse` data shape. Use `safeParse` to receive a success/error
+ * result, or `parse` when a thrown validation error is appropriate.
+ */
 export const EntityCollectionResponseSchema = defaultSchemas.response;
+/**
+ * Parse the library's camelCase collection request parameters, including nonempty selector values and
+ * BCP 47 locale syntax. Unknown top-level parameters are rejected. Use `EntityCollectionRequestParams`
+ * for its public input type; these are not the raw HTTP query names.
+ */
 export const EntityCollectionRequestSchema = z.strictObject({
 	from: z.string().min(1).optional(),
 	limit: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).optional(),
@@ -69,7 +87,11 @@ export const EntityCollectionRequestSchema = z.strictObject({
 		.array(z.string().min(1).refine(isLanguageTag, "Expected a BCP47 language tag"))
 		.optional(),
 });
+/** An informational entity entry returned by an Entity Collection endpoint. */
 export type EntityCollectionEntity = z.infer<typeof EntityCollectionEntitySchema>;
+/** Informational metadata for an entity type in a collection entry. */
 export type EntityTypeInfo = z.infer<typeof EntityTypeInfoSchema>;
+/** A page of informational entity entries and an optional continuation cursor. */
 export type EntityCollectionResponse = z.infer<typeof EntityCollectionResponseSchema>;
+/** Filters, selected claims, locales, and pagination parameters for a collection request. */
 export type EntityCollectionRequestParams = z.input<typeof EntityCollectionRequestSchema>;

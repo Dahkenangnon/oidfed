@@ -4,7 +4,7 @@ Build OpenID Federation trust infrastructure in JavaScript and TypeScript. Choos
 
 Attach the protocol roles your application needs to that host. Roles contribute metadata and can provide handlers. `@oidfed/oidc` supplies OpenID Connect and OAuth roles. `@oidfed/wallet` supplies Wallet Provider, Credential Issuer, and Credential Verifier roles. Use `@oidfed/core` on its own for operations such as trust-chain validation, metadata policy, and Trust Mark verification.
 
-The libraries use standard transport APIs such as `Request` and `Response`. Applications supply crypto operations and signing custody through explicit contracts, using Web Crypto or their chosen backend. The same package test suite runs on Node.js, Deno, Bun, workerd (the Cloudflare Workers runtime), Electron, and Chromium.
+The libraries use standard transport APIs such as `Request` and `Response`. Applications supply crypto operations and signing custody through explicit contracts, using Web Crypto or their chosen backend. The same package test suite runs on Node.js, Deno, Bun, workerd (the Cloudflare Workers runtime), Electron, Chromium, Firefox, and WebKit.
 
 ## Implemented specifications and features
 
@@ -16,7 +16,7 @@ The libraries use standard transport APIs such as `Request` and `Response`. Appl
 | [Extended Subordinate Listing 1.0, Draft 03](https://openid.net/specs/openid-federation-extended-listing-1_0-03.html) | Opaque `from` / `next` pagination, repeated Trust Mark type filters, audit timestamps, and selected Subordinate Statement claims. |
 | [Subordinate Events Endpoint 1.0, Draft 01](https://openid.net/specs/openid-federation-subordinate-events-1_0-01.html) | Signed subordinate event history, transactional lifecycle recording, and verified event retrieval. |
 | [Entity Collection Endpoint 1.0, Draft 01](https://openid.net/specs/openid-federation-entity-collection-1_0-01.html) | Discovery of direct and indirect subordinates, with filters, informational metadata, language selection, and opaque pagination. Federation Entities and independent applications can serve the endpoint. |
-| [Wallet Architectures 1.0, Draft 05](https://openid.net/specs/openid-federation-wallet-1_0-05.html) | Provider, issuer, and verifier roles, federation-backed request checks, Wallet Attestations, and credential-verification integrations. |
+| [Wallet Architectures 1.0, Draft 06](https://openid.net/specs/openid-federation-wallet-1_0-06.html) | Wallet and verifier providers, issuer and verifier roles, Wallet and Key Attestation checks, and trust in credential issuers through their current published keys. |
 
 > **Warning.** Support for the draft extensions listed above is experimental and targets the revisions shown. Adopting a newer draft may require changes to application code or configuration and may affect interoperability with other implementations.
 
@@ -107,7 +107,7 @@ Use the Leaf's `handleRequest()` to serve federation requests, and call the role
 
 ## Resources
 
-- [Documentation](https://oidfed.com/docs) and [v3 migration guide](https://oidfed.com/docs/api/migration-v3)
+- [Documentation](https://oidfed.com/docs) and [v3 migration guide](https://oidfed.com/docs/features/11.9.migration-v3)
 - [Demo federations](https://fed.oidfed.com) and [Explorer](https://explore.oidfed.com)
 - [Learn OpenID Federation](https://learn.oidfed.com)
 - [Security policy](https://github.com/Dahkenangnon/oidfed/blob/main/SECURITY.md) and [Contributing](https://github.com/Dahkenangnon/oidfed/blob/main/CONTRIBUTING.md)

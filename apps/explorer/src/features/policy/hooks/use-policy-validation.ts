@@ -1,3 +1,5 @@
+/** Check simulator policy inputs and report validation warnings. */
+
 import { operators, type PolicyOperatorDefinition } from "@oidfed/core";
 import { useMemo } from "react";
 

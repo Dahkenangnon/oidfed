@@ -1,3 +1,5 @@
+/** Parse CLI entity identifiers and report invalid input. */
+
 import {
 	type EntityId,
 	entityId,

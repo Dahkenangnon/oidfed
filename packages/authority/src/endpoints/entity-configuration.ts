@@ -1,15 +1,13 @@
-import {
-	composeRolePublicationMetadata,
-	federationEntry,
-	federationSigningOptions,
-} from "@oidfed/core";
 /** Authority Entity Configuration payload construction and HTTP publication. */
 
 import {
 	assertEndpointAuthenticationCompanions,
 	buildEntityConfigurationPayload,
+	composeRolePublicationMetadata,
 	DEFAULT_ENTITY_STATEMENT_TTL_SECONDS,
 	errorResponse,
+	federationEntry,
+	federationSigningOptions,
 	JwtTyp,
 	jwtResponse,
 	MediaType,

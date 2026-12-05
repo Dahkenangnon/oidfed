@@ -1,6 +1,7 @@
+/** In-memory collection snapshots and expiring pagination cursors. */
+
 import { z } from "zod";
 import { cloneData } from "../data-copy.js";
-/** In-memory collection snapshots and expiring pagination cursors. */
 
 import { type EntityId, nowSeconds } from "../types.js";
 import type {
@@ -17,6 +18,7 @@ import {
 
 /** Cursor allocation exceeded capacity after expired cursors were removed. */
 export class EntityCollectionCursorCapacityError extends Error {
+	/** The configured upper bound on retained listing cursors. */
 	constructor(readonly maxCursors: number) {
 		super("Collection cursor capacity exhausted");
 		this.name = "EntityCollectionCursorCapacityError";

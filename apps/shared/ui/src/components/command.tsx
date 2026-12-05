@@ -1,3 +1,5 @@
+/** Present searchable commands and groups in a command palette. */
+
 "use client";
 
 import { Dialog as CommandDialogPrimitive } from "@base-ui/react/dialog";

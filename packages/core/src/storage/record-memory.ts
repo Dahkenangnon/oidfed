@@ -1,3 +1,5 @@
+/** Implement in-memory subordinate and event repositories over shared record state. */
+
 import { cloneData } from "../data-copy.js";
 import type { SubordinateEvent } from "../schemas/subordinate-events.js";
 import type { EntityId } from "../types.js";

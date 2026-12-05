@@ -1,3 +1,5 @@
+/** Validate durable payloads by storage record kind. */
+
 import { z } from "zod";
 import { InvalidStorageRecordError } from "./errors.js";
 import {

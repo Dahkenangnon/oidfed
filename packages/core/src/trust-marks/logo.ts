@@ -10,6 +10,7 @@ import { validateFetchUrl } from "../http/fetch-url.js";
 import { parseContentTypeHeader } from "../http.js";
 import type { FederationOptions } from "../types.js";
 
+/** Controls for validating a Trust Mark's logo URI. */
 export interface ValidateTrustMarkLogoOptions extends FederationOptions {}
 
 /**

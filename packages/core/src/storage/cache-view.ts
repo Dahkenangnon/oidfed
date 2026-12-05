@@ -1,3 +1,5 @@
+/** Give an operation its own cache while sharing the host’s other storage repositories. */
+
 import type { CacheStore, FederationStorage } from "./contracts.js";
 
 /** Borrow the host repositories and replace only the cache for this operation. */

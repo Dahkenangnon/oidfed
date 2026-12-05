@@ -1,3 +1,5 @@
+/** Wrap shared form fields in the Base UI form component. */
+
 "use client";
 
 import { Form as FormPrimitive } from "@base-ui/react/form";

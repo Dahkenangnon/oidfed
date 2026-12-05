@@ -1,3 +1,5 @@
+/** Resolve and compare metadata using the selected federation inputs. */
+
 import {
 	applyMetadataPolicy,
 	decodeEntityStatement,

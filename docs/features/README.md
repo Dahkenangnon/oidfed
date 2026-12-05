@@ -1,33 +1,5 @@
 # Feature guides
 
-> A federation can be expressed as an agreement between parties that trust each other.
->
-> [OpenID Federation, Abstract](https://openid.net/specs/openid-federation-1_0.html#abstract)
-
-In OpenID Federation, participants establish trust through signed statements that lead to a configured **Trust Anchor**. After validating that path, an application derives the participant's metadata under the federation's policies. The application then uses that metadata for its protocol interaction.
-
-The academic example in [Appendix A](https://openid.net/specs/openid-federation-1_0.html#appendix-A) follows a researcher signing in through Umeå University's OP to access the LIGO Wiki:
-
-```text
-                       eduGAIN
-                    [Trust Anchor]
-                          |
-              +-----------+-----------+
-              |                       |
-           SWAMID                  InCommon
-        [Intermediate]          [Intermediate]
-              |                       |
-           umu.se                     |
-        [Intermediate]                |
-              |                       |
-          op.umu.se              wiki.ligo.org
-          [Leaf: OP]              [Leaf: RP]
-```
-
-The branches show federation relationships, not browser redirects. Both participants can establish paths to eduGAIN even though their immediate Superiors differ. SWAMID and InCommon can also act as Trust Anchors for their own federations; the diagram shows their intermediate position under eduGAIN.
-
-These guides connect that model to `TrustAnchor`, `Intermediate`, and `Leaf`, and to the OIDC and Wallet role APIs. The [Wallet overview](16.wallet.md) uses a separate driving licence example based on the Wallet specification's architecture. Runnable examples use the reserved addresses listed below.
-
 ## Choose a topic
 
 | Guide | What you can do |
@@ -59,9 +31,37 @@ These guides connect that model to `TrustAnchor`, `Intermediate`, and `Leaf`, an
 | [15. OIDC and OAuth workflows](15.oidc-and-oauth.md) | Connect OIDC/OAuth roles and client registration to federation trust. |
 | [16. Wallet workflows](16.wallet.md) | Establish trust for wallet providers, issuers, and verifiers. |
 
+> A federation can be expressed as an agreement between parties that trust each other.
+>
+> [OpenID Federation, Abstract](https://openid.net/specs/openid-federation-1_0.html#abstract)
+
+In OpenID Federation, participants establish trust through signed statements that lead to a configured **Trust Anchor**. After validating that path, an application derives the participant's metadata under the federation's policies. The application then uses that metadata for its protocol interaction.
+
+The academic example in [Appendix A](https://openid.net/specs/openid-federation-1_0.html#appendix-A) follows a researcher signing in through Umeå University's OP to access the LIGO Wiki:
+
+```text
+                       eduGAIN
+                    [Trust Anchor]
+                          |
+              +-----------+-----------+
+              |                       |
+           SWAMID                  InCommon
+        [Intermediate]          [Intermediate]
+              |                       |
+           umu.se                     |
+        [Intermediate]                |
+              |                       |
+          op.umu.se              wiki.ligo.org
+          [Leaf: OP]              [Leaf: RP]
+```
+
+The branches show federation relationships, not browser redirects. Both participants can establish paths to eduGAIN even though their immediate Superiors differ. SWAMID and InCommon can also act as Trust Anchors for their own federations; the diagram shows their intermediate position under eduGAIN.
+
+These guides connect that model to `TrustAnchor`, `Intermediate`, and `Leaf`, and to the OIDC and Wallet role APIs. The [Wallet overview](16.wallet.md) uses a separate driving licence example based on the Wallet specification's architecture. Runnable examples use the reserved addresses listed below.
+
 ## Shared scenarios
 
-The topic overviews keep the relevant actors in an expandable context section. The academic story follows Federation Appendix A. The driving licence story illustrates the Wallet profile without changing its trust or protocol responsibilities.
+The guides use two examples. The academic federation comes from Federation Appendix A. The driving licence federation illustrates the Wallet profile.
 
 <details>
 <summary>Meet the academic federation from Appendix A</summary>
@@ -79,7 +79,7 @@ The example **Driving Licence Federation** operates a **Trust Anchor**. The **Li
 
 An **Accreditation Authority** owns an example approved-verifier Trust Mark type. A **Verifier Auditor** can issue that mark under its delegation and the anchor's policy. The rental company holds the mark. These organizational roles are separate from Maya and her wallet instance.
 
-This is an illustrative application of [Wallet Draft 05's model](https://openid.net/specs/openid-federation-wallet-1_0-05.html#section-4). The names, accreditation policy, and `.example` addresses describe this documentation's example, not a prescribed licence scheme. [Example identifiers](README.md#example-entity-identifiers) are listed in the index.
+This is an illustrative application of [Wallet Draft 06's model](https://openid.net/specs/openid-federation-wallet-1_0-06.html#section-4). The names, accreditation policy, and `.example` addresses describe this documentation's example, not a prescribed licence scheme. [Example identifiers](README.md#example-entity-identifiers) are listed in the index.
 
 </details>
 
@@ -121,6 +121,6 @@ Inspect `result.ok` before reading `result.value`. Chain validation uses `valid`
 
 Inline code identifies API names, claim names, literal values, and normative keywords such as `MUST` or `SHOULD`. **Bold** highlights example participants and important concepts. Specification references remain next to the behavior they support; code formatting alone does not indicate a verbatim quotation.
 
-The [API reference](../api/README.md) lists public APIs and their contracts.
+The [API reference](https://oidfed.com/docs/api) lists public APIs and their contracts.
 
 [Next: 1. Federation participants](1.federation-participants.md)

@@ -1,3 +1,5 @@
+/** Display the decoded JWT headers for statements in a Trust Chain. */
+
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@oidfed/ui";
 import { CodeBlock } from "@/components/shared/code-block";
 

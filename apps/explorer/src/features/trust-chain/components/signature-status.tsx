@@ -1,3 +1,5 @@
+/** Display signature verification status for chain evidence. */
+
 import { Badge } from "@oidfed/ui";
 import { ValidationBadge } from "@/components/shared/validation-badge";
 

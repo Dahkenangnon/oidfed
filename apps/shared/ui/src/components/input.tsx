@@ -1,3 +1,5 @@
+/** Render the shared single-line text input. */
+
 "use client";
 
 import { Input as InputPrimitive } from "@base-ui/react/input";

@@ -1,14 +1,18 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, posix, relative, resolve, sep } from "node:path";
 import GithubSlugger from "github-slugger";
-import MarkdownIt from "markdown-it";
+import MarkdownIt, { type Token } from "markdown-it";
+import type { DecorationItem } from "shiki/core";
 import { highlightCode } from "./highlight.server";
 import { DOCS, REPOSITORY } from "./links";
 
 const docsRoot = resolve("../../docs");
 
 function pathFor(source: string) {
-	const page = source.replace(/(^|\/)README\.md$/, "").replace(/\.(md|ts)$/, "");
+	const virtual = source.replace(/^\.api-reference\/(?:@oidfed\/)?/, "api/").replace(
+		/^(api\/[^/]+)\/(?!README\.md$)(.+)/, "$1/reference/$2",
+	);
+	const page = virtual.replace(/(^|\/)README\.md$/, "").replace(/\.(md|ts)$/, "");
 	return page ? `${DOCS}/${page.replace(/\/$/, "")}` : DOCS;
 }
 
@@ -18,6 +22,7 @@ export const documentation = new Map(
 		.filter((entry) => entry.isFile() && /\.(md|ts)$/.test(entry.name))
 		.map((entry) => relative(docsRoot, join(entry.parentPath, entry.name)).split(sep).join("/"))
 		.sort()
+		.filter((source) => !source.startsWith("api/"))
 		.map((source) => [pathFor(source), source]),
 );
 export const prerenderedPages = [
@@ -34,6 +39,53 @@ const markdown = new MarkdownIt({
 	highlight: (code, language) => highlightCode(code, language),
 });
 const escape = markdown.utils.escapeHtml;
+
+/** Highlight a complete TypeDoc declaration while keeping each referenced type navigable. */
+markdown.renderer.rules.api_signature = (tokens, index) => {
+	let code = "";
+	let linkStart = 0;
+	let href = "";
+	const links: DecorationItem[] = [];
+	for (const child of tokens[index]?.children ?? []) {
+		if (child.type === "link_open") {
+			linkStart = code.length;
+			href = String(child.attrGet("href") ?? "");
+		} else if (child.type === "link_close") {
+			if (href && code.length > linkStart) {
+				links.push({
+					start: linkStart,
+					end: code.length,
+					tagName: "a",
+					properties: { href },
+					alwaysWrap: true,
+				});
+			}
+		} else {
+			code += child.content;
+		}
+	}
+	return highlightCode(code, "typescript", "TypeScript declaration", links) + "\n";
+};
+
+// TypeDoc emits quoted declarations with a bold name, optional modifiers, or an index signature.
+const declarationStart = /^(?:(?:`[^`]+` )*\*\*.+?\*\*(?:\(|:| = |\\<)|\\\[)/;
+
+function markApiSignatures(tokens: Token[]) {
+	for (let i = 0; i < tokens.length; i++) {
+		const inline = tokens[i + 2];
+		if (
+			tokens[i]?.type === "blockquote_open" &&
+			tokens[i + 1]?.type === "paragraph_open" &&
+			inline?.type === "inline" &&
+			declarationStart.test(inline.content) &&
+			tokens[i + 3]?.type === "paragraph_close" &&
+			tokens[i + 4]?.type === "blockquote_close"
+		) {
+			inline.type = "api_signature";
+			tokens.splice(i, 5, inline);
+		}
+	}
+}
 
 const renderFence = markdown.renderer.rules.fence;
 markdown.renderer.rules.fence = (...args) => {
@@ -78,12 +130,13 @@ function featureGuideTopics() {
 export const guideCatalog = featureGuideTopics();
 
 export const packagePages = [...documentation].flatMap(([path, source]) =>
-	/^api\/[^/]+\/(?!README\.md$)[^/]+\.md$/.test(source)
+	/^\.api-reference\/@oidfed\/[^/]+(?:\/(?:web|jose))?\/README\.md$/.test(source)
 		? [{ path, label: navigationTitle(source) }]
 		: [],
 );
 
 function resolveLink(href: string, source: string) {
+	if (href.startsWith("https://oidfed.com/docs/")) return href.slice("https://oidfed.com".length);
 	if (!href || href.startsWith("#") || /^[a-z][a-z0-9+.-]*:/i.test(href) || href.startsWith("//")) {
 		return href;
 	}
@@ -109,7 +162,14 @@ export function renderDocumentation(path: string) {
 	const source = documentation.get(path);
 	if (!source) return undefined;
 
-	return renderMarkdown(source, readFileSync(join(docsRoot, source), "utf8"));
+	const contents = readFileSync(join(docsRoot, source), "utf8");
+	const page = renderMarkdown(source, contents);
+	if (source.startsWith(".api-reference/")) {
+		// Only the page's first source identifies its declaration. Later sources may be inherited.
+		const location = contents.match(/^Defined in: (.+)$/m)?.[1];
+		return { ...page, edit: location?.match(/^\[.*?\]\((https:\/\/github\.com\/[^)]+)\)$/)?.[1] };
+	}
+	return page;
 }
 
 /** Parse a page and assign the same heading IDs for rendering and link checks. */
@@ -164,6 +224,7 @@ export function renderMarkdown(source: string, contents: string) {
 		}
 	}
 
+	if (source.startsWith(".api-reference/")) markApiSignatures(tokens);
 	return {
 		title: headings.findLast(({ level }) => level === 1)?.label ?? "Documentation",
 		description:

@@ -1,5 +1,3 @@
-import { isProtocolSignerPublished, withMetadataJwkUse } from "@oidfed/core";
-import type { KeyringEntry } from "@oidfed/crypto";
 /** Wallet participant trust, supplied evidence, protocol keys, and shared operation limits. */
 
 import {
@@ -13,6 +11,7 @@ import {
 	FederationErrorCode,
 	type FederationOptions,
 	InternalErrorCode,
+	isProtocolSignerPublished,
 	type JWKSet,
 	JWKSetSchema,
 	MemoryFederationStorage,
@@ -29,13 +28,21 @@ import {
 	type TrustAnchorSet,
 	type ValidatedTrustChain,
 	validateTrustChain,
+	withMetadataJwkUse,
 } from "@oidfed/core";
+import type { KeyringEntry } from "@oidfed/crypto";
 import {
 	credentialIssuerMetadataFor,
 	effectiveRoleSchemas,
 	type WalletRoleType,
 } from "./metadata.js";
 
+/**
+ * Shared federation, supplied-evidence, and offline settings for wallet operations. Static discovery
+ * and verification receive an explicit anchor argument; instance methods resolve anchor defaults
+ * separately. Wallet operations share a fetch budget across discovery, candidate validation, AS
+ * discovery, and protocol-key retrieval. A supplied chain remains untrusted until validation succeeds.
+ */
 export interface WalletTrustOptions extends FederationOptions {
 	/** Local anchor configuration for signed-object creation and role defaults. */
 	readonly trustAnchors?: TrustAnchorSet;
@@ -48,6 +55,11 @@ export interface WalletTrustOptions extends FederationOptions {
 	readonly trustMarkIssuerKeys?: ReadonlyMap<string, JWKSet>;
 }
 
+/**
+ * Validated participant identifier, effective role metadata, and its supporting chain. readonly
+ * declarations constrain assignments in TypeScript; they do not freeze the returned nested metadata or
+ * chain. A declared object of this type is not proof that validation ran.
+ */
 export interface TrustedWalletEntity {
 	readonly entityId: string;
 	readonly metadata: Readonly<Record<string, unknown>>;
@@ -86,17 +98,31 @@ export function operationOptions<T extends WalletTrustOptions>(options: T): Resu
 			return client(input, init);
 		},
 	};
-	operationStates.set(scoped.httpClient, operation.value.exhausted);
+	operationStates.set(scoped.httpClient, {
+		exhausted: operation.value.exhausted,
+		explicitTransport: typeof options.httpClient === "function",
+	});
 	return ok(scoped);
 }
 
 // Options are copied for nested discoveries; the shared transport retains its budget identity.
-const operationStates = new WeakMap<object, () => boolean>();
+const operationStates = new WeakMap<
+	object,
+	{ exhausted: () => boolean; explicitTransport: boolean }
+>();
+
+/** The budget wrapper also exists when discovery defaults to fetch. Status retrieval needs host policy. */
+export function hasExplicitTransport(options: WalletTrustOptions): boolean {
+	return (
+		!!options.httpClient && (operationStates.get(options.httpClient)?.explicitTransport ?? true)
+	);
+}
+
 /** Partial discovery must never turn a shared resource limit into success. */
 export function operationExhausted(options: WalletTrustOptions): boolean {
 	return (
 		options.signal?.aborted === true ||
-		(options.httpClient ? (operationStates.get(options.httpClient)?.() ?? false) : false)
+		(options.httpClient ? (operationStates.get(options.httpClient)?.exhausted() ?? false) : false)
 	);
 }
 
@@ -108,7 +134,29 @@ interface ChainCandidate {
 interface ChainCandidates {
 	readonly chains: readonly ChainCandidate[];
 	readonly incomplete: boolean;
-	readonly source: "supplied" | "hint" | "discovery";
+	readonly source: "supplied" | "hint" | "embedded" | "discovery";
+}
+
+/** Internal policy for evidence carried by the artifact being verified. */
+type EmbeddedChainPolicy = "hint" | "required-when-present";
+
+interface EmbeddedChainEvidence {
+	readonly chain?: readonly string[] | undefined;
+	readonly policy?: EmbeddedChainPolicy | undefined;
+}
+
+function chainLimitFailure(chain: readonly string[], options: WalletTrustOptions) {
+	const maxLength = options.maxChainLength ?? DEFAULT_MAX_CHAIN_LENGTH;
+	if (!Number.isSafeInteger(maxLength) || maxLength <= 0 || chain.length > maxLength)
+		return "Invalid or exceeded maxChainLength";
+	if (
+		!chain.length ||
+		chain.length > (options.maxChainDepth ?? 8) + 2 ||
+		chain.reduce((total, jwt) => total + jwt.length, 0) >
+			(options.maxResponseBytes ?? DEFAULT_MAX_RESPONSE_BYTES)
+	)
+		return "chain exceeds configured limits";
+	return undefined;
 }
 
 /** Collect supplied or discovered target chains without treating them as validated evidence. */
@@ -126,18 +174,11 @@ export async function candidates(
 	if (options.signal?.aborted) return failure("Operation cancelled");
 	const supplied = options.trustChain ?? options.entityChains?.get(id);
 	if (supplied) {
-		const maxLength = options.maxChainLength ?? DEFAULT_MAX_CHAIN_LENGTH;
-		if (!Number.isSafeInteger(maxLength) || maxLength <= 0 || supplied.length > maxLength)
-			return failure("Invalid or exceeded maxChainLength");
-		const bytes = supplied.reduce((total, jwt) => total + jwt.length, 0);
-		if (
-			!supplied.length ||
-			supplied.length > (options.maxChainDepth ?? 8) + 2 ||
-			bytes > (options.maxResponseBytes ?? DEFAULT_MAX_RESPONSE_BYTES)
-		)
-			return failure("Supplied chain exceeds configured limits");
+		const limit = chainLimitFailure(supplied, options);
+		if (limit)
+			return failure(limit === "chain exceeds configured limits" ? `Supplied ${limit}` : limit);
 		return ok({
-			chains: [{ statements: supplied, entityConfigurations: options.entityConfigurations }],
+			chains: [{ statements: [...supplied], entityConfigurations: options.entityConfigurations }],
 			incomplete: false,
 			source: "supplied",
 		});
@@ -187,7 +228,7 @@ export function roleMetadata(
 	if (chain.entityId !== id)
 		return failure("Trust chain subject does not match the requested entity");
 	if (type === "openid_credential_issuer") {
-		// Wallet §6.2.1 binds each supplied declaration, not just the final policy output.
+		// Wallet §6.3.1 binds each supplied declaration, not just the final policy output.
 		// Resolver assessments authenticate these statements through the resolver response.
 		for (const statement of chain.statements ?? chain.discovery?.trustChain.statements ?? []) {
 			const decoded =
@@ -222,29 +263,26 @@ export function roleMetadata(
 }
 
 /**
- * Wallet §9 defines embedded chains as hints. Explicit caller evidence stays
- * authoritative; an unusable hint can be replaced through bounded online discovery.
- * Discovery starts only after the consumer has tried the hinted chain.
+ * Malformed or oversized embedded input fails before discovery. For an admissible hint,
+ * prefer caller evidence and try discovery if the hint cannot establish trust.
+ * Wallet draft 06 §8.4 requires checking a present chain. Strict mode uses that
+ * evidence exclusively when present. The offline option controls network access.
  */
 async function* candidateAttempts(
 	id: string,
 	anchors: TrustAnchorSet,
 	options: WalletTrustOptions,
-	headerChain?: readonly string[],
+	{ chain: headerChain, policy: embeddedChainPolicy = "hint" }: EmbeddedChainEvidence = {},
 ): AsyncGenerator<Result<ChainCandidates>> {
 	if (headerChain !== undefined) {
-		const maxLength = options.maxChainLength ?? DEFAULT_MAX_CHAIN_LENGTH;
-		if (!Number.isSafeInteger(maxLength) || maxLength <= 0 || headerChain.length > maxLength) {
-			yield failure("Invalid or exceeded maxChainLength");
+		const limit = chainLimitFailure(headerChain, options);
+		if (limit) {
+			yield failure(limit === "chain exceeds configured limits" ? `Embedded ${limit}` : limit);
 			return;
 		}
-		if (
-			!headerChain.length ||
-			headerChain.length > (options.maxChainDepth ?? 8) + 2 ||
-			headerChain.reduce((total, jwt) => total + jwt.length, 0) >
-				(options.maxResponseBytes ?? DEFAULT_MAX_RESPONSE_BYTES)
-		) {
-			yield failure("Embedded chain exceeds configured limits");
+		if (embeddedChainPolicy === "required-when-present") {
+			const embedded = await candidates(id, anchors, { ...options, trustChain: headerChain });
+			yield embedded.ok ? ok({ ...embedded.value, source: "embedded" }) : embedded;
 			return;
 		}
 	}
@@ -261,20 +299,39 @@ async function* candidateAttempts(
 	yield await candidates(id, anchors, options);
 }
 
-/** Validate and select participant trust with effective wallet-role metadata. */
-export async function trustedEntity(
+/** A terminal failure applies to the signed request regardless of which path is tried. */
+export type PathResult<T> = Result<T> & { readonly terminal?: true };
+
+interface WalletPathEvidence extends EmbeddedChainEvidence {
+	readonly accept?: (entity: TrustedWalletEntity) => PathResult<true> | Promise<PathResult<true>>;
+}
+
+interface TrustedPath {
+	readonly entity: TrustedWalletEntity;
+	readonly statements: readonly string[];
+}
+
+/**
+ * Yield trusted paths with effective wallet-role metadata. In online hint mode,
+ * asking for another path after a successful hint can start discovery.
+ */
+async function* trustedPaths(
 	type: WalletRoleType,
 	id: string,
 	anchors: TrustAnchorSet,
 	options: WalletTrustOptions,
-	headerChain?: readonly string[],
-): Promise<Result<TrustedWalletEntity>> {
+	evidence?: WalletPathEvidence,
+): AsyncGenerator<PathResult<TrustedPath>> {
 	safeLogger(options?.logger)?.debug("Validating wallet federation trusted entity evidence");
 
+	let yielded = false;
 	let last = "No valid wallet trust chain";
-	for await (const paths of candidateAttempts(id, anchors, options, headerChain)) {
-		if (!paths.ok) return paths;
-		const eligible: TrustedWalletEntity[] = [];
+	for await (const paths of candidateAttempts(id, anchors, options, evidence)) {
+		if (!paths.ok) {
+			yield paths;
+			return;
+		}
+		const eligible: TrustedPath[] = [];
 		for (const path of paths.value.chains) {
 			const checked = await validateTrustChain(path.statements, anchors, {
 				...options,
@@ -290,27 +347,95 @@ export async function trustedEntity(
 				last = metadata.error.description;
 				continue;
 			}
-			if (operationExhausted(options))
-				return failure("Wallet operation cancelled or exhausted its fetch budget");
-			safeLogger(options?.logger)?.info("Wallet entity trust validation completed");
+			if (operationExhausted(options)) {
+				yield failure("Wallet operation cancelled or exhausted its fetch budget");
+				return;
+			}
 			const entity = { entityId: id, metadata: metadata.value, trustChain: checked.chain };
-			if (!options.chainSelection) return ok(entity);
-			eligible.push(entity);
+			const accepted = evidence?.accept && (await evidence.accept(entity));
+			if (operationExhausted(options)) {
+				yield failure("Wallet operation cancelled or exhausted its fetch budget");
+				return;
+			}
+			if (accepted && !accepted.ok) {
+				if (accepted.terminal) {
+					yield accepted;
+					return;
+				}
+				last = accepted.error.description;
+				continue;
+			}
+			if (checked.chain.expiresAt <= nowSeconds(options.clock)) {
+				last = "Wallet trust chain expired during validation";
+				continue;
+			}
+			safeLogger(options?.logger)?.info("Wallet entity trust validation completed");
+			const trusted = { entity, statements: path.statements };
+			if (options.chainSelection) eligible.push(trusted);
+			else {
+				yielded = true;
+				yield ok(trusted);
+			}
 		}
-		if (operationExhausted(options))
-			return failure("Wallet operation cancelled or exhausted its fetch budget");
-		if (eligible.length) {
+		if (operationExhausted(options)) {
+			yield failure("Wallet operation cancelled or exhausted its fetch budget");
+			return;
+		}
+		const now = nowSeconds(options.clock);
+		const current = eligible.filter(({ entity }) => entity.trustChain.expiresAt > now);
+		if (eligible.length && !current.length) last = "Wallet trust chains expired before selection";
+		if (current.length) {
 			const selected = selectTrustChain(
-				eligible.map((entity) => entity.trustChain),
+				current.map(({ entity }) => entity.trustChain),
 				options,
 			);
-			if (!selected.ok) return selected;
-			const chosen = eligible.find((entity) => entity.trustChain === selected.value);
-			return chosen ? ok(chosen) : failure("Selected wallet chain is unavailable");
+			if (!selected.ok) {
+				yield selected;
+				return;
+			}
+			const chosen = current.find(({ entity }) => entity.trustChain === selected.value);
+			yield chosen ? ok(chosen) : failure("Selected wallet chain is unavailable");
+			return;
 		}
 	}
-	safeLogger(options?.logger)?.warn("Wallet entity trust validation rejected");
-	return err({ code: InternalErrorCode.TrustChainInvalid, description: last });
+	if (!yielded) {
+		safeLogger(options?.logger)?.warn("Wallet entity trust validation rejected");
+		yield err({ code: InternalErrorCode.TrustChainInvalid, description: last });
+	}
+}
+
+export async function* trustedEntities(
+	type: WalletRoleType,
+	id: string,
+	anchors: TrustAnchorSet,
+	options: WalletTrustOptions,
+	evidence?: WalletPathEvidence,
+): AsyncGenerator<Result<TrustedWalletEntity>> {
+	for await (const path of trustedPaths(type, id, anchors, options, evidence))
+		yield path.ok ? ok(path.value.entity) : path;
+}
+
+export async function trustedPath(
+	type: WalletRoleType,
+	id: string,
+	anchors: TrustAnchorSet,
+	options: WalletTrustOptions,
+	evidence?: WalletPathEvidence,
+): Promise<PathResult<TrustedPath>> {
+	for await (const candidate of trustedPaths(type, id, anchors, options, evidence))
+		return candidate;
+	return failure("No valid wallet trust chain");
+}
+
+export async function trustedEntity(
+	type: WalletRoleType,
+	id: string,
+	anchors: TrustAnchorSet,
+	options: WalletTrustOptions,
+	evidence?: WalletPathEvidence,
+): Promise<Result<TrustedWalletEntity>> {
+	const path = await trustedPath(type, id, anchors, options, evidence);
+	return path.ok ? ok(path.value.entity) : path;
 }
 
 /** Prepare all eligible verifier chains, retaining deferred contextual metadata for completion. */
@@ -318,7 +443,7 @@ export async function prepareVerifierCandidates(
 	id: string,
 	anchors: TrustAnchorSet,
 	options: WalletTrustOptions,
-	headerChain?: readonly string[],
+	evidence?: EmbeddedChainEvidence,
 ): Promise<
 	Result<{
 		readonly chains: readonly PreparedTrustChain[];
@@ -328,7 +453,7 @@ export async function prepareVerifierCandidates(
 	safeLogger(options?.logger)?.debug("Preparing Credential Verifier Trust Chain validation");
 
 	let last = "No valid verifier chain";
-	for await (const paths of candidateAttempts(id, anchors, options, headerChain)) {
+	for await (const paths of candidateAttempts(id, anchors, options, evidence)) {
 		if (!paths.ok) return paths;
 		const eligible: PreparedTrustChain[] = [];
 		for (const path of paths.value.chains) {
@@ -342,7 +467,7 @@ export async function prepareVerifierCandidates(
 				last = checked.error.description;
 				continue;
 			}
-			const metadata = roleMetadata("openid_credential_verifier", id, checked.value);
+			const metadata = roleMetadata("openid_credential_verifier", id, checked.value, options);
 			if (metadata.ok) {
 				eligible.push(checked.value);
 			} else last = metadata.error.description;
@@ -362,7 +487,7 @@ export async function prepareVerifier(
 	options: WalletTrustOptions,
 	headerChain?: readonly string[],
 ): Promise<Result<PreparedTrustChain>> {
-	const candidates = await prepareVerifierCandidates(id, anchors, options, headerChain);
+	const candidates = await prepareVerifierCandidates(id, anchors, options, { chain: headerChain });
 	if (!candidates.ok) return candidates;
 	const first = candidates.value.chains[0];
 	return first ? ok(first) : failure("No verifier chain available");
@@ -397,12 +522,26 @@ export async function protocolKeys(
 	if (!resolved.ok) return resolved;
 	const keys = { keys: resolved.value.keys };
 	if (keys.keys.length === 0) return failure("Verification requires usable protocol keys");
-	// Wallet Federation §6.3.1 requires unique identifiers for verifier keys,
+	// Wallet Federation §6.4.1 requires unique identifiers for verifier keys,
 	// including keys obtained through the shared protocol-key resolver.
 	if (type === "openid_credential_verifier" && !JWKSetSchema.safeParse(keys).success) {
 		return failure("Credential Verifier keys must have unique, nonempty kid values");
 	}
 	return ok(keys);
+}
+
+/** Federation Entity Keys require explicit authorization for attestation signing. */
+export type ProviderKeySource = "protocol" | "federation";
+export async function providerSigningKeys(
+	trustChain: ValidatedTrustChain,
+	options: WalletTrustOptions,
+	source: ProviderKeySource = "protocol",
+): Promise<Result<JWKSet>> {
+	if (source === "protocol") return protocolKeys({ trustChain }, "openid_wallet_provider", options);
+	const jwks = trustChain.statements[0]?.payload.jwks;
+	return source === "federation" && jwks
+		? ok(jwks)
+		: failure("Invalid Wallet Provider signing key source");
 }
 
 /** Bind an outbound signer to the same effective protocol keys as the receiving role. */

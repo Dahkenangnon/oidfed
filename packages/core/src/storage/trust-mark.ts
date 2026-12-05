@@ -4,6 +4,7 @@ import type { z } from "zod";
 import type { EntityId } from "../types.js";
 import type { TrustMarkRecordSchema } from "./record-schemas.js";
 
+/** Selectors and paging settings for reading an issuer's stored marks. */
 export interface TrustMarkListOptions {
 	readonly subject?: EntityId;
 	/** Subject of the first unreturned record; inclusive. */
@@ -11,6 +12,7 @@ export interface TrustMarkListOptions {
 	readonly limit: number;
 }
 
+/** One page of stored Trust Mark records and its continuation information. */
 export interface TrustMarkListPage {
 	readonly items: TrustMarkRecord[];
 	readonly nextCursor?: EntityId;

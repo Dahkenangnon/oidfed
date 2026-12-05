@@ -1,3 +1,5 @@
+/** Present an entity’s configuration, keys, metadata and Trust Marks for inspection. */
+
 import {
 	Badge,
 	Button,

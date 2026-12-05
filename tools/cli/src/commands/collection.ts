@@ -1,3 +1,5 @@
+/** Query informational entity collection data; validate selected entities separately. */
+
 import {
 	type EntityCollectionRequestParams,
 	err,

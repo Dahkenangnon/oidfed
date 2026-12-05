@@ -1,3 +1,5 @@
+/** Collect inputs for comparing resolved federation metadata. */
+
 import { Button, Input, Label } from "@oidfed/ui";
 import { Search, X } from "lucide-react";
 import { useCallback } from "react";

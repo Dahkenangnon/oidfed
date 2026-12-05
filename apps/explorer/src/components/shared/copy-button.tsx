@@ -1,3 +1,5 @@
+/** Copy a supplied value to the clipboard and show copy feedback. */
+
 import { Button, Tooltip, TooltipPopup, TooltipTrigger } from "@oidfed/ui";
 import { Check, Copy } from "lucide-react";
 import { useCallback, useState } from "react";

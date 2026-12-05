@@ -1,5 +1,6 @@
-import { assertEcPublicPoint, assertPublicJwk, DEFAULT_JWS_REGISTRY } from "@oidfed/crypto";
 /** Validation and preparation of public verification-key material. */
+
+import { assertEcPublicPoint, assertPublicJwk, DEFAULT_JWS_REGISTRY } from "@oidfed/crypto";
 
 import { FederationErrorCode } from "../constants.js";
 import { err, type FederationError, federationError, ok, type Result } from "../errors.js";

@@ -1,3 +1,5 @@
+/** Request signed Resolve responses and verify them against the expected resolver and subject. */
+
 import { type EntityTypeIdentifier, InternalErrorCode, JwtTyp, MediaType } from "../constants.js";
 import { fetchFederationEndpoint } from "../endpoint-client.js";
 import {
@@ -18,6 +20,7 @@ import {
 	validateExpectedIssuer,
 } from "./verify-issuer.js";
 
+/** Expected resolver, subject, audience, and time settings for a Resolve response. */
 export interface VerifyResolveResponseOptions extends VerifyOptions {
 	expectedSubject: string;
 	/** Requesting party's Entity Identifier; required to accept a response containing aud. */

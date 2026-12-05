@@ -1,3 +1,5 @@
+/** Group an inspected entity’s metadata by entity type. */
+
 import {
 	Badge,
 	Card,

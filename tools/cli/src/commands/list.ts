@@ -1,3 +1,5 @@
+/** List subordinate entities of an authority. */
+
 import {
 	fetchListSubordinates,
 	type HttpClient,

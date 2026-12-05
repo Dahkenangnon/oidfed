@@ -1,6 +1,3 @@
-import { fetchStoredSubordinate, listStoredSubordinates } from "@oidfed/core";
-import { type KeyringEntry, utf8Encode } from "@oidfed/crypto";
-
 /**
  * HTTP handler for the Extended Subordinate Listing endpoint
  * (`federation_extended_list_endpoint`). Returns an ordered, paginated JSON
@@ -17,7 +14,9 @@ import {
 	ExtendedListQuerySchema,
 	errorResponse,
 	FederationErrorCode,
+	fetchStoredSubordinate,
 	jsonResponse,
+	listStoredSubordinates,
 	nowSeconds,
 	parseQueryParams,
 	requireMethod,
@@ -26,6 +25,7 @@ import {
 	setOwn,
 	waitForOperation,
 } from "@oidfed/core";
+import { type KeyringEntry, utf8Encode } from "@oidfed/crypto";
 import type { HandlerContext } from "./context.js";
 import { extractClaims, requestsSubordinatePublication } from "./extended-list-claims.js";
 import {

@@ -1,3 +1,5 @@
+/** Load an authority’s subordinate list and run batch health checks on its members. */
+
 import { decodeEntityStatement, fetchEntityConfiguration, validateEntityId } from "@oidfed/core";
 import { Button, Input } from "@oidfed/ui";
 import { AlertTriangle, RefreshCw, Search, X } from "lucide-react";

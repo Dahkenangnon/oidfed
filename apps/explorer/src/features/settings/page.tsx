@@ -1,3 +1,5 @@
+/** Manage Explorer settings and review imported configuration. */
+
 import {
 	Alert,
 	AlertDescription,

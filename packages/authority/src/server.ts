@@ -1,20 +1,3 @@
-import {
-	assertStorageCapabilities,
-	type BoundFederationOptions,
-	bindFederationOptions,
-	cloneData,
-	composeRolePublicationMetadata,
-	describeStorageRequirements,
-	federationEntry,
-	fetchStoredSubordinate,
-	listStoredSubordinates,
-	type PrimeAnonymousResolveInput,
-	type StorageCapability,
-	type StorageFeature,
-	snapshotCryptoContext,
-	validateCryptoContext,
-} from "@oidfed/core";
-
 /** Authority hosts composing federation handlers, role metadata, signing keys, and storage. */
 
 import type {
@@ -29,13 +12,20 @@ import {
 	assertEndpointAuthenticationCompanions,
 	assertMetadataValuesNotNull,
 	assertPositiveTtlSeconds,
+	assertStorageCapabilities,
 	assessEntity,
+	type BoundFederationOptions,
+	bindFederationOptions,
 	buildExtendedListRequestParameters,
 	COLLECTION_UNORDERED_PARAMETERS,
 	type CryptoContext,
+	cloneData,
 	composeEntityMetadata,
+	composeRolePublicationMetadata,
+	createFederationRequest,
 	createHistoricalKeysHandler,
 	decodeEntityStatement,
+	describeStorageRequirements,
 	discoverEntity,
 	discoverEntityFromChain,
 	ENDPOINT_OPERATION_PARAMETERS,
@@ -60,21 +50,28 @@ import {
 	FederationErrorCode,
 	type FederationOptions,
 	type FetchAndAttachTrustMarkOptions,
+	federationEntry,
 	federationError,
+	fetchStoredSubordinate,
 	isOk,
 	isValidEntityId,
 	LIST_UNORDERED_PARAMETERS,
+	listStoredSubordinates,
 	ok,
+	type PrimeAnonymousResolveInput,
 	prepareEndpointParameters,
 	prepareEntityStatementExtensions,
 	RESOLVE_UNORDERED_PARAMETERS,
 	type RemoveTrustMarkSelector,
 	type Result,
 	SECURITY_HEADERS,
+	type StorageCapability,
+	type StorageFeature,
 	type SubordinateEvent,
 	safeLogger,
 	signHistoricalKeysResponse,
 	signTrustMarkDelegation,
+	snapshotCryptoContext,
 	type TrustAnchorSet,
 	type TrustMarkDelegationIssuanceOptions,
 	type TrustMarkExactWithdrawalOptions,
@@ -85,6 +82,7 @@ import {
 	type TrustMarkRecord,
 	type TrustMarkRef,
 	type TrustMarkStatusResponsePayload,
+	validateCryptoContext,
 } from "@oidfed/core";
 import { createAuthenticatedHandler } from "./endpoints/client-auth.js";
 import type { AuthorityClientKeyProvider, HandlerContext } from "./endpoints/context.js";
@@ -145,11 +143,20 @@ function assertTrustAnchorHintsConfig(config: AuthorityConfig, isTrustAnchor: bo
 	}
 }
 
+/**
+ * Configuration for a `TrustAnchor`. `metadata.federation_entity` must advertise Fetch and Listing
+ * endpoints. A Trust Anchor can publish both Superior hints and Trust Mark policy maps.
+ */
 export interface AuthorityConfig extends EntityStatementExtensions {
+	/** Default issuance settings for Trust Marks managed by this authority. */
 	trustMarkDefaults?: TrustMarkIssuerConfig["trustMarkDefaults"];
+	/** Configure the authority’s Trust Mark status checks. */
 	trustMarkStatusPolicy?: TrustMarkIssuerConfig["trustMarkStatusPolicy"];
+	/** Extensions accepted when processing Trust Mark requests. */
 	trustMarkRequestExtensions?: TrustMarkIssuerConfig["trustMarkRequestExtensions"];
+	/** Configure authentication for incoming federation endpoint requests. */
 	endpointAuthentication?: EndpointAuthentication;
+	/** Enable managed Trust Mark issuance using the host storage. */
 	trustMarkIssuer?: Omit<TrustMarkIssuerConfig, "storage">;
 	/**
 	 * Require authentication for fresh HTTP Resolve discovery (default: true).
@@ -217,6 +224,7 @@ export interface AuthorityConfig extends EntityStatementExtensions {
 /** An Intermediate has at least one Superior and publishes its own delegation JWTs when configured. */
 export interface IntermediateConfig
 	extends Omit<AuthorityConfig, "authorityHints" | "trustMarkIssuers" | "trustMarkOwners"> {
+	/** Identify at least one immediate Superior for this Intermediate. */
 	authorityHints: readonly [EntityId | string, ...(EntityId | string)[]];
 	trustMarkIssuers?: never;
 	trustMarkOwners?: never;
@@ -692,16 +700,17 @@ function createAuthorityServerWithIdentity(
 		// Ignore caller-supplied identity headers; verified caller context is carried separately.
 		const headers = new Headers(request.headers);
 		headers.delete("X-Authenticated-Entity");
-		const init: RequestInit = {
-			method: request.method,
-			signal: request.signal,
-			headers,
-			body: request.body,
-		};
-		if (request.body) {
-			(init as Record<string, unknown>).duplex = "half";
-		}
-		const sanitizedRequest = new Request(request.url, init);
+		// Forward the stream directly so cancellation reaches its producer. A runtime
+		// without request streams inherits the factory's bounded body instead.
+		const sanitizedRequest = request.body
+			? new Request(request.url, {
+					method: request.method,
+					signal: request.signal,
+					headers,
+					body: request.body,
+					duplex: "half",
+				} as RequestInit)
+			: createFederationRequest(request, { headers, signal: request.signal });
 
 		const url = new URL(sanitizedRequest.url);
 		const pathname = url.pathname;
@@ -829,11 +838,14 @@ function createAuthorityServerWithIdentity(
 		async getTrustMarkStatus(trustMark: string): Promise<TrustMarkStatusResponsePayload> {
 			safeLogger(config.options?.logger)?.debug("Starting get trust mark status");
 
-			const req = new Request(new URL(FederationEndpoint.TrustMarkStatus, entityId).toString(), {
-				method: "POST",
-				headers: { "Content-Type": "application/x-www-form-urlencoded" },
-				body: `trust_mark=${encodeURIComponent(trustMark)}`,
-			});
+			const req = createFederationRequest(
+				new URL(FederationEndpoint.TrustMarkStatus, entityId).toString(),
+				{
+					method: "POST",
+					headers: { "Content-Type": "application/x-www-form-urlencoded" },
+					body: `trust_mark=${encodeURIComponent(trustMark)}`,
+				},
+			);
 			const res = await trustMarkStatusHandler(req);
 			if (res.status !== 200) {
 				const body = (await res.json()) as { error: string; error_description?: string };
@@ -1241,6 +1253,10 @@ abstract class AuthorityHost {
 		return this.server.collection;
 	}
 
+	/**
+	 * The exact configured Entity Identifier used in Entity Configurations, role context, and hosted
+	 * services. The authority removes a trailing slash when constructing the well-known URL.
+	 */
 	public readonly entityId: EntityId;
 	private readonly routes: Map<string, (request: Request) => Promise<Response>>;
 	protected readonly server: AuthorityServer;

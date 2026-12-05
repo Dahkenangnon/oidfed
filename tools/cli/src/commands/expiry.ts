@@ -1,3 +1,5 @@
+/** Show expiration details for a JWT or entity trust chain. */
+
 import {
 	calculateChainExpiration,
 	decodeEntityStatement,

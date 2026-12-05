@@ -1,3 +1,5 @@
+/** Display federation trust evidence for a Trust Mark issuer. */
+
 import { Badge, Card, CardContent, CardHeader, CardTitle } from "@oidfed/ui";
 import { ShieldCheck, ShieldX } from "lucide-react";
 import { EntityLink } from "@/components/shared/entity-link";

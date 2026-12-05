@@ -2,6 +2,11 @@
 
 import type { FederationError, Result, ValidatedTrustChain } from "@oidfed/core";
 
+/**
+ * Use `clientMetadataType` to select the client block in the metadata map. `peerResolvedOpMetadata` is
+ * present when processing supplied and validated peer evidence. The signal identifies the operation’s
+ * cancellation context.
+ */
 export interface RegistrationProtocolAdapterContext {
 	readonly flow: "explicit" | "automatic" | "par";
 	readonly clientMetadataType: "openid_relying_party" | "oauth_client";

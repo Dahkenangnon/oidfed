@@ -1,3 +1,5 @@
+/** Decode JWT components and extract federation metadata for display. */
+
 /**
  * Decode a single base64url-encoded JWT part (header or payload) into a parsed object.
  * Returns `null` if decoding or JSON parsing fails.

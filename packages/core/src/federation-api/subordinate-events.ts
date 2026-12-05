@@ -14,6 +14,7 @@ import {
 } from "../schemas/subordinate-events.js";
 import { type EntityId, type FederationOptions, isValidEntityId } from "../types.js";
 
+/** Expected authority, subject, and time checks for subordinate history. */
 export interface VerifySubordinateEventsOptions extends FederationOptions {
 	/** Expected authority Entity Identifier, independent of endpoint origin. */
 	issuer: EntityId;
@@ -55,6 +56,11 @@ export async function verifySubordinateEventsResponse(
 	return ok(parsed.data);
 }
 
+/**
+ * Subject, authentication, and verification settings for retrieving subordinate history. Inherited
+ * chain-operation fields have the scope described at the top of this reference; they do not start
+ * discovery or validation here.
+ */
 export interface FetchSubordinateEventsOptions extends FederationOptions {
 	/** Independently trusted public Federation Entity Keys of the issuer. */
 	issuerJwks: JWKSet;

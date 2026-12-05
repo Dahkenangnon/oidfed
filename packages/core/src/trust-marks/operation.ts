@@ -1,6 +1,7 @@
-import { getCacheStorage } from "../storage/capabilities.js";
-
 /** Shared transport scope and historical-key request reuse for Trust Mark operations. */
+
+// biome-ignore assist/source/organizeImports: Preserve dependency evaluation order.
+import { getCacheStorage } from "../storage/capabilities.js";
 
 import { FederationErrorCode, MediaType } from "../constants.js";
 import { fetchFederationEndpoint } from "../endpoint-client.js";

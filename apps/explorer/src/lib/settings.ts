@@ -1,3 +1,5 @@
+/** Validate, load and persist Explorer settings. */
+
 import { z } from "zod";
 
 export const TrustAnchorSchema = z.object({

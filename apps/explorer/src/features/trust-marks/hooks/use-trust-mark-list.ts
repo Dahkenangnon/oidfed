@@ -1,3 +1,5 @@
+/** Query a Trust Mark issuer for marked entities. */
+
 import { decodeEntityStatement, fetchEntityConfiguration, validateEntityId } from "@oidfed/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSettings } from "@/hooks/use-settings";

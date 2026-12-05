@@ -1,3 +1,5 @@
+/** Filter expiration scan results by status. */
+
 import { Input } from "@oidfed/ui";
 import { Search, X } from "lucide-react";
 import { useMemo } from "react";

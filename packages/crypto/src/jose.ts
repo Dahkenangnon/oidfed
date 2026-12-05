@@ -1,5 +1,11 @@
+/**
+ * Create an engine that verifies JWS signatures with jose v6. Digest and random-byte operations
+ * use Web Crypto.
+ * @packageDocumentation
+ */
+
+// biome-ignore assist/source/organizeImports: Preserve dependency evaluation order.
 import { assertEcPublicPoint } from "./ec-public-key.js";
-/** Optional JOSE v6 integration; only this subpath imports jose. */
 
 import {
 	assertVerificationKey,

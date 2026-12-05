@@ -1,3 +1,5 @@
+/** Run and compare federation Resolve endpoint queries. */
+
 import { Skeleton } from "@oidfed/ui";
 import { AlertTriangle, Route } from "lucide-react";
 import { useCallback } from "react";

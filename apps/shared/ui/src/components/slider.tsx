@@ -1,3 +1,5 @@
+/** Compose a range slider with its track, indicator and thumbs. */
+
 "use client";
 
 import { Slider as SliderPrimitive } from "@base-ui/react/slider";

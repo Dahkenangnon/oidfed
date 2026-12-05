@@ -1,3 +1,5 @@
+/** Display Trust Anchor key comparisons and their outcomes. */
+
 import { Badge, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@oidfed/ui";
 import { Info, KeyRound } from "lucide-react";
 import type { TaKeyComparisonResult } from "../hooks/use-ta-key-comparison";

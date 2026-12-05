@@ -1,6 +1,7 @@
-import { randomUuid } from "../crypto-runtime.js";
-
 /** Shared private_key_jwt assertion construction for federation and protocol clients. */
+
+// biome-ignore assist/source/organizeImports: Preserve dependency evaluation order.
+import { randomUuid } from "../crypto-runtime.js";
 
 import type { KeyringEntry } from "@oidfed/crypto";
 import { runAsyncOperation } from "../async-operation.js";
@@ -8,6 +9,7 @@ import { DEFAULT_CLIENT_ASSERTION_TTL_SECONDS } from "../constants.js";
 import { JwsService } from "../jws-service.js";
 import { type Clock, type FederationOptions, nowSeconds } from "../types.js";
 
+/** Lifetime, clock, timeout, and cancellation settings for creating a client assertion. */
 export interface ClientAssertionOptions
 	extends Pick<
 		FederationOptions,

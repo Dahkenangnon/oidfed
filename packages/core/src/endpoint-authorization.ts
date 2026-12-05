@@ -5,6 +5,7 @@ import { errorResponse } from "./http.js";
 import { safeLogger } from "./logging.js";
 import type { FederationOptions } from "./types.js";
 
+/** Managed operation identified to the host's endpoint authorization callback. */
 export type FederationEndpointOperation =
 	| "fetch"
 	| "list"
@@ -18,6 +19,10 @@ export type FederationEndpointOperation =
 	| "trust-mark-status"
 	| "custom";
 
+/**
+ * Context passed to the host after endpoint authentication. An undefined caller denotes an
+ * anonymous request.
+ */
 export interface EndpointAuthorizationInput {
 	readonly endpoint: FederationEndpointOperation;
 	readonly receiverEntityId: string;
@@ -26,6 +31,10 @@ export interface EndpointAuthorizationInput {
 	readonly signal: AbortSignal;
 }
 
+/**
+ * Decide whether an authenticated or anonymous caller may perform the requested federation
+ * endpoint operation. Return true to permit it.
+ */
 export type EndpointAuthorizationPolicy = (
 	input: Readonly<EndpointAuthorizationInput>,
 ) => boolean | Promise<boolean>;

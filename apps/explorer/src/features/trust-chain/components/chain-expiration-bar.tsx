@@ -1,3 +1,5 @@
+/** Visualize the remaining validity of a Trust Chain. */
+
 import { Clock } from "lucide-react";
 
 interface ChainExpirationBarProps {

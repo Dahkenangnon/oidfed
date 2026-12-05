@@ -1,3 +1,5 @@
+/** Compute policy differences between levels of the selected Trust Chain. */
+
 import {
 	applyMetadataPolicy,
 	type ParsedEntityStatement,

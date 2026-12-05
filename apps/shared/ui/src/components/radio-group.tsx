@@ -1,3 +1,5 @@
+/** Compose mutually exclusive radio options. */
+
 "use client";
 
 import { Radio as RadioPrimitive } from "@base-ui/react/radio";

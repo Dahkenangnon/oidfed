@@ -1,3 +1,5 @@
+/** Manage sidebar layout, navigation and collapse controls. */
+
 "use client";
 
 import { mergeProps } from "@base-ui/react/merge-props";

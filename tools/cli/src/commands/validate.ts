@@ -1,3 +1,5 @@
+/** Validate a trust chain from JWTs or by resolving an entity ID. */
+
 import {
 	chainRemainingTtl,
 	describeTrustChain,

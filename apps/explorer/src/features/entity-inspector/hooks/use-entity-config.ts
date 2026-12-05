@@ -1,3 +1,5 @@
+/** Fetch and decode the Entity Configuration for inspection. */
+
 import {
 	decodeEntityStatement,
 	EntityConfigurationSchema,

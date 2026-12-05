@@ -1,3 +1,5 @@
+/** Edit the time thresholds used to classify upcoming expirations. */
+
 import { Button, Collapsible, CollapsibleContent, Input } from "@oidfed/ui";
 import { RotateCcw } from "lucide-react";
 import { useState } from "react";

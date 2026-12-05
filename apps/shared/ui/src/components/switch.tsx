@@ -1,3 +1,5 @@
+/** Render a binary switch and its visual indicator. */
+
 "use client";
 
 import { Switch as SwitchPrimitive } from "@base-ui/react/switch";

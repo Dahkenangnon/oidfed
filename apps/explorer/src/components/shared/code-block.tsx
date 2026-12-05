@@ -1,3 +1,5 @@
+/** Render source text with syntax highlighting. */
+
 import { useEffect, useState } from "react";
 import { getHighlighter } from "@/lib/shiki";
 import { CopyButton } from "./copy-button";

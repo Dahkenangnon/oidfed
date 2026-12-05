@@ -1,5 +1,7 @@
-import { DEFAULT_JWS_REGISTRY, type JwsAlgorithmRegistry } from "@oidfed/crypto";
 /** Wallet role metadata and query schemas for publication and effective validation. */
+
+// biome-ignore assist/source/organizeImports: Preserve dependency evaluation order.
+import { DEFAULT_JWS_REGISTRY, type JwsAlgorithmRegistry } from "@oidfed/crypto";
 
 import {
 	isLanguageTag,
@@ -14,6 +16,12 @@ import { z } from "zod";
 // These registered signing/MAC algorithms are unsuitable for JWE even when the
 // current signing backend does not support them. Encryption extensions stay open.
 const otherSignatureAlgorithms = new Set([
+	"none",
+	"HS1",
+	"RS1",
+	"ML-DSA-44",
+	"ML-DSA-65",
+	"ML-DSA-87",
 	"HS256",
 	"HS384",
 	"HS512",
@@ -177,6 +185,12 @@ const dcqlQuerySchema = (allowDuplicatePaths: boolean) =>
 export const DcqlQuerySchema = dcqlQuerySchema(false);
 /** Inbound duplicates are normalized after federation policy evaluation (§6.1). */
 export const ReceivedDcqlQuerySchema = dcqlQuerySchema(true);
+/**
+ * Public structural DCQL query type used in metadata, local scope mappings, and completed request
+ * contexts. Runtime checks enforce identifiers, references, format-specific metadata, and
+ * creation/publication path uniqueness beyond this TypeScript shape. Unknown format and extension
+ * fields remain open.
+ */
 export type DcqlQuery = z.infer<typeof DcqlQuerySchema>;
 
 /** Ignore later repeated paths, preserving references to their first occurrence. */
@@ -224,7 +238,7 @@ const formatCapabilities = z.record(
 );
 
 const keyReferences = {
-	// Wallet §6.2.1 uses Federation §5.2.1 protocol keys, where kid is optional.
+	// Wallet §6.3.1 uses Federation §5.2.1 protocol keys, where kid is optional.
 	// The provider integration convention uses the same public-key representation.
 	jwks: MetadataJWKSetSchema.optional(),
 	jwks_uri: https.optional(),
@@ -237,18 +251,44 @@ const WalletProviderMetadataSchema = z.looseObject({
 	// Protocol-key representations are an integration convention, not new Wallet fields.
 	...keyReferences,
 });
+/**
+ * Completed Wallet Provider metadata, validated independently by WalletProviderRole.parseMetadata.
+ * vp_formats_supported is required; protocol-key references are an integration convention used by JWT
+ * Wallet Attestation verification. Shape validity does not establish federation trust.
+ */
 export type WalletProviderMetadata = z.infer<typeof WalletProviderMetadataSchema>;
+
+const CredentialVerifierProviderMetadataSchema = z.looseObject({
+	jwks: MetadataJWKSetSchema.extend({ keys: MetadataJWKSetSchema.shape.keys.min(1) }),
+});
+/**
+ * Effective verifier provider metadata requires an inline jwks with at least one public key.
+ * Parsing checks the metadata shape. Federation trust requires a validated provider path.
+ */
+export type CredentialVerifierProviderMetadata = z.infer<
+	typeof CredentialVerifierProviderMetadataSchema
+>;
 
 export const CredentialVerifierMetadataSchema = z.looseObject({
 	vp_formats_supported: formatCapabilities,
 	...keyReferences,
-	// Wallet §6.3.1 requires a unique identifier on every verifier key.
+	// Wallet §6.4.1 requires a unique identifier on every verifier key.
 	jwks: JWKSetSchema.optional(),
+	credential_verifier_providers: z
+		.array(z.string().refine((id): boolean => isValidEntityId(id)))
+		.min(1)
+		.optional(),
 	request_uris: z.array(https).min(1).optional(),
 	response_uris: z.array(responseEndpoint).min(1).optional(),
 	redirect_uris: z.array(https).min(1).optional(),
 	dcql_queries: z.array(DcqlQuerySchema).min(1).optional(),
 });
+/**
+ * Effective Credential Verifier metadata. CredentialVerifierRole.parseMetadata validates it without
+ * establishing trust. Verifier keys need unique, nonempty kid values. Received repeated claim paths are
+ * permitted and normalized during request completion; publication and creation reject repeated paths.
+ * Unknown extensions remain available.
+ */
 export type CredentialVerifierMetadata = z.infer<typeof CredentialVerifierMetadataSchema>;
 
 const logo = z.looseObject({ uri: z.url(), alt_text: z.string().optional() });
@@ -385,7 +425,7 @@ const credentialConfiguration = z
 	})
 	.superRefine((configuration, ctx) => {
 		const fail = (message: string) => ctx.addIssue({ code: "custom", message });
-		// Wallet §6.2.1 imports VCI Appendix A/F metadata types, not proof processing.
+		// Wallet §6.3.1 imports VCI Appendix A/F metadata types, not proof processing.
 		const stringAlgorithms = ["dc+sd-jwt", "jwt_vc_json", "jwt_vc_json-ld", "ldp_vc"].includes(
 			configuration.format,
 		);
@@ -456,40 +496,106 @@ const credentialConfiguration = z
 		}
 	});
 
-const CredentialIssuerMetadataSchema = z.looseObject({
-	credential_issuer: issuerId,
-	authorization_servers: z.array(issuerId).min(1).optional(),
-	credential_endpoint: https,
-	nonce_endpoint: https.optional(),
-	deferred_credential_endpoint: https.optional(),
-	notification_endpoint: https.optional(),
-	credential_request_encryption: z
-		.looseObject({
-			// OpenID4VCI §12.2.4 requires unique identifiers for request encryption keys.
-			jwks: JWKSetSchema,
-			enc_values_supported: strings,
-			encryption_required: z.boolean(),
-			zip_values_supported: strings.optional(),
-		})
-		.optional(),
-	credential_response_encryption: z
-		.looseObject({
-			alg_values_supported: strings,
-			enc_values_supported: strings,
-			encryption_required: z.boolean(),
-			zip_values_supported: strings.optional(),
-		})
-		.optional(),
-	batch_credential_issuance: z.looseObject({ batch_size: z.number().int().min(2) }).optional(),
-	display: displays.optional(),
-	credential_configurations_supported: z.record(z.string(), credentialConfiguration),
-	...keyReferences,
-});
+// IANA JOSE Algorithms, classified by use. Unknown profile algorithms remain extensible.
+const jweContentAlgorithms = new Set([
+	"A128GCM",
+	"A192GCM",
+	"A256GCM",
+	"A128CBC-HS256",
+	"A192CBC-HS384",
+	"A256CBC-HS512",
+]);
+const jweKeyAlgorithms = new Set([
+	"dir",
+	"RSA1_5",
+	"RSA-OAEP",
+	"RSA-OAEP-256",
+	"RSA-OAEP-384",
+	"RSA-OAEP-512",
+	"ECDH-ES",
+	"A128KW",
+	"A192KW",
+	"A256KW",
+	"A128GCMKW",
+	"A192GCMKW",
+	"A256GCMKW",
+	"ECDH-ES+A128KW",
+	"ECDH-ES+A192KW",
+	"ECDH-ES+A256KW",
+	"PBES2-HS256+A128KW",
+	"PBES2-HS384+A192KW",
+	"PBES2-HS512+A256KW",
+]);
+function issuerFields(registry?: JwsAlgorithmRegistry) {
+	const encryptionName = nonblank.refine(
+		(name) =>
+			!otherSignatureAlgorithms.has(name) &&
+			!isValidAlgorithm(name) &&
+			!isValidAlgorithm(name, registry),
+		"Expected a JWE algorithm",
+	);
+	const keyAlgorithms = z
+		.array(
+			encryptionName.refine(
+				(name) => !jweContentAlgorithms.has(name),
+				"Expected a JWE key-management algorithm",
+			),
+		)
+		.min(1);
+	const contentAlgorithms = z
+		.array(
+			encryptionName.refine(
+				(name) => !jweKeyAlgorithms.has(name) && !/^HPKE-[0-7](?:-KE)?$/.test(name),
+				"Expected a JWE content-encryption algorithm",
+			),
+		)
+		.min(1);
+	return z.looseObject({
+		credential_issuer: issuerId,
+		authorization_servers: z.array(issuerId).min(1).optional(),
+		credential_endpoint: https,
+		nonce_endpoint: https.optional(),
+		deferred_credential_endpoint: https.optional(),
+		notification_endpoint: https.optional(),
+		credential_request_encryption: z
+			.looseObject({
+				// OpenID4VCI §12.2.4 requires unique identifiers for request encryption keys.
+				jwks: JWKSetSchema,
+				enc_values_supported: contentAlgorithms,
+				encryption_required: z.boolean(),
+				zip_values_supported: strings.optional(),
+			})
+			.optional(),
+		credential_response_encryption: z
+			.looseObject({
+				alg_values_supported: keyAlgorithms,
+				enc_values_supported: contentAlgorithms,
+				encryption_required: z.boolean(),
+				zip_values_supported: strings.optional(),
+			})
+			.optional(),
+		batch_credential_issuance: z.looseObject({ batch_size: z.number().int().min(2) }).optional(),
+		display: displays.optional(),
+		credential_configurations_supported: z.record(z.string(), credentialConfiguration),
+		...keyReferences,
+	});
+}
+const CredentialIssuerMetadataSchema = issuerFields();
+/**
+ * JWE alg lists identify key-management algorithms and enc lists identify content-encryption algorithms.
+ * Effective Credential Issuer metadata output type. CredentialIssuerRole.parseMetadata checks supplied
+ * values, nested format rules, encryption relationships, and required top-level fields. Standalone
+ * parsing does not bind credential_issuer to a known federation subject; discovery and publication
+ * hooks add that check. Unknown extensions are preserved.
+ */
 export type CredentialIssuerMetadata = z.infer<typeof CredentialIssuerMetadataSchema>;
 
 /** Cross-field checks apply after superior metadata has completed the issuer's configuration. */
 const issuerMetadataWithRegistry = (registry?: JwsAlgorithmRegistry) =>
-	CredentialIssuerMetadataSchema.superRefine((metadata, ctx) => {
+	(registry && registry !== DEFAULT_JWS_REGISTRY
+		? issuerFields(registry)
+		: CredentialIssuerMetadataSchema
+	).superRefine((metadata, ctx) => {
 		const encryption = metadata.credential_request_encryption;
 		if (
 			encryption &&
@@ -532,6 +638,7 @@ export function credentialIssuerMetadataFor(registry?: JwsAlgorithmRegistry) {
 
 export const effectiveRoleSchemas = {
 	openid_wallet_provider: WalletProviderMetadataSchema,
+	openid_credential_verifier_provider: CredentialVerifierProviderMetadataSchema,
 	openid_credential_issuer: effectiveCredentialIssuerMetadata,
 	openid_credential_verifier: CredentialVerifierMetadataSchema.extend({
 		dcql_queries: z.array(ReceivedDcqlQuerySchema).min(1).optional(),
@@ -541,18 +648,43 @@ export const effectiveRoleSchemas = {
 /** Federation §5 permits superiors to complete top-level role metadata. */
 export const publicationRoleSchemas = {
 	openid_wallet_provider: WalletProviderMetadataSchema.partial(),
+	openid_credential_verifier_provider: CredentialVerifierProviderMetadataSchema.partial(),
 	openid_credential_issuer: CredentialIssuerMetadataSchema.partial(),
 	openid_credential_verifier: CredentialVerifierMetadataSchema.partial(),
 } as const;
+
+/** Validate supplied issuer fields using the host's signing algorithm registry before superior completion. */
+export function issuerPublicationSchema(registry?: JwsAlgorithmRegistry) {
+	return registry && registry !== DEFAULT_JWS_REGISTRY
+		? issuerFields(registry).partial()
+		: publicationRoleSchemas.openid_credential_issuer;
+}
 
 /** Supplied publication fields; Superiors may complete missing top-level metadata. */
 export type WalletProviderPublicationMetadata = z.infer<
 	typeof publicationRoleSchemas.openid_wallet_provider
 >;
+/**
+ * Partial top-level Credential Issuer publication metadata. Missing requirements may be completed by a
+ * Superior. Supplied nested configuration, key, and format metadata still receive structural and
+ * applicable relationship checks; effective encryption relationships run after completion.
+ */
 export type CredentialIssuerPublicationMetadata = z.infer<
 	typeof publicationRoleSchemas.openid_credential_issuer
 >;
+/**
+ * Partial top-level verifier publication fields. The publication parser validates supplied fields with
+ * the creation/publication DCQL rules and permits a Superior to complete missing top-level
+ * requirements.
+ */
 export type CredentialVerifierPublicationMetadata = z.infer<
 	typeof publicationRoleSchemas.openid_credential_verifier
+>;
+/**
+ * Partial verifier provider metadata for publication before superior metadata is applied. jwks
+ * may be omitted here. A supplied set must contain at least one key.
+ */
+export type CredentialVerifierProviderPublicationMetadata = z.infer<
+	typeof publicationRoleSchemas.openid_credential_verifier_provider
 >;
 export type WalletRoleType = keyof typeof effectiveRoleSchemas;

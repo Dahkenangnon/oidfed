@@ -1,3 +1,5 @@
+/** Query an authority’s Subordinate Listing endpoint and parse the returned Entity Identifiers. */
+
 import { type EntityTypeIdentifier, InternalErrorCode, MediaType } from "../constants.js";
 import { fetchFederationEndpoint } from "../endpoint-client.js";
 import {

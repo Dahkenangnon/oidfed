@@ -1,3 +1,5 @@
+/** Display public JWK parameters and calculated key thumbprints. */
+
 import { type JWK, jwkThumbprint } from "@oidfed/core";
 import { Badge, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@oidfed/ui";
 import { useEffect, useState } from "react";

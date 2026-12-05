@@ -1,3 +1,5 @@
+/** Compare Trust Anchor keys for the health dashboard. */
+
 import { type JWK, jwkThumbprint } from "@oidfed/core";
 import { useEffect, useMemo, useState } from "react";
 import { useSettings } from "@/hooks/use-settings";

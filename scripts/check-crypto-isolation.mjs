@@ -230,13 +230,16 @@ for (const load of [name => import(name), name => require(name)]) {
 `;
 
 function markedExamples() {
-	return ["docs/api", "docs/features"].flatMap((directory) =>
+	return ["docs/features", "docs/.api-reference"].flatMap((directory) =>
 		readdirSync(join(root, directory), { recursive: true })
 			.filter((file) => file.endsWith(".md"))
 			.sort()
 			.flatMap((file) => {
 				const source = `${directory}/${file}`;
-				const markdown = readFileSync(join(root, source), "utf8");
+				const contents = readFileSync(join(root, source), "utf8");
+				const markdown = directory === "docs/.api-reference"
+					? contents.replace(/^(#{2,5} Example[^\n]*\n\n)(```(?:ts|typescript)\n)/gm, "$1<!-- oidfed-example -->\n$2")
+					: contents;
 				const examples = [
 					...markdown.matchAll(/^<!-- oidfed-example -->\n```(?:ts|typescript)\n([\s\S]*?)^```$/gm),
 				];
@@ -335,6 +338,10 @@ void collection.publish({
   ],
 });
 `;
+	const documented = JSON.parse(readFileSync(join(root, "docs/.api-reference/exports.json"), "utf8"));
+	const surface = join(consumer, "documented-exports.mts");
+	writeFileSync(surface, Object.keys(documented).map((name) => `import "${name}";`).join("\n"));
+	files.push(surface);
 	const ownershipFiles = [];
 	for (const extension of ["mts", "cts"]) {
 		const file = join(consumer, `collection.${extension}`);
@@ -371,6 +378,14 @@ void collection.publish({
 			return source ? message.replace(relative(consumer, file), () => source) : message;
 		}).join(""),
 	);
+	const checker = program.getTypeChecker();
+	for (const statement of program.getSourceFile(surface).statements) {
+		const specifier = statement.moduleSpecifier;
+		const symbol = checker.getSymbolAtLocation(specifier);
+		assert(symbol, `Missing packed entry point ${specifier.text}`);
+		assert.deepEqual(documented[specifier.text], checker.getExportsOfModule(symbol).map((item) => item.name).sort(),
+			`Generated reference must cover the packed exports of ${specifier.text}`);
+	}
 	assertCoreTypeOwnership(consumer, program, ownershipFiles);
 	const comparison = examples.find(
 		({ source, code }) =>
@@ -511,6 +526,7 @@ export function stageLibraryArchives(consumer, savedArchives) {
 }
 
 export async function checkCryptoIsolation(savedArchives) {
+	run(process.execPath, ["scripts/generate-api.mjs"], join(root, "apps/home"));
 	const consumer = mkdtempSync(join(tmpdir(), "oidfed-crypto-consumer-"));
 	try {
 		const dependencies = stageLibraryArchives(consumer, savedArchives);

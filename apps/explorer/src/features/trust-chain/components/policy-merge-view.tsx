@@ -1,3 +1,5 @@
+/** Display metadata policies along the chain and their merged result. */
+
 import type { ParsedEntityStatement } from "@oidfed/core";
 import { isErr, isOk, resolveMetadataPolicy } from "@oidfed/core";
 import { AlertTriangle } from "lucide-react";

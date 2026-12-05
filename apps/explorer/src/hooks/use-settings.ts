@@ -1,3 +1,5 @@
+/** Share persisted Explorer settings across component subscriptions. */
+
 import { useCallback, useSyncExternalStore } from "react";
 import { loadSettings, type Settings, saveSettings } from "@/lib/settings";
 

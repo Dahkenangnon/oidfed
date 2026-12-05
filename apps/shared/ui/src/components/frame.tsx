@@ -1,3 +1,5 @@
+/** Group related panels within a shared visual frame. */
+
 import type * as React from "react";
 import { cn } from "../lib/utils";
 

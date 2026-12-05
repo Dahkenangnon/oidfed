@@ -1,3 +1,5 @@
+/** Collect identifiers and settings for Trust Chain discovery. */
+
 import { Button, Input } from "@oidfed/ui";
 import { RefreshCw, Search, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";

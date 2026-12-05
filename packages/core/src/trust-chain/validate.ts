@@ -1,8 +1,9 @@
+/** Trust chain authentication, constraint checks, and effective metadata validation. */
+
+// biome-ignore assist/source/organizeImports: Preserve dependency evaluation order.
 import { decodeBase64url, utf8Decode } from "@oidfed/crypto";
 import { registryFor } from "../crypto-context.js";
 import { cloneData } from "../data-copy.js";
-
-/** Trust chain authentication, constraint checks, and effective metadata validation. */
 
 import { freezeSnapshot, setOwn } from "../callbacks.js";
 import {
@@ -471,11 +472,13 @@ export async function validateTrustChain(
 	);
 }
 
+/** A metadata claim whose final validation depends on protocol context supplied later. */
 export interface ContextualMetadataClaim {
 	readonly entityType: string;
 	readonly parameter: string;
 }
 
+/** Inputs for validating a chain while deferring metadata checks that need additional context. */
 export interface PrepareTrustChainOptions
 	extends Omit<TrustChainValidationOptions, "explicitRegistrationRequest"> {
 	/** Only policies for absent values in these fields may remain pending. */

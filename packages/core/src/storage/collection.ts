@@ -1,3 +1,5 @@
+/** Define the storage contracts for Entity Collection snapshots and pagination cursors. */
+
 import type { z } from "zod";
 import type { Clock, EntityId } from "../types.js";
 import type {
@@ -8,7 +10,9 @@ import type {
 
 /** Evidence is local server state; it is never returned as collection data. */
 export type CollectionEntry = z.infer<typeof CollectionEntrySchema>;
+/** A stored collection of entity entries and the information needed to serve it. */
 export type EntityCollectionSnapshot = z.infer<typeof EntityCollectionSnapshotSchema>;
+/** The continuation information used to resume a collection page. */
 export type EntityCollectionCursor = z.infer<typeof EntityCollectionCursorSchema>;
 /**
  * Atomically publish snapshots and return detached values. Keep entries in their

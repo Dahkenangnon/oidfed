@@ -1,3 +1,5 @@
+/** Scan subordinate chains for expiration and report progress and remaining lifetimes. */
+
 import {
 	decodeEntityStatement,
 	fetchEntityConfiguration,

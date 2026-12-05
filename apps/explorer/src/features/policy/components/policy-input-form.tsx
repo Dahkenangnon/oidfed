@@ -1,3 +1,5 @@
+/** Collect metadata and policy inputs for the simulator. */
+
 import { Button, Label, Textarea } from "@oidfed/ui";
 import { useState } from "react";
 import { useLocalStorage } from "@/hooks/use-local-storage";

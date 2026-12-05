@@ -1,6 +1,7 @@
+/** Atomic replay-claim storage contracts for JWT authentication. */
+
 import type { z } from "zod";
 import type { JtiReplayClaimSchema } from "./record-schemas.js";
-/** Atomic replay-claim storage contracts for JWT authentication. */
 
 /** A replay-protected JWT identifier scoped to its issuer and audience. */
 export type JtiReplayClaim = Readonly<z.infer<typeof JtiReplayClaimSchema>>;

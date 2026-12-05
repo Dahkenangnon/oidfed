@@ -1,6 +1,9 @@
+/** Assemble federation storage from repositories and their declared capabilities. */
+
 import { assertStorageCapabilities } from "./capabilities.js";
 import type { FederationStorage, StorageCapability } from "./contracts.js";
 
+/** Repositories and storage guarantees supplied to compose a federation storage adapter. */
 export interface FederationStorageParts {
 	readonly base: FederationStorage;
 	readonly entityCollection?: FederationStorage;

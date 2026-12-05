@@ -1,3 +1,5 @@
+/** Check the status of a Trust Mark at its issuer. */
+
 import {
 	decodeEntityStatement,
 	err,

@@ -1,3 +1,5 @@
+/** Format keyboard keys and shortcut combinations. */
+
 import type * as React from "react";
 import { cn } from "../lib/utils";
 

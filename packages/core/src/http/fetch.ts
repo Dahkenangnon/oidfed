@@ -14,6 +14,7 @@ import { safeLogger } from "../logging.js";
 import type { FederationOptions } from "../types.js";
 import { fetchFailure } from "./fetch-failure.js";
 import { validateFetchUrl } from "./fetch-url.js";
+import { createFederationRequest } from "./request.js";
 import { readResponseBody } from "./response-body.js";
 
 export interface PerformFetchOptions extends FederationOptions {
@@ -66,6 +67,15 @@ export async function performFetch(
 	url: string,
 	options: PerformFetchOptions,
 ): Promise<Result<string, FederationError>> {
+	const response = await performFetchWithHeaders(url, options);
+	return response.ok ? ok(response.value.body) : response;
+}
+
+/** Preserve response fields for protocols that deliver a nonce alongside the response body. */
+export async function performFetchWithHeaders(
+	url: string,
+	options: PerformFetchOptions,
+): Promise<Result<{ body: string; headers: Headers }, FederationError>> {
 	if (options?.offline) {
 		safeLogger(options.logger)?.warn(
 			"Supply the missing federation evidence or protocol keys for offline trust evaluation",
@@ -115,9 +125,10 @@ export async function performFetch(
 
 	try {
 		if (controller.signal.aborted) throw new DOMException("Request aborted", "AbortError");
+		const redirect = options.allowedHosts ? "error" : options.redirect;
 		const init: RequestInit = {
 			signal: controller.signal,
-			...(options.redirect !== undefined ? { redirect: options.redirect } : {}),
+			...(redirect !== undefined && { redirect }),
 			method: options.method ?? "GET",
 			...(options.body ? { body: options.body.toString() } : {}),
 			headers: {
@@ -126,32 +137,42 @@ export async function performFetch(
 				...(options.body ? { "Content-Type": "application/x-www-form-urlencoded" } : {}),
 			},
 		};
-		let response: Response;
+		let pending: Promise<Response>;
 		if (statement === undefined) {
-			response = await fetchFn(url, init);
+			pending = fetchFn(url, init);
 		} else {
 			const headers = new Headers(init.headers);
 			headers.set("Content-Type", MediaType.EntityStatement);
-			const request = new Request(urlValidation.value, { ...init, headers, body: statement });
-			// Release callers at the deadline even when a custom transport ignores the signal.
-			const pending = fetchFn(request);
-			try {
-				response = await waitForOperation(pending, [controller.signal]);
-			} catch (cause) {
-				if (controller.signal.aborted)
-					void pending.then((reply) => reply.body?.cancel()).catch(() => {});
-				throw cause;
-			}
+			const request = createFederationRequest(urlValidation.value, {
+				...init,
+				headers,
+				body: statement,
+			});
+			pending = fetchFn(request);
+		}
+		let response: Response;
+		try {
+			response = await waitForOperation(pending, [controller.signal]);
+		} catch (cause) {
+			if (controller.signal.aborted)
+				void pending.then((reply) => reply.body?.cancel()).catch(() => {});
+			throw cause;
 		}
 		receivedResponse = true;
 
-		if (statement !== undefined && response.redirected) {
+		if (
+			(statement !== undefined || options.allowedHosts) &&
+			(response.redirected || response.type === "opaqueredirect")
+		) {
 			void response.body?.cancel().catch(() => {});
 			return err(
 				fetchFailure(
 					{
 						code: InternalErrorCode.Network,
-						description: "Entity Statement POST must not redirect",
+						description:
+							statement !== undefined
+								? "Entity Statement POST must not redirect"
+								: "Discovery with allowedHosts must not redirect",
 					},
 					{ kind: "response" },
 				),
@@ -244,7 +265,7 @@ export async function performFetch(
 				),
 			);
 		const body = await readResponseBody(response, maxResponseBytes, controller.signal);
-		return ok(body);
+		return ok({ body, headers: response.headers });
 	} catch (cause) {
 		if (
 			controller.signal.aborted ||

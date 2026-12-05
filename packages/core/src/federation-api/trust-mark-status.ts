@@ -1,3 +1,5 @@
+/** Verify signed Trust Mark Status responses against the submitted mark and its issuer. */
+
 import { setOwn } from "../callbacks.js";
 import { DEFAULT_CLOCK_SKEW_SECONDS, JwtTyp } from "../constants.js";
 import { err, type FederationError, type Result } from "../errors.js";
@@ -15,6 +17,7 @@ import {
 	validateExpectedIssuer,
 } from "./verify-issuer.js";
 
+/** Expected issuer, exact submitted mark, and freshness checks for a Trust Mark Status response. */
 export interface VerifyTrustMarkStatusOptions extends VerifyOptions {
 	/** The exact JWT submitted to the status endpoint (Federation §8.4.2). */
 	expectedTrustMark: string;

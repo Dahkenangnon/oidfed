@@ -1,3 +1,5 @@
+/** Explain missing trust anchors and failures to load configured anchor keys. */
+
 import { Button } from "@oidfed/ui";
 import { AlertTriangle } from "lucide-react";
 import { useNavigate } from "react-router";

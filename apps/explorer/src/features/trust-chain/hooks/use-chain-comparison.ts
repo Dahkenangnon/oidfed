@@ -1,3 +1,5 @@
+/** Compare the selected Trust Chains for display. */
+
 import { useCallback, useState } from "react";
 
 interface UseChainComparisonResult {

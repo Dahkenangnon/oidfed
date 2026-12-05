@@ -1,3 +1,5 @@
+/** Validate and normalize federation records at the storage boundary. */
+
 import type { JwsAlgorithmRegistry } from "@oidfed/crypto";
 import { z } from "zod";
 import { cloneData } from "../data-copy.js";
@@ -25,7 +27,9 @@ import {
 } from "./subordinate-statement-shape.js";
 import { readStoredDelegation, readStoredSignedJwt } from "./trust-mark-eligibility.js";
 
+/** A value representable in storage JSON, including nested objects, arrays and null. */
 export type JsonValue = string | boolean | number | null | readonly JsonValue[] | JsonObject;
+/** String-keyed object whose property values can be represented in storage JSON. */
 export interface JsonObject {
 	readonly [name: string]: JsonValue;
 }
@@ -78,6 +82,7 @@ function jsonObject(value: unknown): value is JsonObject {
 }
 
 const extensions = z.custom<JsonObject>(jsonObject, "Expected a JSON object").optional();
+/** Validates federation Entity Identifiers used as storage keys or record fields. */
 export const StorageEntityIdSchema = EntityIdSchema;
 const numericDate = z.number().finite();
 const nonEmpty = z.string().min(1);
@@ -92,12 +97,17 @@ export const StorageJsonSchema = z.custom<JsonValue>(
 	(value) => isStorageJson(value),
 	"Expected JSON data",
 );
+/** Validates a cache key, JSON value and positive TTL in seconds before storage. */
 export const CacheWriteSchema = z.strictObject({
 	key: z.string(),
 	value: StorageJsonSchema,
 	ttlSeconds: z.number().finite().positive(),
 });
 
+/**
+ * Validates the stored shape of a subordinate registration. Use parseSubordinateRecord to also
+ * check publication claims and keys.
+ */
 export const SubordinateRecordSchema = z.strictObject({
 	entityId: StorageEntityIdSchema,
 	jwks: z.custom<JWKSet>(
@@ -145,6 +155,11 @@ export interface StorageValidationOptions extends MetadataPolicyOptions {
 	readonly trustMarkProfiles?: readonly TrustMarkProfile[] | undefined;
 }
 
+/**
+ * Validate a stored registration and its publication claims with the supplied policy operators
+ * and algorithm registry. Returns a detached record with checked public keys.
+ * @throws InvalidSubordinateRecord if the stored shape, claims or keys are invalid.
+ */
 export function parseSubordinateRecord(
 	value: unknown,
 	options: StorageValidationOptions = {},
@@ -185,6 +200,10 @@ export function parseSubordinateRecord(
 	}
 }
 
+/**
+ * Validates a partial registration update. Entity identity and creation and update timestamps are
+ * excluded from the patch.
+ */
 export const SubordinateRecordUpdateSchema = SubordinateRecordSchema.omit({
 	entityId: true,
 	createdAt: true,
@@ -225,6 +244,10 @@ export function parseSubordinateUpdate(
 	return patch;
 }
 
+/**
+ * Validates a page of subordinate records and the optional Entity Identifier cursor for the next
+ * page.
+ */
 export const SubordinatePageSchema = z.strictObject({
 	items: z.array(SubordinateRecordSchema),
 	nextCursor: StorageEntityIdSchema.optional(),
@@ -311,7 +334,9 @@ export function parseStoredTrustMark(
 	return record;
 }
 
+/** Validates the stored representation of one issued Trust Mark revision. */
 export const TrustMarkRevisionSchema = nonEmpty;
+/** Validates an individual event in an authority's stored subordinate history. */
 export const StoredSubordinateEventSchema = z.preprocess(
 	(value) => {
 		if (!isStorageJson(value, true) || !value || typeof value !== "object" || Array.isArray(value))
@@ -327,6 +352,7 @@ export const StoredSubordinateEventSchema = z.preprocess(
 	}),
 );
 
+/** Validates the stored sequence of subordinate events and its history metadata. */
 export const SubordinateEventHistorySchema = z.strictObject({
 	events: z.array(StoredSubordinateEventSchema),
 	extensions,
@@ -389,6 +415,7 @@ function collectionEntrySchema(entity: z.ZodType<EntityCollectionEntity>) {
 		);
 }
 
+/** Validates an entity entry in a stored Entity Collection snapshot. */
 export const CollectionEntrySchema = collectionEntrySchema(storedCollectionEntity);
 
 function collectionSnapshotSchema(entry: typeof CollectionEntrySchema) {
@@ -418,6 +445,10 @@ function collectionSnapshotSchema(entry: typeof CollectionEntrySchema) {
 		}));
 }
 
+/**
+ * Validates a stored collection snapshot, rejects duplicate Entity Identifiers and sorts entries
+ * by identifier.
+ */
 export const EntityCollectionSnapshotSchema = collectionSnapshotSchema(CollectionEntrySchema);
 
 /** Validate the configured entity shape and its stored evidence in one snapshot pass. */
@@ -464,6 +495,7 @@ export function collectionReadSchema(
 	);
 }
 
+/** Validates the stored cursor data used to continue an Entity Collection query. */
 export const EntityCollectionCursorSchema = z.strictObject({
 	snapshotId: nonEmpty,
 	trustAnchor: StorageEntityIdSchema,
@@ -473,6 +505,7 @@ export const EntityCollectionCursorSchema = z.strictObject({
 	extensions,
 });
 
+/** Validates the storage representation of a one-time JWT identifier claim. */
 export const JtiReplayClaimSchema = z.strictObject({
 	issuer: nonEmpty,
 	audience: nonEmpty,
@@ -523,6 +556,9 @@ function detachedStorageValue<T>(data: T): T {
 	return output;
 }
 
+/** A JSON cache value with its storage key and a positive retention duration in seconds. */
 export type CacheWrite = z.infer<typeof CacheWriteSchema>;
+/** Stored event history for serving updates about a subordinate. */
 export type SubordinateEventHistory = z.infer<typeof SubordinateEventHistorySchema>;
+/** Stored state of a particular Trust Mark issuance, used to track that version independently. */
 export type TrustMarkRevision = z.infer<typeof TrustMarkRevisionSchema>;

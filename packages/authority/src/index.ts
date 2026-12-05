@@ -1,3 +1,9 @@
+/**
+ * Host a Trust Anchor or Intermediate, register Subordinates and publish the statements that link
+ * them to the authority.
+ * @packageDocumentation
+ */
+
 export type { ExtendedListingConfig } from "./endpoints/extended-list.js";
 export type {
 	ExtendedListingFilterContext,

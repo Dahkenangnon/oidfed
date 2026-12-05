@@ -1,3 +1,5 @@
+/** Collect protocol schemas and their TypeScript types for export from Core. */
+
 export {
 	type NamingConstraints,
 	NamingConstraintsSchema,

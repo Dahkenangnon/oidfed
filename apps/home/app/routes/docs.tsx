@@ -1,6 +1,7 @@
 import { ChevronRight, Pencil } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { isRouteErrorResponse, Link, useLocation } from "react-router";
+import { movedFragments } from "../lib/api-bookmarks.server";
 import { DocsArticle } from "../components/docs-article";
 import { guideCatalog, packagePages, renderDocumentation } from "../lib/docs.server";
 import { docsSeo } from "../lib/docs-meta";
@@ -8,23 +9,15 @@ import { buildMeta, DOMAIN } from "../lib/seo";
 import type { Route } from "./+types/docs";
 import "./docs.css";
 
-const packages = [
-	["Core", "/docs/api/core"],
-	["Crypto", "/docs/api/crypto"],
-	["Authority", "/docs/api/authority"],
-	["Leaf", "/docs/api/leaf"],
-	["OIDC", "/docs/api/oidc"],
-	["Wallet", "/docs/api/wallet"],
-] as const;
-
 const featureIndex = "/docs/features";
+const migrationGuide = "/docs/features/11.9.migration-v3";
 type DocsNavigation = Pick<Route.ComponentProps["loaderData"], "path" | "topics" | "apiPages">;
 
 export function loader({ params }: Route.LoaderArgs) {
 	const path = params["*"] ? `/docs/${params["*"].replace(/\/$/, "")}` : "/docs";
 	const page = renderDocumentation(path);
 	if (!page) throw new Response("Documentation page not found", { status: 404 });
-	return { ...page, path, topics: guideCatalog, apiPages: packagePages };
+	return { ...page, path, previous: movedFragments(path), topics: guideCatalog, apiPages: packagePages };
 }
 
 export function meta({ loaderData }: Route.MetaArgs) {
@@ -80,6 +73,13 @@ export function meta({ loaderData }: Route.MetaArgs) {
 export default function Documentation({ loaderData }: Route.ComponentProps) {
 	const { headings, html, path, edit, topics, apiPages } = loaderData;
 	const sidebar = useRef<HTMLElement>(null);
+	const { hash } = useLocation();
+	useEffect(() => {
+		const id = hash.slice(1);
+		if (id && Object.hasOwn(loaderData.previous, id) && !document.getElementById(id)) {
+			window.location.replace(loaderData.previous[id]!);
+		}
+	}, [hash, loaderData.previous]);
 
 	useEffect(() => {
 		const rail = sidebar.current;
@@ -94,7 +94,7 @@ export default function Documentation({ loaderData }: Route.ComponentProps) {
 
 	return (
 		<div className="docs-layout px-5 py-10 sm:px-6 sm:py-14">
-			<details key={path} className="docs-sidebar" open={path === featureIndex}>
+			<details key={path} className="docs-sidebar">
 				<summary>Documentation menu</summary>
 				<DocumentationNav path={path} topics={topics} apiPages={apiPages} />
 			</details>
@@ -103,14 +103,14 @@ export default function Documentation({ loaderData }: Route.ComponentProps) {
 			</aside>
 			<div className="docs-main min-w-0" data-entry={path === "/docs" || undefined}>
 				{/* Precedes the article so it shares the first line of the rendered h1. */}
-				<a
+				{edit && <a
 					href={edit}
 					target="_blank"
 					rel="noopener noreferrer"
 					className="docs-edit site-link"
 				>
-					<Pencil aria-hidden className="size-3.5" /> Edit on GitHub
-				</a>
+					<Pencil aria-hidden className="size-3.5" /> {!edit.includes("/edit/") ? "View source" : "Edit on GitHub"}
+				</a>}
 				<DocsArticle html={html} />
 			</div>
 			{headings.length > 0 && (
@@ -137,103 +137,71 @@ export default function Documentation({ loaderData }: Route.ComponentProps) {
 function DocumentationNav({ path, topics, apiPages }: DocsNavigation) {
 	return (
 		<nav aria-label="Documentation" className="docs-nav">
-			<section aria-label="Get started">
-				<h2 className="docs-nav-heading">Get started</h2>
+			<ul aria-label="Getting started">
+				<li><DocumentationLink href="/docs" label="Overview" /></li>
+				<li><DocumentationLink href={featureIndex} label="Guide index" /></li>
+			</ul>
+			<section aria-label="Guide topics">
+				<h2 className="docs-nav-heading">Topics</h2>
 				<ul>
-					<li>
-						<DocumentationLink href="/docs" label="Overview" />
-					</li>
-					<li>
-						<DocumentationLink href="/docs/api/migration-v3" label="Migrate to v3" />
-					</li>
-					<li>
-						<DocumentationLink href="/docs/api/react-native" label="React Native" />
-					</li>
+					{topics.map((topic) => (
+						<NavigationBranch
+							key={topic.path}
+							href={topic.path}
+							label={guideLabel(topic.label)}
+							currentPath={path}
+							pages={topic.guides.filter((guide) => guide.path !== migrationGuide)}
+						/>
+					))}
 				</ul>
-			</section>
-			<section aria-label="Feature guides">
-				<details
-					className="docs-nav-branch docs-nav-section"
-					open={path === featureIndex || path.startsWith(`${featureIndex}/`)}
-				>
-					<summary className="docs-nav-heading">
-						Feature guides <ChevronRight aria-hidden />
-					</summary>
-					<ul>
-						<li>
-							<DocumentationLink href={featureIndex} label="Guide index" />
-						</li>
-						{topics.map((topic) => {
-							const label = guideLabel(topic.label);
-							const current =
-								path === topic.path || topic.guides.some((guide) => guide.path === path);
-							return (
-								<li key={topic.path}>
-									{topic.guides.length === 0 ? (
-										<DocumentationLink href={topic.path} label={label} />
-									) : (
-										<details
-											className="docs-nav-branch"
-											open={current}
-											data-current={current || undefined}
-										>
-											<summary>
-												<span>{label}</span> <ChevronRight aria-hidden />
-											</summary>
-											<ul>
-												<li>
-													<DocumentationLink
-														href={topic.path}
-														label="Overview"
-														accessibleLabel={`${label} overview`}
-													/>
-												</li>
-												{topic.guides.map((guide) => (
-													<li key={guide.path}>
-														<DocumentationLink href={guide.path} label={guideLabel(guide.label)} />
-													</li>
-												))}
-											</ul>
-										</details>
-									)}
-								</li>
-							);
-						})}
-					</ul>
-				</details>
 			</section>
 			<section aria-label="API reference">
 				<h2 className="docs-nav-heading">API reference</h2>
 				<ul>
-					<li>
-						<DocumentationLink href="/docs/api" label="API index" />
-					</li>
-					{packages.map(([label, href]) => {
-						const pages = apiPages.filter((page) => page.path.startsWith(`${href}/`));
-						const current = path === href || pages.some((page) => page.path === path);
-						return (
-							<li key={href} className="docs-nav-package" data-current={current || undefined}>
-								<DocumentationLink href={href} label={label} />
-								{pages.length > 0 && (
-									<details className="docs-nav-branch" open={current}>
-										<summary aria-label={`${label} reference pages`}>
-											<ChevronRight aria-hidden />
-										</summary>
-										<ul>
-											{pages.map((page) => (
-												<li key={page.path}>
-													<DocumentationLink href={page.path} label={page.label} />
-												</li>
-											))}
-										</ul>
-									</details>
-								)}
-							</li>
-						);
-					})}
+					<li><DocumentationLink href="/docs/api" label="API index" /></li>
+					{apiPages.filter((page) => !page.path.includes("/reference/")).map((pkg) => (
+						<NavigationBranch
+							key={pkg.path}
+							href={pkg.path}
+							label={pkg.label}
+							currentPath={path}
+							pages={apiPages.filter((page) => page.path.startsWith(`${pkg.path}/`))}
+						/>
+					))}
 				</ul>
 			</section>
+			<DocumentationLink href={migrationGuide} label="Migrate to v3" />
 		</nav>
+	);
+}
+
+/** The topic link opens its overview. The adjacent disclosure lists its individual pages. */
+function NavigationBranch({ href, label, currentPath, pages }: {
+	href: string;
+	label: string;
+	currentPath: string;
+	pages: { path: string; label: string }[];
+}) {
+	const current = currentPath === href || currentPath.startsWith(`${href}/`) ||
+		pages.some((page) => page.path === currentPath);
+	return (
+		<li className="docs-nav-topic" data-current={current || undefined}>
+			<DocumentationLink href={href} label={label} />
+			{pages.length > 0 && (
+				<details className="docs-nav-branch" open={current}>
+					<summary aria-label={`Pages in ${label}`}>
+						<ChevronRight aria-hidden />
+					</summary>
+					<ul>
+						{pages.map((page) => (
+							<li key={page.path}>
+								<DocumentationLink href={page.path} label={guideLabel(page.label)} />
+							</li>
+						))}
+					</ul>
+				</details>
+			)}
+		</li>
 	);
 }
 
@@ -262,18 +230,15 @@ function guideLabel(title: string) {
 function DocumentationLink({
 	href,
 	label,
-	accessibleLabel,
 }: {
 	href: string;
 	label: string;
-	accessibleLabel?: string;
 }) {
 	const current = useLocation().pathname.replace(/\/$/, "") === href;
 	return (
 		<Link
 			to={href}
 			aria-current={current ? "page" : undefined}
-			aria-label={accessibleLabel}
 			className="docs-nav-link"
 		>
 			{label}

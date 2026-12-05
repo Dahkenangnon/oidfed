@@ -1,18 +1,13 @@
+/** Compose wallet federation roles on entity hosts and expose their protocol operations. */
+
 import type { BoundFederationOptions } from "@oidfed/core";
 import {
-	bindFederationOptions,
-	cloneData,
-	selectSigningEntry,
-	signingPublication,
-	validateSigningPurposes,
-} from "@oidfed/core";
-import type { KeyPurpose, KeyringEntry } from "@oidfed/crypto";
-/** Composable Wallet Provider, Credential Issuer, and Credential Verifier federation roles. */
-
-import {
 	assessEntity,
+	bindFederationOptions,
+	type ClientAttestation,
 	type ClientAttestationError,
-	type CreateClientAttestationParams,
+	type ClientInstanceAttestation,
+	cloneData,
 	type EntityAssessmentOptions,
 	type EntityContext,
 	type EntityRole,
@@ -21,24 +16,34 @@ import {
 	type FederationError,
 	FederationErrorCode,
 	invokeVerificationPolicy,
+	isProtocolSignerPublished,
 	type JWKSet,
 	type MetadataValidationOptions,
 	nowSeconds,
 	ok,
 	parseOAuthAuthorizationServerMetadata,
 	type Result,
+	selectSigningEntry,
 	selectTrustChain,
 	shortestChain,
+	signingPublication,
 	type TrustAnchorSet,
+	validateSigningPurposes,
 	validateTrustChain,
 	withMetadataJwkUse,
 } from "@oidfed/core";
+import type { KeyPurpose, KeyringEntry } from "@oidfed/crypto";
 import {
+	type AuthenticatedWalletRequest,
 	type AuthenticateWalletOptions,
+	type AuthenticateWalletRequestOptions,
 	authenticateWallet,
+	authenticateWalletRequest,
+	type CreateWalletAttestationParams,
 	createAttestation,
 	type VerifiedWalletAttestation,
 	verifyAttestation,
+	type WalletAttestationCreationOptions,
 	type WalletAttestationVerificationOptions,
 } from "./attestation.js";
 import {
@@ -46,6 +51,7 @@ import {
 	type AuthorizationRequestCreationOptions,
 	type AuthorizationRequestOptions,
 	completeRequest,
+	createDcApiSignature,
 	createRequest,
 	type PreparedAuthorizationRequest,
 	prepareRequest,
@@ -54,8 +60,16 @@ import {
 	type WalletAuthorizationRequest,
 } from "./authorization-request.js";
 import {
+	type FederatedCredentialError,
+	type FederatedCredentialVerificationOptions,
+	type VerifiedFederatedCredential,
+	verifyFederatedCredential,
+} from "./credential-verification.js";
+import { type KeyAttestationVerificationOptions, verifyKeyAttestation } from "./key-attestation.js";
+import {
 	credentialIssuerMetadataFor,
 	effectiveRoleSchemas,
+	issuerPublicationSchema,
 	publicationRoleSchemas,
 	type WalletRoleType,
 } from "./metadata.js";
@@ -65,25 +79,47 @@ import {
 	operationExhausted,
 	operationOptions,
 	protocolKeys,
+	providerSigningKeys,
 	requirePublishedProtocolSigner,
 	roleMetadata,
 	type TrustedWalletEntity,
 	trustedEntity,
 	type WalletTrustOptions,
 } from "./trust.js";
+import {
+	issueInstanceAttestation,
+	type VerifierAttestationCreationOptions,
+	type VerifierAttestationParams,
+} from "./verifier-attestation.js";
 
 /** Metadata is copied at construction. Instance operations combine host, role, then per-call options; attach the role before operations needing its signing identity. */
 export interface WalletRoleConfig {
-	/** Map walletAttestation and authorizationRequest to the host keyring as needed. */
+	/** Map role signing purposes to the host keyring. */
 	readonly signing?: Readonly<
-		Partial<Record<"walletAttestation" | "authorizationRequest", KeyPurpose>>
+		Partial<
+			Record<"walletAttestation" | "verifierAttestation" | "authorizationRequest", KeyPurpose>
+		>
 	>;
 	readonly options?: BoundFederationOptions<WalletTrustOptions>;
 	readonly metadata?: Readonly<Record<string, unknown>>;
 	readonly trustAnchors?: TrustAnchorSet;
 }
 
-abstract class WalletRole implements EntityRole {
+type SigningRoleConfig<K extends keyof NonNullable<WalletRoleConfig["signing"]>> = Omit<
+	WalletRoleConfig,
+	"signing"
+> & { readonly signing?: Readonly<Partial<Record<K, KeyPurpose>>> };
+
+/** The host key used to sign Wallet Attestations (§8.5.1). */
+export type WalletProviderRoleConfig = SigningRoleConfig<"walletAttestation">;
+/** The host key used to attest verifier instances (§8.1.1). */
+export type CredentialVerifierProviderRoleConfig = SigningRoleConfig<"verifierAttestation">;
+/** The verifier's protocol key for signing its own presentation requests (§8.6). */
+export type CredentialVerifierRoleConfig = SigningRoleConfig<"authorizationRequest">;
+/** Issuer metadata and trust settings. The host's issuance engine manages credential signing keys. */
+export type CredentialIssuerRoleConfig = Omit<WalletRoleConfig, "signing">;
+
+abstract class WalletRole<Config extends WalletRoleConfig> implements EntityRole {
 	/**
 	 * Assess a participant with role-appropriate metadata and independently configured accreditation
 	 * trust.
@@ -135,10 +171,16 @@ abstract class WalletRole implements EntityRole {
 		);
 	}
 	abstract readonly type: WalletRoleType;
+	/**
+	 * Mutable role metadata record deep-copied from config.metadata at construction. The readonly property
+	 * prevents reassignment, not edits to the record. Leaf and Authority snapshot this block during host
+	 * composition and invoke validateMetadata. Later edits to the role or its original input do not update
+	 * the host's published metadata.
+	 */
 	readonly metadata: Record<string, unknown>;
 	protected context?: EntityContext;
 	/** Detach supplied role metadata while retaining host-provided options and dependencies. */
-	constructor(readonly config: WalletRoleConfig = {}) {
+	constructor(readonly config: Config) {
 		this.metadata = cloneData(config.metadata ?? {});
 	}
 	/** Attach the role to one federation host; reuse with a different host context throws. */
@@ -149,9 +191,11 @@ abstract class WalletRole implements EntityRole {
 			this.config.signing,
 			this.type === "openid_wallet_provider"
 				? ["walletAttestation"]
-				: this.type === "openid_credential_verifier"
-					? ["authorizationRequest"]
-					: [],
+				: this.type === "openid_credential_verifier_provider"
+					? ["verifierAttestation"]
+					: this.type === "openid_credential_verifier"
+						? ["authorizationRequest"]
+						: [],
 		);
 		await signingPublication(context, this.config.signing);
 		this.context = context;
@@ -168,9 +212,12 @@ abstract class WalletRole implements EntityRole {
 	 * Check composed publication fields and bind a supplied credential_issuer to the host identity.
 	 */
 	validateMetadata(metadata: Readonly<Record<string, unknown>>, context: EntityContext): void {
-		const parsed = withMetadataJwkUse(publicationRoleSchemas[this.type], context.crypto).safeParse(
-			metadata,
-		);
+		const parsed = withMetadataJwkUse(
+			this.type === "openid_credential_issuer"
+				? issuerPublicationSchema(context.crypto.algorithmRegistry)
+				: publicationRoleSchemas[this.type],
+			context.crypto,
+		).safeParse(metadata);
 		if (!parsed.success)
 			throw new TypeError(`Invalid ${this.type} metadata: ${parsed.error.message}`);
 		if (
@@ -212,7 +259,7 @@ abstract class WalletRole implements EntityRole {
 async function signingEvidence(
 	id: string,
 	signer: KeyringEntry,
-	options: WalletTrustOptions,
+	options: WalletAttestationCreationOptions,
 ): Promise<Result<true>> {
 	try {
 		entityId(id);
@@ -235,12 +282,23 @@ async function signingEvidence(
 		return failure(
 			`Attached signing chain is invalid: ${checked.errors.map((error) => error.message).join("; ")}`,
 		);
+	if (options.walletProfile === "draft-06" && options.providerKeySource === "federation") {
+		const role = roleMetadata("openid_wallet_provider", id, checked.chain, options);
+		if (!role.ok) return role;
+		const keys = await providerSigningKeys(checked.chain, options, options.providerKeySource);
+		if (!keys.ok) return keys;
+		if (options.signal?.aborted || checked.chain.expiresAt <= nowSeconds(options.clock))
+			return failure("Signing evidence expired or was cancelled");
+		return isProtocolSignerPublished(signer, keys.value.keys, options.algorithmRegistry)
+			? ok(true)
+			: failure("Signer is absent from the provider's authenticated Federation Entity Keys");
+	}
 	return checked.chain.entityId === id
 		? requirePublishedProtocolSigner(checked.chain, "openid_wallet_provider", signer, options)
 		: failure("Attached signing chain is invalid or belongs to another entity");
 }
 
-abstract class AttestationConsumer extends WalletRole {
+abstract class AttestationConsumer<Config extends WalletRoleConfig> extends WalletRole<Config> {
 	/**
 	 * Establish provider trust and invoke the required host verifier for an alternative attestation
 	 * format.
@@ -272,20 +330,40 @@ abstract class AttestationConsumer extends WalletRole {
 			: failure("Provider evidence expired or was cancelled");
 	}
 	/**
-	 * Verify a JWT Wallet Attestation with trusted provider protocol keys; holder authentication is
-	 * separate.
+	 * Verify a JWT Wallet Attestation. Select walletProfile "draft-06" for the provider chain
+	 * and status checks. Holder authentication requires a separate proof.
 	 */
+	static verifyWalletAttestation(
+		jwt: string,
+		anchors: TrustAnchorSet,
+		options: WalletAttestationVerificationOptions & { walletProfile?: undefined },
+	): Promise<Result<VerifiedWalletAttestation, ClientAttestationError>>;
+	static verifyWalletAttestation(
+		jwt: string,
+		anchors: TrustAnchorSet,
+		options: WalletAttestationVerificationOptions,
+	): Promise<
+		Result<
+			VerifiedWalletAttestation<ClientAttestation | ClientInstanceAttestation>,
+			ClientAttestationError
+		>
+	>;
 	static async verifyWalletAttestation(
 		jwt: string,
 		anchors: TrustAnchorSet,
 		options: WalletAttestationVerificationOptions,
-	): Promise<Result<VerifiedWalletAttestation, ClientAttestationError>> {
+	): Promise<
+		Result<
+			VerifiedWalletAttestation<ClientAttestation | ClientInstanceAttestation>,
+			ClientAttestationError
+		>
+	> {
 		const scope = operationOptions(options);
 		return scope.ok ? verifyAttestation(jwt, anchors, scope.value) : scope;
 	}
 	/**
-	 * Authenticate the attestation and holder proof using configured replay and wallet acceptance
-	 * policies.
+	 * Authenticate the attestation and holder proof under OAuth Client Attestation draft 07.
+	 * For Wallet Draft 06 issuance, use authenticateWalletRequest.
 	 */
 	static async authenticateWallet(
 		attestation: string,
@@ -297,9 +375,19 @@ abstract class AttestationConsumer extends WalletRole {
 		return scope.ok ? authenticateWallet(attestation, proof, anchors, scope.value) : scope;
 	}
 	/**
-	 * Verify a JWT Wallet Attestation with trusted provider protocol keys; holder authentication is
-	 * separate.
+	 * Verify a JWT Wallet Attestation. Select walletProfile "draft-06" for the provider chain
+	 * and status checks. Holder authentication requires a separate proof.
+	 * Bound settings can select draft 06. Its signed claims may omit iss.
 	 */
+	verifyWalletAttestation(
+		jwt: string,
+		options?: BoundFederationOptions<WalletAttestationVerificationOptions>,
+	): Promise<
+		Result<
+			VerifiedWalletAttestation<ClientInstanceAttestation | ClientAttestation>,
+			ClientAttestationError
+		>
+	>;
 	verifyWalletAttestation(
 		jwt: string,
 		options: BoundFederationOptions<WalletAttestationVerificationOptions> = {},
@@ -311,8 +399,8 @@ abstract class AttestationConsumer extends WalletRole {
 		);
 	}
 	/**
-	 * Authenticate the attestation and holder proof using configured replay and wallet acceptance
-	 * policies.
+	 * Authenticate the attestation and holder proof under OAuth Client Attestation draft 07.
+	 * For Wallet Draft 06 issuance, use authenticateWalletRequest.
 	 */
 	authenticateWallet(
 		attestation: string,
@@ -344,6 +432,11 @@ abstract class AttestationConsumer extends WalletRole {
 	}
 }
 
+/**
+ * Trust options and the host verifier for an alternative Wallet Provider attestation format. The
+ * callback receives trusted evidence and protocol keys; the library does not infer how to verify an
+ * opaque format.
+ */
 export interface AttestationVerificationOptions extends WalletTrustOptions {
 	/** Verify the attestation with the supplied keys and apply format-specific checks before accepting it. */
 	readonly verifyAttestation: (
@@ -364,8 +457,88 @@ async function adapterKeys(
 		: ok(undefined);
 }
 
-export class WalletProviderRole extends WalletRole {
+/** A federation entity authorized to attest verifier instances (Wallet §6.2). */
+export class CredentialVerifierProviderRole extends WalletRole<CredentialVerifierProviderRoleConfig> {
+	readonly type = "openid_credential_verifier_provider";
+
+	constructor(config: CredentialVerifierProviderRoleConfig = {}) {
+		super(config);
+	}
+
+	/** Check a provider’s effective metadata, including its inline Verifier Attestation signing keys. */
+	static parseMetadata(metadata: unknown, options?: MetadataValidationOptions) {
+		return withMetadataJwkUse(
+			effectiveRoleSchemas.openid_credential_verifier_provider,
+			options,
+		).safeParse(metadata);
+	}
+	/** Check a partial provider publication before a superior supplies or constrains its fields. */
+	static parsePublicationMetadata(metadata: unknown, options?: MetadataValidationOptions) {
+		return withMetadataJwkUse(
+			publicationRoleSchemas.openid_credential_verifier_provider,
+			options,
+		).safeParse(metadata);
+	}
+	/** Resolve a verifier provider against the supplied anchors and return its effective metadata and trust evidence. */
+	static async discover(id: string, anchors: TrustAnchorSet, options: WalletTrustOptions) {
+		const scope = operationOptions(options);
+		return scope.ok
+			? trustedEntity("openid_credential_verifier_provider", id, anchors, scope.value)
+			: scope;
+	}
+	/** Resolve a verifier provider using the host’s configured trust anchors. */
+	discover(id: string, options: BoundFederationOptions<WalletTrustOptions> = {}) {
+		return CredentialVerifierProviderRole.discover(
+			id,
+			this.anchors(options),
+			this.options(options),
+		);
+	}
+	/** Sign an instance attestation after validating the provider key and the verifier’s authorization. The provider supplies the instance confirmation key and expiry. */
+	static async createVerifierAttestation(
+		id: string,
+		params: VerifierAttestationParams,
+		signer: KeyringEntry,
+		anchors: TrustAnchorSet,
+		options: VerifierAttestationCreationOptions,
+	) {
+		const scope = operationOptions(options);
+		return scope.ok ? issueInstanceAttestation(id, params, signer, anchors, scope.value) : scope;
+	}
+	/** Issue a Verifier Attestation using this host’s verifierAttestation signing purpose. The wallet verifies the attestation and the terminal’s signed request on receipt. */
+	async createVerifierAttestation(
+		params: VerifierAttestationParams,
+		options: BoundFederationOptions<VerifierAttestationCreationOptions> = {},
+	) {
+		const purpose = this.config.signing?.verifierAttestation;
+		if (!purpose) return failure("Configure the verifierAttestation signing purpose");
+		const host = this.identity();
+		const signer = await selectSigningEntry(host.crypto, purpose, {
+			issuer: host.entityId,
+			subject: params.sub,
+		});
+		return CredentialVerifierProviderRole.createVerifierAttestation(
+			host.entityId,
+			params,
+			signer,
+			this.anchors(options),
+			this.options(options),
+		);
+	}
+}
+
+/** A federation organization that attests wallet instances (§6.1). */
+export class WalletProviderRole extends WalletRole<WalletProviderRoleConfig> {
+	/**
+	 * The literal Entity Type Identifier for WalletProviderRole, used by host composition and metadata
+	 * validation.
+	 */
 	readonly type = "openid_wallet_provider";
+
+	constructor(config: WalletProviderRoleConfig = {}) {
+		super(config);
+	}
+
 	/**
 	 * Return a parse result for effective protocol metadata. Establish federation trust separately.
 	 */
@@ -389,13 +562,15 @@ export class WalletProviderRole extends WalletRole {
 		return scope.ok ? trustedEntity("openid_wallet_provider", id, anchors, scope.value) : scope;
 	}
 	/**
-	 * Create a signed instance attestation; validate any supplied signing chain before attaching it.
+	 * Sign a Wallet Attestation with the supplied signer. Pass `{ walletProfile: "draft-06" }`
+	 * for Wallet Architectures draft 06 (OAuth Client Attestation draft 12). The default is
+	 * OAuth Client Attestation draft 07. Any supplied Trust Chain is validated before attachment.
 	 */
 	static async createWalletAttestation(
 		id: string,
-		params: CreateClientAttestationParams,
+		params: CreateWalletAttestationParams,
 		signer: KeyringEntry,
-		options: WalletTrustOptions,
+		options: WalletAttestationCreationOptions,
 	): Promise<Result<string>> {
 		const scope = operationOptions(options);
 		if (!scope.ok) return scope;
@@ -407,11 +582,14 @@ export class WalletProviderRole extends WalletRole {
 		return WalletProviderRole.discover(id, this.anchors(options), this.options(options));
 	}
 	/**
-	 * Create a signed instance attestation; validate any supplied signing chain before attaching it.
+	 * Sign a Wallet Attestation with the host’s configured `walletAttestation` key. Pass
+	 * `{ walletProfile: "draft-06" }` for Wallet Architectures draft 06 (OAuth Client Attestation
+	 * draft 12). The default is OAuth Client Attestation draft 07. Any supplied Trust Chain is
+	 * validated before attachment.
 	 */
 	async createWalletAttestation(
-		params: CreateClientAttestationParams,
-		options: BoundFederationOptions<WalletTrustOptions> = {},
+		params: CreateWalletAttestationParams,
+		options: BoundFederationOptions<WalletAttestationCreationOptions> = {},
 	) {
 		const effective = this.options(options);
 		if (!this.config.signing?.walletAttestation)
@@ -428,18 +606,103 @@ export class WalletProviderRole extends WalletRole {
 	}
 }
 
+/** Trust and authorization-server discovery settings for a Credential Issuer. */
 export interface CredentialIssuerDiscoveryOptions extends WalletTrustOptions {
 	/** VCI §12.2.4 permits server selection; all preserves strict discovery. */
 	readonly authorizationServerPolicy?: "all" | "available";
 }
 
+/**
+ * Trusted issuer metadata with usable AS evidence and, under the available policy, individual AS
+ * failures. Each chain has its own expiration; this value is not an OAuth session, credential response,
+ * or token-verification result.
+ */
 export interface DiscoveredCredentialIssuer extends TrustedWalletEntity {
 	readonly authorizationServerErrors: readonly { entityId: string; error: FederationError }[];
 	readonly authorizationServers: readonly TrustedWalletEntity[];
 }
 
-export class CredentialIssuerRole extends AttestationConsumer {
+/** A federation credential issuer that evaluates wallet and key assurance before issuance (§§6.3, 8.4–8.5). */
+export class CredentialIssuerRole extends AttestationConsumer<CredentialIssuerRoleConfig> {
+	/**
+	 * The literal Entity Type Identifier for CredentialIssuerRole, used by host composition and metadata
+	 * validation.
+	 */
 	readonly type = "openid_credential_issuer";
+
+	constructor(config: CredentialIssuerRoleConfig = {}) {
+		super(config);
+	}
+
+	/** Validate the Wallet Provider's role metadata and chain against the issuer's anchors (§8.4). */
+	static discoverWalletProvider(
+		providerId: string,
+		anchors: TrustAnchorSet,
+		options: WalletTrustOptions,
+	) {
+		return WalletProviderRole.discover(providerId, anchors, options);
+	}
+	/** Obtain current Wallet Provider evidence using this issuer host's trust settings (§8.4). */
+	discoverWalletProvider(
+		providerId: string,
+		options: BoundFederationOptions<WalletTrustOptions> = {},
+	) {
+		return CredentialIssuerRole.discoverWalletProvider(
+			providerId,
+			this.anchors(options),
+			this.options(options),
+		);
+	}
+	/** At PAR or Token, authenticate the Wallet Draft 06 request with OAuth draft-12 dedicated PoP, provider trust, replay policy and host acceptance. The receipt expires at expiresAt. */
+	static async authenticateWalletRequest(
+		headers: Headers,
+		anchors: TrustAnchorSet,
+		options: AuthenticateWalletRequestOptions,
+	): Promise<Result<AuthenticatedWalletRequest, ClientAttestationError>> {
+		return authenticateWalletRequest(headers, anchors, options);
+	}
+	/** Authenticate a Wallet Draft 06 request at the Authorization Server with the configured anchors. Supply the AS audience and enforce the receipt’s expiresAt. */
+	authenticateWalletRequest(
+		headers: Headers,
+		options: BoundFederationOptions<AuthenticateWalletRequestOptions>,
+	) {
+		return CredentialIssuerRole.authenticateWalletRequest(
+			headers,
+			this.anchors(options),
+			this.options(options),
+		);
+	}
+	/** Verify the Key Attestation signer and claims. The Credential Issuer checks nonce, outer proof and framework requirements before issuance. */
+	static async verifyKeyAttestation(
+		jwt: string,
+		anchors: TrustAnchorSet,
+		options: KeyAttestationVerificationOptions,
+	) {
+		const scope = operationOptions(options);
+		if (!scope.ok) return scope;
+		try {
+			return await verifyKeyAttestation(jwt, anchors, scope.value);
+		} catch {
+			return failure("Key Attestation verification failed, timed out or was cancelled");
+		}
+	}
+	/** Verify Key Attestation evidence with this issuer’s settings. Enforce the nonce and outer proof binding in the Credential Request and observe expiresAt when present. */
+	verifyKeyAttestation(
+		jwt: string,
+		options: BoundFederationOptions<KeyAttestationVerificationOptions>,
+	) {
+		const scoped = this.options(options);
+		return CredentialIssuerRole.verifyKeyAttestation(
+			jwt,
+			options.trustAnchors ??
+				this.config.trustAnchors ??
+				scoped.trustAnchors ??
+				this.identity().trustAnchors ??
+				new Map(),
+			scoped,
+		);
+	}
+
 	/**
 	 * Return a parse result for effective protocol metadata. Establish federation trust separately.
 	 */
@@ -454,9 +717,10 @@ export class CredentialIssuerRole extends AttestationConsumer {
 	 * requirements; establish federation trust separately.
 	 */
 	static parsePublicationMetadata(metadata: unknown, options?: MetadataValidationOptions) {
-		return withMetadataJwkUse(publicationRoleSchemas.openid_credential_issuer, options).safeParse(
-			metadata,
-		);
+		return withMetadataJwkUse(
+			issuerPublicationSchema(options?.algorithmRegistry),
+			options,
+		).safeParse(metadata);
 	}
 	/**
 	 * Establish issuer trust and discover usable authorization servers under the configured
@@ -592,6 +856,7 @@ export class CredentialIssuerRole extends AttestationConsumer {
 	}
 }
 
+/** Trust inputs and host callbacks used to verify a credential. */
 export interface CredentialVerificationOptions extends WalletTrustOptions {
 	readonly verifyCredential: (
 		context: { credential: unknown; issuer: TrustedWalletEntity; keys: JWKSet | undefined },
@@ -599,8 +864,18 @@ export interface CredentialVerificationOptions extends WalletTrustOptions {
 	) => boolean | Promise<boolean>;
 }
 
-export class CredentialVerifierRole extends AttestationConsumer {
+/** A federation verifier that sends presentation requests and verifies credential issuers (§§6.4, 8.6–8.7). */
+export class CredentialVerifierRole extends AttestationConsumer<CredentialVerifierRoleConfig> {
+	/**
+	 * The literal Entity Type Identifier for CredentialVerifierRole, used by host composition and metadata
+	 * validation.
+	 */
 	readonly type = "openid_credential_verifier";
+
+	constructor(config: CredentialVerifierRoleConfig = {}) {
+		super(config);
+	}
+
 	/**
 	 * Return a parse result for effective protocol metadata. Establish federation trust separately.
 	 */
@@ -658,11 +933,58 @@ export class CredentialVerifierRole extends AttestationConsumer {
 		const scope = operationOptions(options);
 		return scope.ok ? createRequest(id, request, signer, scope.value) : scope;
 	}
+	/** Sign a terminal's Request Object with its own confirmation key and the provider's JWT. */
+	static async createAttestedAuthorizationRequest(
+		id: string,
+		request: Readonly<Record<string, unknown>>,
+		attestation: string,
+		instanceSigner: KeyringEntry,
+		options: AuthorizationRequestCreationOptions,
+	) {
+		if (typeof attestation !== "string")
+			return failure("A signed Verifier Attestation is required");
+		const scope = operationOptions(options);
+		return scope.ok ? createRequest(id, request, instanceSigner, scope.value, attestation) : scope;
+	}
+	/** Sign this organization's protected identity and shared DC API request payload. */
+	static createDcApiSignature(
+		id: string,
+		request: Readonly<Record<string, unknown>>,
+		signer: KeyringEntry,
+		options: AuthorizationRequestCreationOptions,
+	) {
+		return createDcApiSignature(id, request, signer, options);
+	}
+	/** Use the composed host's authorization-request signing key for a DC API signature. */
+	async createDcApiSignature(
+		request: Readonly<Record<string, unknown>>,
+		options: BoundFederationOptions<AuthorizationRequestCreationOptions> = {},
+	) {
+		const host = this.identity();
+		const purpose = this.config.signing?.authorizationRequest;
+		if (!purpose) return failure("Configure the authorizationRequest signing purpose");
+		const signer = await selectSigningEntry(host.crypto, purpose, { issuer: host.entityId });
+		return createDcApiSignature(host.entityId, request, signer, {
+			...this.options(options),
+			trustAnchors: this.anchors(options),
+		});
+	}
 	/** Check a redirect using current metadata retained for an original validated request result. */
 	static validateResponseRedirect(result: ValidatedWalletRequest, uri: string): Result<true> {
 		return validateResponseRedirect(result, uri);
 	}
-	/** Establish issuer trust and invoke the host verifier. The host owns credential format, proof, and status checks; this returns trusted issuer evidence on success. */
+	/** Verify issuer and signing-key binding for a presented credential under Wallet §8.7. */
+	static verifyFederatedCredential(
+		credential: string,
+		anchors: TrustAnchorSet,
+		options: FederatedCredentialVerificationOptions,
+	): Promise<Result<VerifiedFederatedCredential, FederatedCredentialError>> {
+		return verifyFederatedCredential(credential, anchors, options);
+	}
+	/**
+	 * Generic host credential verification with optional protocol keys. Use
+	 * verifyFederatedCredential for Wallet §8.7 issuer and signing-key binding.
+	 */
 	static async verifyCredential(
 		credential: unknown,
 		issuerId: string,
@@ -736,10 +1058,18 @@ export class CredentialVerifierRole extends AttestationConsumer {
 			},
 		);
 	}
-	/**
-	 * Use configured issuer trust and the required host callback for format, proof, and status
-	 * verification.
-	 */
+	/** Verify a presented credential under Wallet §8.7 with this role's configured trust. */
+	verifyFederatedCredential(
+		credential: string,
+		options: BoundFederationOptions<FederatedCredentialVerificationOptions>,
+	): Promise<Result<VerifiedFederatedCredential, FederatedCredentialError>> {
+		return CredentialVerifierRole.verifyFederatedCredential(
+			credential,
+			this.anchors(options),
+			this.options(options),
+		);
+	}
+	/** Generic host verification. Use verifyFederatedCredential for Wallet §8.7. */
 	verifyCredential(
 		credential: unknown,
 		issuerId: string,

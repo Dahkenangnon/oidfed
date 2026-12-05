@@ -1,3 +1,5 @@
+/** Render a button with a persistent pressed state. */
+
 "use client";
 
 import { Toggle as TogglePrimitive } from "@base-ui/react/toggle";

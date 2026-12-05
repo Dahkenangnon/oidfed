@@ -1,3 +1,5 @@
+/** Run expiration scans and display results against configurable thresholds. */
+
 import { Badge, Button, Input, Progress, Skeleton } from "@oidfed/ui";
 import { AlertTriangle, Clock, Download, Search, Settings2, Square, X } from "lucide-react";
 import Papa from "papaparse";

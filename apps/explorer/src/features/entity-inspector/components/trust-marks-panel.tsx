@@ -1,3 +1,5 @@
+/** Show the inspected entity’s Trust Marks and their validation results. */
+
 import {
 	Accordion,
 	AccordionContent,

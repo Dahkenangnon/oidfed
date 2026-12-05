@@ -1,3 +1,5 @@
+/** Define shared repository, cache, snapshot and transaction contracts for federation storage. */
+
 import type { EntityCollectionStore } from "./collection.js";
 import type { ReplayStore } from "./replay-store.js";
 import type {
@@ -20,6 +22,10 @@ export interface CacheStore {
 	clear(): Promise<void>;
 }
 
+/**
+ * An adapter's declared support for a repository or guarantee, such as replay claims, snapshots
+ * or transactions.
+ */
 export type StorageCapability =
 	| "subordinate:read"
 	| "subordinate:write"
