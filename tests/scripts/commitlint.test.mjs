@@ -14,14 +14,14 @@ function lint(message) {
 	});
 }
 
-test("commit subjects allow 72 characters and reject 73", () => {
+test("commit subjects allow 50 characters and reject 51", () => {
 	const prefix = "fix(core): ";
 	for (const suffix of ["", " (#116)"]) {
 		assert.doesNotThrow(() =>
-			lint(`${prefix}${"a".repeat(72 - prefix.length - suffix.length)}${suffix}`),
+			lint(`${prefix}${"a".repeat(50 - prefix.length - suffix.length)}${suffix}`),
 		);
 		assert.throws(
-			() => lint(`${prefix}${"a".repeat(73 - prefix.length - suffix.length)}${suffix}`),
+			() => lint(`${prefix}${"a".repeat(51 - prefix.length - suffix.length)}${suffix}`),
 			(error) => error.stdout.includes("header-max-length"),
 		);
 	}
@@ -38,10 +38,10 @@ test("development commits can omit a subject reference", () => {
 });
 
 test("URL fragments are not treated as issue references", () => {
-	assert.doesNotThrow(() => lint("fix(core): preserve https://example.com/#123 fragments"));
-	assert.doesNotThrow(() => lint("fix(core): preserve https://example.com/#123 (#116)"));
-	assert.doesNotThrow(() => lint("fix(core): preserve https://example.com/(#123)"));
-	assert.doesNotThrow(() => lint("fix(core): use https://github.com/owner/repo#115 (#116)"));
+	assert.doesNotThrow(() => lint("fix(core): keep https://example.com/#123 fragments"));
+	assert.doesNotThrow(() => lint("fix(core): keep https://example.com/#123 (#116)"));
+	assert.doesNotThrow(() => lint("fix(core): keep https://example.com/(#123)"));
+	assert.doesNotThrow(() => lint("fix(core): use https://github.com/o/r#115 (#116)"));
 });
 
 test("leading, embedded, and bracketed references are rejected", () => {
@@ -51,7 +51,7 @@ test("leading, embedded, and bracketed references are rejected", () => {
 		"fix(core): handle [#115] validation",
 		"fix(core): address #115 validation failures",
 		"fix(core): validate event dates #115",
-		"fix(core): preserve https://example.com/#123 [#115]",
+		"fix(core): keep https://example.com/#123 [#115]",
 	])
 		assert.throws(
 			() => lint(subject),
