@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-05
+
+### Features
+
+- Support OAuth Client Attestation draft 12 with a dedicated proof of possession or DPoP. Applications can select the profile and proof method. The existing draft-07 authentication APIs remain available.
+- Validate RFC 9964 AKP public keys in federation metadata and support explicitly enabled ML-DSA algorithms.
+
+### Fixes
+
+- Enforce discovery deadlines with custom transports and reject redirects for allowlisted discovery requests. Preserve bounded request-body reads across supported runtimes.
+
 ## [3.0.0] - 2026-11-26
 
 ### Breaking Changes
