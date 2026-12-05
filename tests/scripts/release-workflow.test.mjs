@@ -17,6 +17,7 @@ import {
 } from "../../scripts/release/services.mjs";
 
 import { releaseRequest } from "../../scripts/release/workflow.mjs";
+import { describeNpmAuthentication } from "../../scripts/release/npm-diagnostics.mjs";
 
 const ci = parse(readFileSync(".github/workflows/ci.yml", "utf8"));
 const security = parse(readFileSync(".github/workflows/security.yml", "utf8"));
@@ -263,10 +264,28 @@ test("workflow preserves permission boundaries and triggers releases on main", (
 	assert.equal(document.jobs.publish.concurrency.queue, "max");
 	assert.equal(document.jobs.publish.concurrency["cancel-in-progress"], false);
 	assert.equal(document.jobs.publish.environment, "npm");
+	const publishSteps = document.jobs.publish.steps;
+	const setup = publishSteps.find(step => step.uses?.startsWith("actions/setup-node@"));
+	assert.ok(setup);
+	assert.equal(setup.with["registry-url"], undefined);
+	assert.equal(publishSteps.find(step => step.id === "publish").env.NPM_CONFIG_REGISTRY, "https://registry.npmjs.org/");
+	assert.ok(publishSteps.some(step => step.if?.includes("steps.publish.outcome == 'failure'") && step.run.includes("npm-diagnostics.mjs")));
 	assert.equal(security.jobs.codeql.name, "CodeQL scan (SDK packages)");
 	assert.ok(
 		security.jobs.checks.steps.some((step) => step.run?.includes("--filter @oidfed/crypto build")),
 	);
+});
+
+test("npm diagnostics distinguish exchange and upload failures without exposing raw log data", () => {
+	const failure = [
+		"12 http fetch POST 404 https://registry.npmjs.org/-/npm/v1/oidc/token/exchange/package/@example%2ftest 80ms",
+		"13 verbose oidc Failed token exchange request with body message: private diagnostic detail",
+	].join("\n");
+	assert.match(describeNpmAuthentication(failure), /exchange returned HTTP 404\.$/);
+	assert.doesNotMatch(describeNpmAuthentication(failure), /https|private diagnostic|@example/);
+	assert.match(describeNpmAuthentication("15 verbose oidc Successfully retrieved and set token"), /obtained a publish token/);
+	assert.match(describeNpmAuthentication("11 verbose oidc Failed to fetch id_token from GitHub: detail"), /could not obtain an identity/);
+	assert.match(describeNpmAuthentication(""), /no recognized OIDC/);
 });
 
 test("release requests bind a squash commit title to one version bump and its changelog", () => {
