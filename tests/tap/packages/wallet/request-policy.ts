@@ -13,6 +13,140 @@ export default (QUnit: QUnit) => {
 	const { module, test } = QUnit;
 
 	module("wallet / request and effective metadata safeguards", () => {
+		test("delivery parameters cannot be nested inside a signed Request Object", async (t) => {
+			const f = await walletFederation();
+			const signer = new SigningEntryFixture(f.protocol.verifier.privateKey);
+			for (const field of [{ request: "nested" }, { request_uri: `${f.ids.verifier}/request` }]) {
+				const payload = { ...f.requestPayload, ...field };
+				t.false(
+					(
+						await CredentialVerifierRole.createAuthorizationRequest(
+							f.ids.verifier,
+							payload,
+							signer,
+							f.options,
+						)
+					).ok,
+				);
+				const signed = await token(payload, f.protocol.verifier.privateKey, "oauth-authz-req+jwt");
+				const prepared = await CredentialVerifierRole.prepareAuthorizationRequest(
+					{ client_id: payload.client_id, request: signed },
+					f.anchors,
+					f.options,
+				);
+				if (!prepared.ok) throw Error(prepared.error.description);
+				const result = await CredentialVerifierRole.completeAuthorizationRequest(
+					prepared.value,
+					signed,
+				);
+				t.true(
+					!result.ok && result.error.description.includes("outside the signed Request Object"),
+				);
+			}
+		});
+
+		test("verifier info has a typed envelope and references the active query", async (t) => {
+			const f = await walletFederation();
+			const signer = new SigningEntryFixture(f.protocol.verifier.privateKey);
+			const entry = {
+				format: "example",
+				data: { issuer: "example" },
+				credential_ids: ["identity"],
+			};
+			for (const verifier_info of [
+				[],
+				[{}],
+				[{ data: "jwt" }],
+				[{ format: "example" }],
+				[{ ...entry, data: [] }],
+				[{ ...entry, credential_ids: ["unknown"] }],
+				[{ ...entry, credential_ids: [] }],
+			]) {
+				const request = {
+					...f.requestPayload,
+					verifier_info,
+					response_mode: "dc_api",
+					expected_origins: [f.ids.verifier],
+				};
+				t.false(
+					(
+						await CredentialVerifierRole.createAuthorizationRequest(
+							f.ids.verifier,
+							request,
+							signer,
+							f.options,
+						)
+					).ok,
+				);
+				t.false(
+					(
+						await CredentialVerifierRole.createDcApiSignature(
+							f.ids.verifier,
+							request,
+							signer,
+							f.options,
+						)
+					).ok,
+				);
+			}
+			const request = {
+				...f.requestPayload,
+				dcql_query: undefined,
+				scope: "identity",
+				verifier_info: [entry],
+			};
+			t.false(
+				(
+					await CredentialVerifierRole.createAuthorizationRequest(
+						f.ids.verifier,
+						request,
+						signer,
+						f.options,
+					)
+				).ok,
+			);
+			t.true(
+				(
+					await CredentialVerifierRole.createAuthorizationRequest(f.ids.verifier, request, signer, {
+						...f.options,
+						scopeQuery: walletQuery,
+					})
+				).ok,
+			);
+		});
+
+		test("issuer encryption metadata distinguishes JWE key management and content encryption", async (t) => {
+			const f = await walletFederation();
+			const base = f.metadata.issuer.openid_credential_issuer;
+			for (const [alg, enc, valid] of [
+				["ECDH-ES", "A128GCM", true],
+				["profile-wrap", "profile-cipher", true],
+				["A128GCM", "ES256", false],
+				["ES256", "A128GCM", false],
+				["dir", "ECDH-ES", false],
+				["dir", "", false],
+			] as const) {
+				const fields = {
+					credential_response_encryption: {
+						alg_values_supported: [alg],
+						enc_values_supported: [enc],
+						encryption_required: false,
+					},
+				};
+				t.equal(CredentialIssuerRole.parsePublicationMetadata(fields).success, valid);
+				t.equal(CredentialIssuerRole.parseMetadata({ ...base, ...fields }).success, valid);
+			}
+			const fields = {
+				credential_request_encryption: {
+					jwks: { keys: [{ ...f.protocol.issuer.publicKey, alg: "ECDH-ES", use: "enc" }] },
+					enc_values_supported: ["ECDH-ES"],
+					encryption_required: false,
+				},
+			};
+			t.false(CredentialIssuerRole.parsePublicationMetadata(fields).success);
+			t.false(CredentialIssuerRole.parseMetadata({ ...base, ...fields }).success);
+		});
+
 		test("wrong inline typ is rejected before discovery", async (t) => {
 			const f = await walletFederation();
 			const jwt = await token(f.requestPayload, f.protocol.verifier.privateKey, "JWT");

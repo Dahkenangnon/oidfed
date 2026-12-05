@@ -116,6 +116,36 @@ export default (QUnit: QUnit) => {
 			}
 		}
 	});
+	test("verifier request validation applies the registered signing algorithm to mixed-use metadata", async (t) => {
+		const signer = new SigningEntryFixture((await generateSigningKey()).privateKey);
+		const { use: _, ...signingKey } = profileSigner("profile-sign", signer.signer).publicJwk;
+		const encryptionKey = {
+			...(await generateSigningKey()).publicKey,
+			alg: "ECDH-ES",
+			use: "enc",
+			kid: "enc",
+		};
+		const metadata = {
+			vp_formats_supported: { "dc+sd-jwt": {} },
+			jwks: { keys: [signingKey, encryptionKey] },
+		};
+		t.false(CredentialVerifierRole.parseMetadata(metadata, { algorithmRegistry }).success);
+		const f = await walletFederation({ verifierMetadata: metadata });
+		const prepared = await CredentialVerifierRole.prepareAuthorizationRequest(
+			{ client_id: f.requestPayload.client_id },
+			f.anchors,
+			{
+				...f.options,
+				engine: createProfileEngine(testEngine),
+				algorithmRegistry,
+				trustChain: f.chains.get(f.ids.verifier),
+				offline: true,
+			},
+		);
+		t.false(prepared.ok);
+		if (!prepared.ok)
+			t.true(/use|mixed/i.test(prepared.error.description), prepared.error.description);
+	});
 	test("request chain carriers preserve precedence and offline validation", async (t) => {
 		const f = await walletFederation();
 		const chain = f.chains.get(f.ids.verifier);

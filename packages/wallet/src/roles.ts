@@ -69,6 +69,7 @@ import { type KeyAttestationVerificationOptions, verifyKeyAttestation } from "./
 import {
 	credentialIssuerMetadataFor,
 	effectiveRoleSchemas,
+	issuerPublicationSchema,
 	publicationRoleSchemas,
 	type WalletRoleType,
 } from "./metadata.js";
@@ -210,9 +211,12 @@ abstract class WalletRole<Config extends WalletRoleConfig> implements EntityRole
 	 * Check composed publication fields and bind a supplied credential_issuer to the host identity.
 	 */
 	validateMetadata(metadata: Readonly<Record<string, unknown>>, context: EntityContext): void {
-		const parsed = withMetadataJwkUse(publicationRoleSchemas[this.type], context.crypto).safeParse(
-			metadata,
-		);
+		const parsed = withMetadataJwkUse(
+			this.type === "openid_credential_issuer"
+				? issuerPublicationSchema(context.crypto.algorithmRegistry)
+				: publicationRoleSchemas[this.type],
+			context.crypto,
+		).safeParse(metadata);
 		if (!parsed.success)
 			throw new TypeError(`Invalid ${this.type} metadata: ${parsed.error.message}`);
 		if (
@@ -717,9 +721,10 @@ export class CredentialIssuerRole extends AttestationConsumer<CredentialIssuerRo
 	 * requirements; establish federation trust separately.
 	 */
 	static parsePublicationMetadata(metadata: unknown, options?: MetadataValidationOptions) {
-		return withMetadataJwkUse(publicationRoleSchemas.openid_credential_issuer, options).safeParse(
-			metadata,
-		);
+		return withMetadataJwkUse(
+			issuerPublicationSchema(options?.algorithmRegistry),
+			options,
+		).safeParse(metadata);
 	}
 	/**
 	 * Establish issuer trust and discover usable authorization servers under the configured

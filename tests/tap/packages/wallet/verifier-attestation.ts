@@ -1014,6 +1014,43 @@ export default (QUnit: QUnit) => {
 				).ok,
 			);
 		});
+		test("default DCQL matching ignores annotations and preserves recognized constraints", async (t) => {
+			const { issue, sign, validate } = await setup();
+			const base = walletQuery.credentials[0]!;
+			const query = {
+				credentials: [{ ...base, claims: [{ path: ["name"] }] }],
+				credential_sets: [{ options: [["identity"]] }],
+			};
+			const jwt = value(await issue({ dcql_queries: [query] }));
+			const annotated = {
+				...query,
+				annotation: 42,
+				credentials: [
+					{
+						...base,
+						annotation: true,
+						meta: { ...base.meta, annotation: true },
+						claims: [{ path: ["name"], annotation: true }],
+					},
+				],
+				credential_sets: [{ ...query.credential_sets[0]!, annotation: true }],
+			};
+			const signed = value(await sign(jwt, { dcql_query: annotated }));
+			t.true((await validate(signed)).ok);
+			t.true(
+				(
+					await validate(signed, {
+						allowsAttestedQuery: ({ requested }) => requested.annotation === 42,
+					})
+				).ok,
+			);
+			const changed = {
+				...annotated,
+				credentials: [{ ...annotated.credentials[0]!, claims: [{ path: ["address"] }] }],
+			};
+			t.false((await validate(value(await sign(jwt, { dcql_query: changed })))).ok);
+		});
+
 		test("query refinement and Trust Mark policies cannot widen the verifier's configured permissions", async (t) => {
 			const f = await walletFederation({
 				verifierProvider: "self",

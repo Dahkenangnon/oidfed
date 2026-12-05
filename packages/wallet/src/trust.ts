@@ -1,5 +1,3 @@
-import { isProtocolSignerPublished, withMetadataJwkUse } from "@oidfed/core";
-import type { KeyringEntry } from "@oidfed/crypto";
 /** Wallet participant trust, supplied evidence, protocol keys, and shared operation limits. */
 
 import {
@@ -13,6 +11,7 @@ import {
 	FederationErrorCode,
 	type FederationOptions,
 	InternalErrorCode,
+	isProtocolSignerPublished,
 	type JWKSet,
 	JWKSetSchema,
 	MemoryFederationStorage,
@@ -29,13 +28,21 @@ import {
 	type TrustAnchorSet,
 	type ValidatedTrustChain,
 	validateTrustChain,
+	withMetadataJwkUse,
 } from "@oidfed/core";
+import type { KeyringEntry } from "@oidfed/crypto";
 import {
 	credentialIssuerMetadataFor,
 	effectiveRoleSchemas,
 	type WalletRoleType,
 } from "./metadata.js";
 
+/**
+ * Shared federation, supplied-evidence, and offline settings for wallet operations. Static discovery
+ * and verification receive an explicit anchor argument; instance methods resolve anchor defaults
+ * separately. Wallet operations share a fetch budget across discovery, candidate validation, AS
+ * discovery, and protocol-key retrieval. A supplied chain remains untrusted until validation succeeds.
+ */
 export interface WalletTrustOptions extends FederationOptions {
 	/** Local anchor configuration for signed-object creation and role defaults. */
 	readonly trustAnchors?: TrustAnchorSet;
@@ -48,6 +55,11 @@ export interface WalletTrustOptions extends FederationOptions {
 	readonly trustMarkIssuerKeys?: ReadonlyMap<string, JWKSet>;
 }
 
+/**
+ * Validated participant identifier, effective role metadata, and its supporting chain. readonly
+ * declarations constrain assignments in TypeScript; they do not freeze the returned nested metadata or
+ * chain. A declared object of this type is not proof that validation ran.
+ */
 export interface TrustedWalletEntity {
 	readonly entityId: string;
 	readonly metadata: Readonly<Record<string, unknown>>;
@@ -448,7 +460,7 @@ export async function prepareVerifierCandidates(
 				last = checked.error.description;
 				continue;
 			}
-			const metadata = roleMetadata("openid_credential_verifier", id, checked.value);
+			const metadata = roleMetadata("openid_credential_verifier", id, checked.value, options);
 			if (metadata.ok) {
 				eligible.push(checked.value);
 			} else last = metadata.error.description;

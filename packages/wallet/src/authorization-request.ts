@@ -254,6 +254,8 @@ const requestSchema = z.looseObject({
 });
 
 function validateRequestParameters(request: z.infer<typeof requestSchema>): Result<true> {
+	if (Object.hasOwn(request, "request") || Object.hasOwn(request, "request_uri"))
+		return failure("request and request_uri belong outside the signed Request Object");
 	// OpenID4VP §8.2 applies to direct_post.jwt through §8.3.1 as well.
 	if (request.response_uri !== undefined && request.redirect_uri !== undefined)
 		return failure("response_uri and redirect_uri cannot appear together");
@@ -497,6 +499,7 @@ function validateTransactionData(
 	const ids = new Set(credentials.map((credential) => credential.id));
 	// IDs are unique within a query, but separate superior scenarios can reuse them.
 	// Inspect every occurrence so metadata order cannot hide a binding-disabled query.
+	const sdJwtIds = new Set(credentials.filter((c) => c.format === "dc+sd-jwt").map((c) => c.id));
 	const bindingDisabledIds = new Set(
 		credentials
 			.filter(
@@ -524,6 +527,14 @@ function validateTransactionData(
 			return failure(
 				"Transaction data requires cryptographic holder binding for SD-JWT credentials",
 			);
+		for (const entry of data) {
+			if (
+				entry.transaction_data_hashes_alg !== undefined &&
+				entry.credential_ids.some((id) => sdJwtIds.has(id)) &&
+				!z.array(z.string().regex(/\S/)).min(1).safeParse(entry.transaction_data_hashes_alg).success
+			)
+				return failure("SD-JWT transaction_data_hashes_alg must list at least one hash algorithm");
+		}
 		return ok(data);
 	} catch {
 		return failure("Malformed or unbound transaction data");
@@ -782,7 +793,6 @@ async function completeRequestCandidate(
 	}
 	// Validate every supplied endpoint, even for an application-defined response mode.
 	for (const [field, value] of [
-		["request_uris", request.request_uri],
 		["response_uris", request.response_uri],
 		["redirect_uris", request.redirect_uri],
 	] as const) {
@@ -790,7 +800,7 @@ async function completeRequestCandidate(
 			const allowed = checkEndpoint(metadata.value, field, value);
 			if (!allowed.ok) {
 				safeLogger(saved.options.logger)?.warn(
-					`${field === "request_uris" ? "request_uri" : field === "response_uris" ? "response_uri" : "redirect_uri"} MUST match the effective Credential Verifier ${field} metadata`,
+					`${field === "response_uris" ? "response_uri" : "redirect_uri"} MUST match the effective Credential Verifier ${field} metadata`,
 				);
 				return allowed;
 			}
@@ -947,6 +957,7 @@ async function restrictInstanceQueries(
 	let permitted = queries;
 	for (const allowed of lists) {
 		if (!allowed) continue;
+		const constraints = options.allowsAttestedQuery ? [] : allowed.map(comparableQuery);
 		const matches: DcqlQuery[] = [];
 		for (const requested of permitted) {
 			if (options.allowsAttestedQuery) {
@@ -961,13 +972,67 @@ async function restrictInstanceQueries(
 						return result;
 					continue;
 				}
-			} else if (!allowed.some((item) => equalQuery(item, requested))) continue;
+			} else {
+				const candidate = comparableQuery(requested);
+				if (!constraints.some((item) => equalQuery(item, candidate))) continue;
+			}
 			matches.push(requested);
 		}
 		if (!matches.length) return failure("The query exceeds the verifier or instance authorization");
 		permitted = matches;
 	}
 	return ok(permitted);
+}
+
+/** Compare the DCQL fields defined by OpenID4VP §6 and Appendix B. Preserve opaque
+ * format metadata when the format is outside this implementation's vocabulary.
+ */
+function comparableQuery(query: DcqlQuery) {
+	return {
+		credentials: query.credentials.map(
+			({
+				id,
+				format,
+				meta,
+				multiple,
+				trusted_authorities,
+				require_cryptographic_holder_binding,
+				claims,
+				claim_sets,
+			}) => {
+				let formatMetadata = meta;
+				switch (format) {
+					case "dc+sd-jwt":
+						formatMetadata = { vct_values: meta.vct_values };
+						break;
+					case "mso_mdoc":
+						formatMetadata = { doctype_value: meta.doctype_value };
+						break;
+					case "jwt_vc_json":
+					case "jwt_vc_json-ld":
+					case "ldp_vc":
+						formatMetadata = { type_values: meta.type_values };
+						break;
+				}
+				return {
+					id,
+					format,
+					meta: formatMetadata,
+					multiple,
+					require_cryptographic_holder_binding,
+					claim_sets,
+					trusted_authorities: trusted_authorities?.map(({ type, values }) => ({ type, values })),
+					claims: claims?.map(({ id, path, values, intent_to_retain }) => ({
+						id,
+						path,
+						values,
+						...(format === "mso_mdoc" && { intent_to_retain }),
+					})),
+				};
+			},
+		),
+		credential_sets: query.credential_sets?.map(({ options, required }) => ({ options, required })),
+	};
 }
 
 /** JSON objects compare by member, arrays by position. Both inputs are parsed DCQL data. */

@@ -315,6 +315,27 @@ export default (QUnit: QUnit) => {
 			}
 		});
 
+		test("SD-JWT transaction hash negotiation is validated before signing or host approval", async (t) => {
+			const f = await walletFederation();
+			for (const [algorithms, valid] of [
+				[undefined, true],
+				[["sha-256"], true],
+				[["example-hash"], true],
+				[[], false],
+				["sha-256", false],
+				[[" "], false],
+				[[1], false],
+			] as const) {
+				const encoded = base64url.encode(
+					JSON.stringify({
+						type: "payment",
+						credential_ids: ["identity"],
+						transaction_data_hashes_alg: algorithms,
+					}),
+				);
+				await check(t, f, { transaction_data: [encoded] }, valid);
+			}
+		});
 		test("preserves encoded transaction strings and extension fields", async (t) => {
 			const f = await walletFederation();
 			const encoded = base64url.encode(
