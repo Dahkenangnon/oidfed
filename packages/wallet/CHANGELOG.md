@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-05
+
+### Breaking changes
+
+- A role instance can inherit the draft-06 Wallet Attestation profile. The result of `verifyWalletAttestation()` can therefore carry a signed attestation without an `iss` claim. Use `provider.entityId` for the authenticated Wallet Provider identity, or check `attestation.iss` before consuming the claim.
+- Configure each role’s signing purpose on that role. Use `walletAttestation` on the Wallet Provider, `authorizationRequest` on the Credential Verifier, and `verifierAttestation` on the Credential Verifier Provider. The Credential Issuer’s credential-format integration manages its credential signing keys.
+
+### Features
+
+- Implement OpenID Federation for Wallet Architectures draft 06 with APIs for the four federation roles, wallet instances, and verifier instances. Verify Wallet and Key Attestations for issuance, Verifier Attestations for presentation, and signed Digital Credentials API requests with platform origin binding.
+- Authenticate requests with OAuth Client Attestation draft 12 through `authenticateWalletRequest()`. The existing `authenticateWallet()` API supports draft 07.
+- Check attestation status and validate a credential issuer and its signing key with `verifyFederatedCredential()`. The issuer’s current effective inline `openid_credential_issuer.jwks` must contain the credential signing key. Historical protocol-key evidence remains unsupported.
+
 ## [3.0.0] - 2026-11-26
 
 ### Breaking Changes

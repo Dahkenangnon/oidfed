@@ -293,6 +293,25 @@ const cases = {
 		checked(await example(engine, outer, jwt, f.anchors, "expected"));
 		assert.equal((await example(engine, outer, jwt, f.anchors, "different")).ok, false);
 	},
+	async identifyWalletProvider() {
+		const issuer = new CredentialIssuerRole({
+			trustAnchors: f.anchors,
+			options: { walletProfile: "draft-06" },
+		});
+		await issuer.initialize({
+			entityId: f.ids.issuer,
+			crypto: FixtureCrypto.fromJWK(f.keys.issuer.privateKey),
+			options: f.options,
+		});
+		const jwt = await token(
+			{ sub: "wallet-solution", exp: 2000, iat: 1500, cnf: { jwk: f.protocol.issuer.publicKey } },
+			f.protocol.provider.privateKey,
+			"oauth-client-attestation+jwt",
+			{ trust_chain: f.chains.get(providerId) },
+		);
+		assert.deepEqual(await example(issuer, jwt), { providerId, claimedIssuer: undefined });
+		assert.deepEqual(await example(issuer, await signWallet()), { providerId, claimedIssuer: providerId });
+	},
 	async receiveInline() {
 		const chain = f.chains.get(f.ids.verifier);
 		const offline = { ...config, offline: true };
