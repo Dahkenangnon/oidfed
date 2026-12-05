@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.1.0] - 2026-12-05
+
+### Features
+
+- Generate ML-DSA keys and sign and verify statements on runtimes with native support for the selected algorithm.
+- Use `verify --algorithm` to require a signing algorithm for the target JWT. Use `--configuration-algorithm` to set a separate requirement for the discovered Entity Configuration, including during mixed-algorithm key rotation.
+
+### Fixes
+
+- Validate the identity and self-signature of a discovered Entity Configuration before using its keys, including when no algorithm flag is supplied.
+
 ## [3.0.0] - 2026-11-26
 
 ### Breaking Changes
