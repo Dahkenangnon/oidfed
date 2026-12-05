@@ -2,6 +2,7 @@
 
 // biome-ignore assist/source/organizeImports: Preserve dependency evaluation order.
 import { cloneData } from "@oidfed/core";
+import type { StatusListRetrieval } from "./attestation-status.js";
 import type { KeyringEntry } from "@oidfed/crypto";
 import { utf8Decode } from "@oidfed/crypto";
 import {
@@ -630,6 +631,7 @@ async function completeRequestImpl(
 	jwt: string,
 	context: AuthorizationRequestContext,
 	dc?: DcApiContext,
+	retrieval: StatusListRetrieval = {},
 ): Promise<Result<ValidatedWalletRequest>> {
 	const options = preparations.get(prepared)?.options;
 	if (!options || prepared.expiresAt <= nowSeconds(options.clock) || operationExhausted(options))
@@ -642,7 +644,7 @@ async function completeRequestImpl(
 		if (decoded.value.header.trust_chain !== undefined) {
 			// The signed object first arrived at completion. Bind its chain and recheck any retrieval URI.
 			const bound = await prepareRequest(outer, saved.anchors, options, false, jwt);
-			return bound.ok ? completeRequestImpl(bound.value, jwt, context, dc) : bound;
+			return bound.ok ? completeRequestImpl(bound.value, jwt, context, dc, retrieval) : bound;
 		}
 	}
 	if (outer?.request && outer.request !== jwt)
@@ -651,7 +653,7 @@ async function completeRequestImpl(
 	const eligible: ValidatedWalletRequest[] = [];
 	let rejected: Result<ValidatedWalletRequest> = failure("No eligible verifier chain");
 	for (const candidate of alternatives) {
-		const completed = await completeRequestCandidate(candidate, jwt, context, dc);
+		const completed = await completeRequestCandidate(candidate, jwt, context, dc, retrieval);
 		if (!completed.ok && completed.terminal) return { ok: false, error: completed.error };
 		if (completed.ok) eligible.push(completed.value);
 		else rejected = completed;
@@ -668,7 +670,9 @@ async function completeRequestImpl(
 			true,
 			fallback.retrievedRequest,
 		);
-		return discovered.ok ? completeRequestImpl(discovered.value, jwt, context, dc) : discovered;
+		return discovered.ok
+			? completeRequestImpl(discovered.value, jwt, context, dc, retrieval)
+			: discovered;
 	}
 	// Later candidates can outlast an earlier result's Request Object or policy deadline.
 	const current = eligible.filter(requestEvidenceIsCurrent);
@@ -691,8 +695,9 @@ async function completeRequestImpl(
 async function completeRequestCandidate(
 	prepared: PreparedAuthorizationRequest,
 	jwt: string,
-	context: AuthorizationRequestContext = {},
-	dc?: DcApiContext,
+	context: AuthorizationRequestContext,
+	dc: DcApiContext | undefined,
+	retrieval: StatusListRetrieval,
 ): Promise<PathResult<ValidatedWalletRequest>> {
 	safeLogger(preparations.get(prepared)?.options.logger)?.debug(
 		"Completing federation validation of an OpenID4VP Authorization Request",
@@ -742,6 +747,8 @@ async function completeRequestCandidate(
 	);
 	if (!parsed.success) return failure("Invalid OpenID4VP Request Object parameters");
 	const request = parsed.data;
+	if (!dc && (request.response_mode === "dc_api" || request.response_mode === "dc_api.jwt"))
+		return failure("Use verifyDcApiRequest with the platform origin for a signed DC API request");
 	const responseParameters = validateRequestParameters(request);
 	if (!responseParameters.ok) return responseParameters;
 	if (request.client_id !== saved.outer.client_id)
@@ -780,15 +787,16 @@ async function completeRequestCandidate(
 			completed.value,
 			saved.anchors,
 			saved.options,
+			retrieval,
 		);
 		if (!authenticated.ok) return authenticated;
 		attestation = authenticated.value;
 		const redirects = attestation.claims.redirect_uris;
-		if (
-			redirects &&
-			request.redirect_uri !== undefined &&
-			!redirects.includes(request.redirect_uri)
-		)
+		const destination =
+			request.response_mode === "direct_post" || request.response_mode === "direct_post.jwt"
+				? request.response_uri
+				: request.redirect_uri;
+		if (redirects && destination !== undefined && !redirects.includes(destination))
 			return failure("Redirect is outside the Verifier Attestation constraints");
 	}
 	// Validate every supplied endpoint, even for an application-defined response mode.

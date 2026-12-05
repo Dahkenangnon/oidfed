@@ -269,7 +269,14 @@ export default function walletStatusTests(QUnit: QUnit) {
 					/protected status transport/,
 				);
 				const local = createAttestationStatusValidator({ ...options, mode: "cache-only" });
-				assert.propContains(await local.check(input), { kind: "invalid", reason: "configuration" });
+				assert.propContains(await local.check(input), {
+					kind: "unavailable",
+					reason: "cache_miss",
+				});
+				assert.propContains(await local.check({ ...input, offline: false }), {
+					kind: "invalid",
+					reason: "configuration",
+				});
 				assert.propContains(await local.check({ ...input, offline: true }), {
 					kind: "unavailable",
 					reason: "cache_miss",
@@ -677,6 +684,84 @@ export default function walletStatusTests(QUnit: QUnit) {
 				assert.strictEqual(verifications, 1);
 			},
 		);
+
+		QUnit.test("signed ttl revalidates a longer-lived HTTP representation", async (assert) => {
+			const f = await fixture();
+			let now = 100;
+			const clock = { now: () => now };
+			const cache = { store: atomicCache(clock).store, scope: "http" };
+			let origin = await f.jwt({ ttl: 5 });
+			let httpSnapshot: string | undefined;
+			let requests = 0;
+			const options = { engine: testEngine, clock, cache, resolveSignerKeys: () => f.keys };
+			const checker = createAttestationStatusValidator({
+				...options,
+				httpClient: async (_url, init) => {
+					if (!httpSnapshot || (init && "cache" in init && init.cache === "no-cache")) {
+						requests++;
+						httpSnapshot = origin;
+					}
+					return new Response(httpSnapshot, {
+						headers: { "content-type": mediaType, "cache-control": "max-age=600" },
+					});
+				},
+			});
+			const input = { status: reference(1), attesterId };
+			assert.propContains(await checker.check(input), { accepted: true });
+			now = 104;
+			assert.propContains(
+				await createAttestationStatusValidator({ ...options, mode: "cache-only" }).check(input),
+				{ source: "cache" },
+			);
+			assert.strictEqual(requests, 1);
+			now = 105;
+			assert.propContains(await checker.check(input), { accepted: true });
+			assert.strictEqual(requests, 2, "unchanged representation is revalidated");
+			origin = await f.jwt({ iat: 106, ttl: 5, status_list: { bits: 1, lst: "eNpjAgAAAwAD" } });
+			now = 110;
+			assert.propContains(await checker.check(input), { accepted: false });
+			assert.strictEqual(requests, 3);
+		});
+
+		QUnit.test("concurrent refreshes preserve the longest ordering deadline", async (assert) => {
+			const f = await fixture();
+			let now = 100;
+			const clock = { now: () => now };
+			const { store, entries } = atomicCache(clock);
+			const options = {
+				engine: testEngine,
+				clock,
+				cache: { store, scope: "race" },
+				resolveSignerKeys: () => f.keys,
+			};
+			const older = await f.jwt({ iat: 95, ttl: 200, exp: 1000 });
+			const newer = await f.jwt({ iat: 96, ttl: 1, exp: 1000 });
+			const started = deferred(),
+				release = deferred();
+			const fast = createAttestationStatusValidator({
+				...options,
+				httpClient: async () => response(older),
+			});
+			const slow = createAttestationStatusValidator({
+				...options,
+				httpClient: async () => {
+					started.resolve();
+					await release.promise;
+					return response(newer);
+				},
+			});
+			const input = { status: reference(1), attesterId };
+			const pending = slow.check(input);
+			await started.promise;
+			assert.propContains(await fast.check(input), { kind: "checked" });
+			release.resolve();
+			assert.propContains(await pending, { kind: "checked" });
+			const [entry] = entries.values();
+			assert.strictEqual(entry?.snapshot?.usableUntil, 101);
+			assert.strictEqual(entry?.version.retainUntil, 600);
+			now = 402;
+			assert.propContains(await fast.check(input), { kind: "invalid", reason: "list_rollback" });
+		});
 
 		QUnit.test("keeps ordering evidence after a full cache reuse window", async (assert) => {
 			const f = await fixture();

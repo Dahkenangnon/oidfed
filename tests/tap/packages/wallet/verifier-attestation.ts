@@ -15,6 +15,7 @@ import {
 	type VerifierAttestationParams,
 	WalletInstance,
 } from "../../../../packages/wallet/src/index.js";
+import { trustedPath } from "../../../../packages/wallet/src/trust.js";
 import { generateSigningKey, SigningEntryFixture } from "../../fixtures/software-crypto.js";
 import { atomicCache } from "../../fixtures/status-cache.js";
 import { walletFederation, walletQuery } from "../../fixtures/wallet.js";
@@ -76,6 +77,7 @@ async function secondPath(
 	role: "provider" | "verifier",
 	metadata: Record<string, unknown>,
 	alternateFirst: boolean,
+	expiresAt?: number,
 ) {
 	const anchor = entityId("https://second-anchor.example");
 	const keys = await generateSigningKey();
@@ -88,7 +90,12 @@ async function secondPath(
 		new SigningEntryFixture(f.keys[role].privateKey),
 	);
 	const subordinate = await signEntityStatement(
-		{ ...value(decodeEntityStatement(statement!)).payload, iss: anchor, metadata },
+		{
+			...value(decodeEntityStatement(statement!)).payload,
+			iss: anchor,
+			metadata,
+			...(expiresAt !== undefined && { exp: expiresAt }),
+		},
 		signer,
 	);
 	const root = await signEntityStatement(
@@ -411,7 +418,15 @@ export default (QUnit: QUnit) => {
 			);
 			t.false((await validate(value(await sign(denied)))).ok);
 			const narrow = value(await issue({ redirect_uris: ["https://verifier.example/other"] }));
-			const checked = value(await validate(value(await sign(narrow))));
+			for (const response_mode of ["direct_post", "direct_post.jwt"]) {
+				const denied = await validate(value(await sign(narrow, { response_mode })));
+				t.propContains(denied, {
+					ok: false,
+					error: { description: "Redirect is outside the Verifier Attestation constraints" },
+				});
+			}
+			const permitted = value(await issue({ redirect_uris: [f.requestPayload.response_uri] }));
+			const checked = value(await validate(value(await sign(permitted))));
 			t.false(Verifier.validateResponseRedirect(checked, `${f.ids.verifier}/done`).ok);
 			t.false(Verifier.validateResponseRedirect(checked, `${f.ids.verifier}/other`).ok);
 			t.false(
@@ -707,6 +722,114 @@ export default (QUnit: QUnit) => {
 					const cancelled = new AbortController();
 					cancelled.abort();
 					t.false((await verify({ signal: cancelled.signal })).ok);
+				}
+			}
+		});
+		test("provider paths expiring during acceptance are excluded before yield and selection", async (t) => {
+			const { f, provider, issuer } = await setup();
+			const alternate = await secondPath(
+				f,
+				"provider",
+				{
+					openid_credential_verifier_provider: { jwks: { keys: [issuer.signer.publicJwk] } },
+				},
+				true,
+				1600,
+			);
+			for (const selection of [false, true])
+				for (const allExpired of [false, true]) {
+					f.setTime(1500);
+					const evaluated: string[] = [];
+					const options: AuthorizationRequestOptions = {
+						...f.options,
+						entityChains: new Map(),
+						...(selection && {
+							chainSelection(chains) {
+								t.deepEqual(
+									chains.map((c) => c.trustAnchorId),
+									[f.ids.anchor],
+								);
+								return chains[0]!;
+							},
+						}),
+					};
+					const result = await trustedPath(
+						"openid_credential_verifier_provider",
+						provider,
+						alternate.anchors,
+						options,
+						{
+							...(selection ? {} : { chain: alternate.chain }),
+							async accept(entity) {
+								evaluated.push(entity.trustChain.trustAnchorId);
+								await Promise.resolve();
+								if (!selection || evaluated.length === 2) f.setTime(allExpired ? 5000 : 1600);
+								return { ok: true, value: true };
+							},
+						},
+					);
+					t.true(evaluated.includes(alternate.anchor));
+					if (allExpired) t.false(result.ok);
+					else t.equal(value(result).entity.trustChain.trustAnchorId, f.ids.anchor);
+				}
+		});
+		test("the selected provider path authenticates both the attestation and its list", async (t) => {
+			for (const first of [false, true]) {
+				const { f, issuer, params, client, sign } = await setup();
+				const listSigner = new SigningEntryFixture(f.protocol.verifier.privateKey);
+				const alternate = await secondPath(
+					f,
+					"provider",
+					{
+						openid_credential_verifier_provider: {
+							jwks: { keys: [issuer.signer.publicJwk, listSigner.signer.publicJwk] },
+						},
+					},
+					first,
+				);
+				const uri = `${f.ids.provider}/status`;
+				const list = await signStatus(listSigner, uri, "eNpjAgAAAwAD");
+				let reads = 0;
+				f.routes.set(uri, () => {
+					reads++;
+					return new Response(list, { headers: { "content-type": "application/statuslist+jwt" } });
+				});
+				const inner = await issuer.signJwt(
+					new TextEncoder().encode(
+						JSON.stringify({
+							...params,
+							iss: f.ids.provider,
+							status: { status_list: { uri, idx: 0 } },
+						}),
+					),
+					{ typ: "verifier-attestation+jwt", alg: "ES256" },
+				);
+				const jwt = value(await sign(inner));
+				for (const select of [false, true]) {
+					reads = 0;
+					const prepared = value(
+						await Verifier.prepareAuthorizationRequest(
+							{ client_id: client, request: jwt },
+							alternate.anchors,
+							{
+								...f.options,
+								entityChains: new Map(),
+								...(select && {
+									chainSelection(chains) {
+										if (chains[0]?.entityId === f.ids.provider)
+											t.deepEqual(
+												chains.map((c) => c.trustAnchorId),
+												[alternate.anchor],
+											);
+										return chains[0]!;
+									},
+								}),
+							},
+						),
+					);
+					const result = value(await Verifier.completeAuthorizationRequest(prepared, jwt));
+					t.equal(result.verifierAttestation?.provider.trustChain.trustAnchorId, alternate.anchor);
+					t.equal(reads, 1);
 				}
 			}
 		});
@@ -1076,16 +1199,22 @@ export default (QUnit: QUnit) => {
 				(await validate(await outer(wrongProviderHint), { offline: false })).ok,
 				"discovery can independently authenticate the provider and both signatures",
 			);
-			t.true(
-				(
-					await validate(
-						await outer(good, instance, {
-							response_mode: "dc_api",
-							response_uri: undefined,
-							expected_origins: [f.ids.verifier],
-						}),
-					)
-				).ok,
+			for (const response_mode of ["dc_api", "dc_api.jwt"]) {
+				const result = await validate(
+					await outer(good, instance, {
+						response_mode,
+						response_uri: undefined,
+						expected_origins: [f.ids.verifier],
+					}),
+				);
+				t.true(!result.ok && result.error.description.includes("verifyDcApiRequest"));
+			}
+			f.requests.length = 0;
+			t.false((await validate(await outer(wrongProviderHint), { entityChains: f.chains })).ok);
+			t.deepEqual(
+				f.requests,
+				[],
+				"an invalid embedded provider hint fails offline despite a valid local chain",
 			);
 		});
 		test("default DCQL matching ignores annotations and preserves recognized constraints", async (t) => {

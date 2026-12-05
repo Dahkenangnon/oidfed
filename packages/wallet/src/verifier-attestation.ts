@@ -29,6 +29,7 @@ import { z } from "zod";
 import {
 	AttestationStatusClaimSchema,
 	type AttestationStatusResult,
+	type StatusListRetrieval,
 } from "./attestation-status.js";
 import {
 	CredentialVerifierMetadataSchema,
@@ -289,6 +290,7 @@ export async function verifyInstanceAttestation(
 		readonly walletIssuer?: string;
 		readonly attestationStatus?: VerifierAttestationStatusPolicy;
 	},
+	retrieval: StatusListRetrieval,
 ): Promise<PathResult<VerifiedVerifierAttestation>> {
 	const { jwt, claims, chain } = attestation;
 	const statusPolicy = options.attestationStatus;
@@ -304,6 +306,8 @@ export async function verifyInstanceAttestation(
 	// options.trustChain belongs to the verifier; the inner JOSE header identifies the provider's chain.
 	const { trustChain: _verifierChain, ...independent } = options;
 	const service = new JwsService(options);
+	const statuses = new Map<TrustedWalletEntity, AttestationStatusResult>();
+	let signatureFailure = false;
 	const selected = await trustedPath(type, claims.iss, anchors, independent, {
 		chain,
 		...(chain && options.offline ? { policy: "required-when-present" as const } : {}),
@@ -316,43 +320,58 @@ export async function verifyInstanceAttestation(
 					? { audience: { expected: options.walletIssuer, mode: "contains" as const } }
 					: {}),
 			});
-			if (verified.ok) return ok(true as const);
-			if (
-				verified.error.code === InternalErrorCode.Expired ||
-				verified.error.code === InternalErrorCode.InvalidClock ||
-				verified.error.code === InternalErrorCode.CryptoOperationFailed
-			)
-				return { ...verified, terminal: true };
-			return timeFailure(claims, options) ?? verified;
+			if (!verified.ok) {
+				if (
+					verified.error.code === InternalErrorCode.Expired ||
+					verified.error.code === InternalErrorCode.InvalidClock ||
+					verified.error.code === InternalErrorCode.CryptoOperationFailed
+				)
+					return { ...verified, terminal: true };
+				return timeFailure(claims, options) ?? verified;
+			}
+			if (!claims.status) return ok(true as const);
+			const checked = await checkProviderStatus(
+				claims.iss,
+				() => keys,
+				claims.status,
+				options,
+				statusPolicy,
+				retrieval,
+			);
+			if (!checked.ok) return { ...checked, terminal: true };
+			const status = checked.value;
+			if (status.kind === "checked") {
+				if (!status.accepted)
+					return { ...failure(`Verifier Attestation status: ${status.value}`), terminal: true };
+			} else if (
+				status.kind === "invalid" &&
+				status.reason === "signature" &&
+				!statusPolicy?.resolveSignerKeys
+			) {
+				// Another candidate may authenticate the same list with its own provider keys.
+				signatureFailure = true;
+				return failure("Verifier Attestation status: signature");
+			} else if (
+				status.kind !== "unavailable" ||
+				signatureFailure ||
+				statusPolicy?.allowUnavailable !== true
+			) {
+				return {
+					...failure(
+						`Verifier Attestation status: ${"reason" in status ? status.reason : status.kind}`,
+					),
+					terminal: true,
+				};
+			}
+			statuses.set(entity, status);
+			return ok(true as const);
 		},
 	});
-	if (!selected.ok) return selected;
+	if (!selected.ok) return signatureFailure ? { ...selected, terminal: true } : selected;
 	const provider = selected.value.entity;
-	const keys = (provider.metadata as CredentialVerifierProviderMetadata).jwks;
-	let status: AttestationStatusResult | undefined;
-	if (claims.status) {
-		const checked = await checkProviderStatus(
-			claims.iss,
-			() => keys,
-			claims.status,
-			options,
-			statusPolicy,
-		);
-		if (!checked.ok) return checked;
-		status = checked.value;
-		if (status.kind === "checked") {
-			if (!status.accepted)
-				return { ...failure(`Verifier Attestation status: ${status.value}`), terminal: true };
-		} else if (!(status.kind === "unavailable" && statusPolicy?.allowUnavailable === true)) {
-			const rejected = failure(
-				`Verifier Attestation status: ${"reason" in status ? status.reason : status.kind}`,
-			);
-			// A declined signer must not become acceptable through an unavailable-list fallback.
-			return status.kind === "invalid" && status.reason === "signer"
-				? { ...rejected, terminal: true }
-				: rejected;
-		}
-	}
+	const status = statuses.get(provider);
+	if (signatureFailure && status?.kind === "unavailable")
+		return { ...failure("Verifier Attestation status: signature"), terminal: true };
 	const expired = timeFailure(claims, options);
 	if (expired) return expired;
 	if (provider.trustChain.expiresAt <= nowSeconds(options.clock) || operationExhausted(options))

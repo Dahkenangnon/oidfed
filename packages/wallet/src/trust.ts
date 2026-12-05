@@ -365,6 +365,10 @@ async function* trustedPaths(
 				last = accepted.error.description;
 				continue;
 			}
+			if (checked.chain.expiresAt <= nowSeconds(options.clock)) {
+				last = "Wallet trust chain expired during validation";
+				continue;
+			}
 			safeLogger(options?.logger)?.info("Wallet entity trust validation completed");
 			const trusted = { entity, statements: path.statements };
 			if (options.chainSelection) eligible.push(trusted);
@@ -377,16 +381,19 @@ async function* trustedPaths(
 			yield failure("Wallet operation cancelled or exhausted its fetch budget");
 			return;
 		}
-		if (eligible.length) {
+		const now = nowSeconds(options.clock);
+		const current = eligible.filter(({ entity }) => entity.trustChain.expiresAt > now);
+		if (eligible.length && !current.length) last = "Wallet trust chains expired before selection";
+		if (current.length) {
 			const selected = selectTrustChain(
-				eligible.map(({ entity }) => entity.trustChain),
+				current.map(({ entity }) => entity.trustChain),
 				options,
 			);
 			if (!selected.ok) {
 				yield selected;
 				return;
 			}
-			const chosen = eligible.find(({ entity }) => entity.trustChain === selected.value);
+			const chosen = current.find(({ entity }) => entity.trustChain === selected.value);
 			yield chosen ? ok(chosen) : failure("Selected wallet chain is unavailable");
 			return;
 		}

@@ -5,6 +5,7 @@ import {
 	type AttestationStatusClaim,
 	type AttestationStatusResult,
 	type AttestationStatusValidatorOptions,
+	type StatusListRetrieval,
 	statusValidatorForSigner,
 } from "./attestation-status.js";
 import { failure, hasExplicitTransport, type WalletTrustOptions } from "./trust.js";
@@ -20,7 +21,7 @@ export type AttestationStatusPolicy = Pick<
 > & {
 	readonly resolveSignerKeys?: AttestationStatusValidatorOptions["resolveSignerKeys"];
 	/** Defaults to false. Permit unavailable status evidence only when the Trust Framework allows it.
-	 * Invalid lists and revoked or suspended attestations still fail. A usable cached list can be checked locally. Online retrieval requires an explicit httpClient.
+	 * Invalid lists and revoked or suspended attestations still fail. A usable cached list can be checked locally. An online cache miss without an explicit httpClient is a configuration error, even when allowUnavailable is true.
 	 */
 	readonly allowUnavailable?: boolean;
 };
@@ -32,6 +33,7 @@ export async function checkProviderStatus(
 	status: AttestationStatusClaim,
 	options: WalletTrustOptions & { readonly expectedAudience?: string },
 	statusPolicy?: AttestationStatusPolicy,
+	retrieval?: StatusListRetrieval,
 ): Promise<Result<AttestationStatusResult>> {
 	const { httpClient, expectedAudience: _attestationAudience, ...settings } = options;
 	const transport = !options.offline && hasExplicitTransport(options) ? httpClient : undefined;
@@ -51,6 +53,7 @@ export async function checkProviderStatus(
 							: undefined),
 			},
 			statusPolicy?.resolveSignerKeys ? "allow-missing" : "allow-unidentified-keys",
+			retrieval,
 		);
 		const result = await validator.check({
 			attesterId,

@@ -145,7 +145,7 @@ export class WalletInstance extends CredentialConsumer {
 		if (prepared.ok) this.#prepared.add(prepared.value);
 		return prepared;
 	}
-	/** Authenticate the signed request under the prepared verifier or terminal path and apply request policies. The wallet owns consent and presentation. */
+	/** Authenticate the signed request under the prepared verifier or terminal path and apply request policies. Use verifyDcApiRequest for signed DC API requests. The wallet owns consent and presentation. */
 	async completeAuthorizationRequest(
 		prepared: PreparedAuthorizationRequest,
 		jwt: string,

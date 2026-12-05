@@ -87,14 +87,15 @@ export function orderStatusList(
 ): OrderedUpdate {
 	const previous = readStatusCache(current, now);
 	if (previous === "corrupt") return { result: "ordering_unavailable" };
-	if (!previous || previous.version.issuedAt < candidate.version.issuedAt)
-		return { result: "current", next: candidate };
+	if (!previous) return { result: "current", next: candidate };
 	if (previous.version.issuedAt > candidate.version.issuedAt) return { result: "list_rollback" };
-	if (previous.version.conflict) return { result: "cache_conflict" };
 	const version = {
 		...candidate.version,
 		retainUntil: Math.max(candidate.version.retainUntil, previous.version.retainUntil),
 	};
+	if (previous.version.issuedAt < version.issuedAt)
+		return { result: "current", next: { ...candidate, version } };
+	if (previous.version.conflict) return { result: "cache_conflict" };
 	if (previous.version.fingerprint !== version.fingerprint) {
 		return { result: "cache_conflict", next: { version: { ...version, conflict: true } } };
 	}

@@ -122,7 +122,7 @@ export type AttestationStatusValidatorOptions = SharedStatusOptions &
 	(
 		| {
 				readonly mode?: "online";
-				/** Transport with network and DNS policy enforcement and manual redirect support. */
+				/** Transport must enforce destination and DNS policy, manual redirects and HTTP cache revalidation. */
 				readonly httpClient: HttpClient;
 		  }
 		| { readonly mode: "cache-only"; readonly httpClient?: never }
@@ -191,7 +191,7 @@ export interface AttestationStatusCheck {
 	readonly status: unknown;
 	/** Authenticated attester identity supplied to signer authorization and cache scoping. */
 	readonly attesterId: string;
-	/** Require a cached list for this check. */
+	/** Require cached evidence. Defaults to true in cache-only mode and false in online mode. */
 	readonly offline?: boolean;
 	/** Cancel retrieval and verification for this check. */
 	readonly signal?: AbortSignal;
@@ -324,10 +324,23 @@ export function createAttestationStatusValidator(
 	return statusValidatorForSigner(options, "allow-missing");
 }
 
+/** Raw response shared only while verifying one signed request across candidate provider paths. */
+export interface StatusListRetrieval {
+	list?: {
+		kind: "fetched";
+		uri: string;
+		jwt: string;
+		headers: Headers;
+		receivedAt: number;
+		responseDelay: number;
+	};
+}
+
 /** Unlabelled protocol keys are eligible when trust comes from the authenticated provider metadata. */
 export function statusValidatorForSigner(
 	options: AttestationStatusValidatorOptions,
 	keyId: "allow-missing" | "allow-unidentified-keys",
+	retrieval?: StatusListRetrieval,
 ): AttestationStatusValidator {
 	const transport = options.httpClient;
 	const cacheOnly = options.mode === "cache-only";
@@ -395,14 +408,16 @@ export function statusValidatorForSigner(
 			const response = await Promise.resolve()
 				.then(() => {
 					signal.throwIfAborted();
-					return transport(target, {
+					const init = {
 						method: "GET",
 						redirect: "manual",
+						cache: "no-cache",
 						credentials: "omit",
 						referrerPolicy: "no-referrer",
 						headers: { Accept: mediaType },
 						signal,
-					});
+					} satisfies RequestInit & { cache: "no-cache" };
+					return transport(target, init);
 				})
 				.catch(() => undefined);
 			if (!response) return unavailable("retrieval");
@@ -443,6 +458,7 @@ export function statusValidatorForSigner(
 			return bytes
 				? {
 						kind: "fetched" as const,
+						uri,
 						jwt: utf8Decode(bytes, { fatal: true }),
 						headers: response.headers,
 						receivedAt,
@@ -706,15 +722,18 @@ export function statusValidatorForSigner(
 					sha256Hex(JSON.stringify([cache.scope, attesterId, uri]), crypto.engine),
 				)}`
 			: undefined;
-		const lookupResult = key
-			? await lookup(key, uri, attesterId, offline, budget)
-			: { kind: "refresh" as const };
+		const previousFetch = !offline && retrieval?.list?.uri === uri ? retrieval.list : undefined;
+		const lookupResult =
+			key && !previousFetch
+				? await lookup(key, uri, attesterId, offline, budget)
+				: { kind: "refresh" as const };
 		if (lookupResult.kind === "hit") return lookupResult.list;
 		const { failure } = lookupResult;
 		if (offline) return failure ? invalid(failure) : unavailable("cache_miss");
 		let fetched: Awaited<ReturnType<typeof fetchList>>;
 		try {
-			fetched = await budget.run((signal) => fetchList(uri, signal));
+			fetched = previousFetch ?? (await budget.run((signal) => fetchList(uri, signal)));
+			if (retrieval && fetched.kind === "fetched") retrieval.list = fetched;
 		} catch (error) {
 			if (failure) return invalid(failure);
 			return error instanceof DOMException && error.name === "TimeoutError"
@@ -774,7 +793,7 @@ export function statusValidatorForSigner(
 				return invalid("reference");
 			const { uri, idx } = reference.data.status_list;
 			if (!allowed(uri)) return invalid("transport_policy");
-			const offline = input.offline === true;
+			const offline = input.offline ?? cacheOnly;
 			if (cacheOnly && !offline) return invalid("configuration");
 			const key = JSON.stringify([input.attesterId, uri]);
 			try {
