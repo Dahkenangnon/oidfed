@@ -40,8 +40,9 @@ maintainer session.
 
 ## Recover a release
 
-Check the workflow summary. If npm accepted the upload and confirmation is
-pending, wait for the version to appear before resuming. Sign in to [GitHub CLI](https://cli.github.com/)
+Check the workflow summary. After npm accepts an upload, the workflow allows
+ten minutes for the version to appear. If confirmation is still pending, wait for
+the version to appear before resuming. Sign in to [GitHub CLI](https://cli.github.com/)
 with permission to run the Release workflow, then use the saved run ID.
 
 ```sh

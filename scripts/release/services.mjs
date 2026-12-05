@@ -267,9 +267,14 @@ class RegistryConfirmationPending extends Error {}
 
 export async function confirmPublished(
 	record,
-	{ read = registryJson, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {},
+	{
+		read = registryJson,
+		sleep = (ms) => new Promise((r) => setTimeout(r, ms)),
+		uploadAccepted = false,
+	} = {},
 ) {
-	const delays = [2000, 4000, 8000, 16000, 30000, 30000, 30000];
+	// Poll for up to ten minutes after npm accepts the archive, or two after an uncertain write.
+	const delays = [2000, 4000, 8000, 16000, ...Array(uploadAccepted ? 19 : 3).fill(30_000)];
 	for (let attempt = 0; attempt <= delays.length; attempt++) {
 		const data = await registryVersion(record, read);
 		if (data) {
@@ -320,7 +325,7 @@ export async function publishRecords(
 				commandError = error;
 			}
 			try {
-				await confirmPublished(record, { read, sleep });
+				await confirmPublished(record, { read, sleep, uploadAccepted: !commandError });
 			} catch (error) {
 				const pending = error instanceof RegistryConfirmationPending;
 				const status = pending && !commandError ? "confirmation-pending" : "failed";
