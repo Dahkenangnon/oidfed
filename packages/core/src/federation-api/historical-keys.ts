@@ -92,7 +92,9 @@ export function createHistoricalKeysHandler(
  * Authenticate a Historical Keys Response with the expected issuer’s Federation Entity Keys and
  * validate its payload. Use selectHistoricalVerificationKey to check a former key for a
  * particular signing time.
+ * @param jwt - The signed Historical Keys Response in compact JWT form.
  * @param issuerJwks - Independently trusted verification keys for the response issuer.
+ * @param options - The expected issuer and JWT verification settings.
  * @returns The authenticated historical key records, or a verification error.
  */
 export async function verifyHistoricalKeysResponse(

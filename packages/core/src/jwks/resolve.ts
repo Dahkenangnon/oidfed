@@ -45,6 +45,7 @@ export interface ResolvedEntityKeys {
 /**
  * Resolve an entity’s protocol keys from its effective metadata. Try signed_jwks_uri first, then
  * inline jwks, then jwks_uri.
+ * @param entityMetadata - Effective metadata containing the entity’s protocol keys or their location.
  * @param federationEntityKeys - Trusted public keys used to verify a signed JWK Set.
  * @param options - Supply the expected signer and key owner. Enable allowFallback to try another
  * source after an availability failure.
