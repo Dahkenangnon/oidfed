@@ -25,7 +25,7 @@ export interface FetchSignedJwkSetOptions extends FederationOptions, VerifySigne
  * Fetch and verify a Signed JWK Set from `signed_jwks_uri`.
  *
  * - URL MUST use https and MUST NOT contain a fragment.
- * - HTTP response Content-Type MUST be `application/jwk-set+jwt`.
+ * - Requires the `application/jwk-set+jwt` response media type and accepts an optional UTF-8 charset.
  * - The returned JWT is then verified via `verifySignedJwkSet`
  *   (typ, signature against `signerJwks`, REQUIRED payload claims).
  */

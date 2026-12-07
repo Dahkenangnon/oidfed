@@ -795,7 +795,7 @@ export default (QUnit: QUnit) => {
 								headers: {
 									"content-type":
 										scenario.name === "content-type"
-											? `${MediaType.JwkSet}; charset=utf-8`
+											? `${MediaType.JwkSet}; charset=utf-16`
 											: MediaType.JwkSet,
 								},
 							});

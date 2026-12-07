@@ -9,7 +9,7 @@ import {
 	MediaType,
 } from "../constants.js";
 import { err, type FederationError, ok, type Result } from "../errors.js";
-import { isExactContentType, parseContentTypeHeader } from "../http.js";
+import { parseContentTypeHeader } from "../http.js";
 import { safeLogger } from "../logging.js";
 import type { FederationOptions } from "../types.js";
 import { fetchFailure } from "./fetch-failure.js";
@@ -19,7 +19,7 @@ import { readResponseBody } from "./response-body.js";
 
 export interface PerformFetchOptions extends FederationOptions {
 	headers?: RequestInit["headers"];
-	/** Matching override. JSON accepts parameters; Federation registered media types default to none. */
+	/** Override the default response media-type parameter rules. */
 	contentTypePolicy?: "exact" | "media-type";
 	/** Accept header to send. Defaults to application/entity-statement+jwt. */
 	accept?: string;
@@ -41,6 +41,37 @@ export interface PerformFetchOptions extends FederationOptions {
 	federationErrors?: boolean | readonly number[];
 }
 
+const federationResponseTypes = new Set<string>([
+	MediaType.EntityStatement,
+	MediaType.EntityEventsStatement,
+	MediaType.ResolveResponse,
+	MediaType.TrustChain,
+	MediaType.TrustMark,
+	MediaType.TrustMarkDelegation,
+	MediaType.TrustMarkStatusResponse,
+	MediaType.JwkSet,
+	"application/explicit-registration-response+jwt",
+]);
+
+/** Match the response type before reading its body. Some servers append a UTF-8 charset to federation artifacts. */
+function matchesContentType(
+	actual: string | null,
+	expected: string,
+	policy: PerformFetchOptions["contentTypePolicy"],
+): boolean {
+	const parsed = parseContentTypeHeader(actual);
+	const mediaType = expected.toLowerCase();
+	if (parsed?.mediaType.toLowerCase() !== mediaType) return false;
+	if (parsed.parameters.length === 0) return true;
+	if (policy !== undefined) return policy === "media-type";
+	if (mediaType === MediaType.Json) return true;
+	return (
+		federationResponseTypes.has(mediaType) &&
+		parsed.parameters.length === 1 &&
+		/^charset=(?:utf-8|"utf-8")$/i.test(parsed.parameters[0] ?? "")
+	);
+}
+
 /** Send an Entity Statement JWT once and return the bounded response for protocol verification. */
 export function postFederationEntityStatement(
 	url: string,
@@ -53,7 +84,9 @@ export function postFederationEntityStatement(
 		redirect: "manual",
 		entityStatementBody: jwt,
 		accept: options.expectedContentType,
-		contentTypePolicy: "exact",
+		...(!federationResponseTypes.has(options.expectedContentType.toLowerCase()) && {
+			contentTypePolicy: "exact" as const,
+		}),
 		expectedStatus: 200,
 		federationErrors: false,
 	});
@@ -105,11 +138,6 @@ export async function performFetchWithHeaders(
 	const accept = options?.accept ?? MediaType.EntityStatement;
 	const expectedContentType =
 		options?.expectedContentType !== undefined ? options.expectedContentType : accept;
-	const matchesContentType = (actual: string | null, expected: string) =>
-		(options?.contentTypePolicy ??
-			(expected.toLowerCase() === MediaType.Json ? "media-type" : "exact")) === "media-type"
-			? parseContentTypeHeader(actual)?.mediaType.toLowerCase() === expected.toLowerCase()
-			: isExactContentType(actual, expected);
 
 	const controller = new AbortController();
 	let timedOut = false;
@@ -188,7 +216,11 @@ export async function performFetchWithHeaders(
 					(Array.isArray(options?.federationErrors) &&
 						options.federationErrors.includes(response.status))) &&
 				!response.ok &&
-				matchesContentType(response.headers.get("content-type"), MediaType.Json)
+				matchesContentType(
+					response.headers.get("content-type"),
+					MediaType.Json,
+					options.contentTypePolicy,
+				)
 			) {
 				const body = await readResponseBody(response, maxResponseBytes, controller.signal);
 				try {
@@ -237,7 +269,10 @@ export async function performFetchWithHeaders(
 		}
 
 		const contentType = response.headers.get("content-type");
-		if (expectedContentType !== null && !matchesContentType(contentType, expectedContentType)) {
+		if (
+			expectedContentType !== null &&
+			!matchesContentType(contentType, expectedContentType, options.contentTypePolicy)
+		) {
 			void response.body?.cancel().catch(() => {});
 			const actual = contentType?.trim() || "<missing>";
 			return err(

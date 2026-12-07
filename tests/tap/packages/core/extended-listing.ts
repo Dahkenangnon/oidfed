@@ -223,11 +223,6 @@ export default (QUnit: QUnit) => {
 					undefined,
 					`Unexpected Content-Type '<missing>' from ${endpoint}, expected 'application/json'`,
 				],
-				[
-					200,
-					"application/json; charset=utf-8",
-					`Unexpected Content-Type 'application/json; charset=utf-8' from ${endpoint}, expected 'application/json'`,
-				],
 			] as const) {
 				for (const failCancellation of [false, true]) {
 					let cancelled = false;
@@ -510,7 +505,7 @@ export default (QUnit: QUnit) => {
 								error: "page_not_found",
 								error_description: "Unknown continuation cursor",
 							}),
-							{ status: 404, headers: { "Content-Type": "application/json" } },
+							{ status: 404, headers: { "Content-Type": "application/json;charset=UTF-8" } },
 						),
 				},
 			);
@@ -551,7 +546,7 @@ export default (QUnit: QUnit) => {
 			const httpClient: HttpClient = async () =>
 				new Response(JSON.stringify(body), {
 					status: 200,
-					headers: { "Content-Type": "application/json" },
+					headers: { "Content-Type": "application/json;charset=UTF-8" },
 				});
 			const result = await fetchExtendedSubordinatesList(
 				"https://ta.example.com/federation_extended_list",
@@ -649,7 +644,7 @@ export default (QUnit: QUnit) => {
 			const httpClient: HttpClient = async () =>
 				new Response(JSON.stringify({ error: "unsupported_parameter" }), {
 					status: 400,
-					headers: { "Content-Type": "application/json" },
+					headers: { "Content-Type": "application/json;charset=UTF-8" },
 				});
 			const result = await fetchExtendedSubordinatesList(
 				"https://ta.example.com/federation_extended_list",
@@ -685,26 +680,26 @@ export default (QUnit: QUnit) => {
 			if (!result.ok) t.true(result.error.description.toLowerCase().includes("content-type"));
 		});
 
-		test("rejects missing or parameterized Content-Type on 200", async (t) => {
-			const cases: Array<[string, Record<string, string> | undefined]> = [
-				["missing", undefined],
-				["parameterized", { "Content-Type": "application/json; charset=utf-8" }],
-			];
-
-			for (const [name, headers] of cases) {
-				const httpClient: HttpClient = async () =>
-					new Response(JSON.stringify({ subordinates: [] }), {
-						status: 200,
-						...(headers ? { headers } : {}),
-					});
-				const result = await fetchExtendedSubordinatesList(
-					"https://ta.example.com/federation_extended_list",
-					undefined,
-					{ engine: testEngine, httpClient },
-				);
-				t.false(result.ok, name);
-				if (!result.ok)
-					t.true(result.error.description.toLowerCase().includes("content-type"), name);
+		test("preserves authentication errors from UTF-8 JSON responses", async (t) => {
+			const result = await fetchExtendedSubordinatesList(
+				"https://ta.example.com/extended",
+				undefined,
+				{
+					engine: testEngine,
+					httpClient: async () =>
+						new Response(
+							JSON.stringify({ error: "invalid_client", error_description: "Unknown client" }),
+							{
+								status: 401,
+								headers: { "Content-Type": "application/json;charset=UTF-8" },
+							},
+						),
+				},
+			);
+			t.false(result.ok);
+			if (!result.ok) {
+				t.equal(result.error.code, "invalid_client");
+				t.equal(result.error.description, "Unknown client");
 			}
 		});
 

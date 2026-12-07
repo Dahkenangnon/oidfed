@@ -975,7 +975,7 @@ export default (QUnit: QUnit) => {
 				const httpClient: HttpClient = async () =>
 					new Response("eyJ.fake.jwt", {
 						status: 200,
-						headers: { "Content-Type": "application/trust-mark+jwt" },
+						headers: { "Content-Type": "application/trust-mark+jwt;charset=UTF-8" },
 					});
 				const result = await fetchTrustMark(
 					"https://ta.example.com/federation_trust_mark",
@@ -1050,10 +1050,10 @@ export default (QUnit: QUnit) => {
 				if (isErr(result)) t.true(result.error.description.includes("trust_mark_type"));
 			});
 
-			test("rejects missing or parameterized Content-Type", async (t) => {
+			test("rejects missing or unsupported Content-Type", async (t) => {
 				const cases: Array<[string, Record<string, string> | undefined]> = [
 					["missing", undefined],
-					["parameterized", { "Content-Type": "application/trust-mark+jwt; charset=utf-8" }],
+					["unsupported charset", { "Content-Type": "application/trust-mark+jwt; charset=utf-16" }],
 				];
 
 				for (const [name, headers] of cases) {
@@ -1097,7 +1097,7 @@ export default (QUnit: QUnit) => {
 				const httpClient: HttpClient = async () =>
 					new Response(responseJwt, {
 						status: 200,
-						headers: { "Content-Type": "application/trust-mark-status-response+jwt" },
+						headers: { "Content-Type": "application/trust-mark-status-response+jwt;charset=UTF-8" },
 					});
 				const result = await fetchTrustMarkStatus(
 					"https://ta.example.com/federation_trust_mark_status",
@@ -1148,14 +1148,14 @@ export default (QUnit: QUnit) => {
 				if (isErr(result)) t.true(result.error.description.includes("Content-Type"));
 			});
 
-			test("rejects missing or parameterized Content-Type", async (t) => {
+			test("rejects missing or unsupported Content-Type", async (t) => {
 				const signerKeys = await _genKey("ES256");
 				const responseJwt = await buildStatusResponseJwt("active", signerKeys);
 				const cases: Array<[string, Record<string, string> | undefined]> = [
 					["missing", undefined],
 					[
-						"parameterized",
-						{ "Content-Type": "application/trust-mark-status-response+jwt; charset=utf-8" },
+						"unsupported charset",
+						{ "Content-Type": "application/trust-mark-status-response+jwt; charset=utf-16" },
 					],
 				];
 
@@ -1180,7 +1180,7 @@ export default (QUnit: QUnit) => {
 				const httpClient: HttpClient = async () =>
 					new Response(responseJwt, {
 						status: 200,
-						headers: { "Content-Type": "application/trust-mark-status-response+jwt" },
+						headers: { "Content-Type": "application/trust-mark-status-response+jwt;charset=UTF-8" },
 					});
 				const result = await fetchTrustMarkStatus(
 					"https://ta.example.com/federation_trust_mark_status",

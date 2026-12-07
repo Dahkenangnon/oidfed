@@ -1,5 +1,5 @@
 import type QUnit from "qunit";
-import { FederationErrorCode, JwtTyp } from "../../../../packages/core/src/constants.js";
+import { FederationErrorCode, JwtTyp, MediaType } from "../../../../packages/core/src/constants.js";
 import { isErr, isOk } from "../../../../packages/core/src/errors.js";
 import { performFetch } from "../../../../packages/core/src/http/fetch.js";
 import { isAvailabilityFailure } from "../../../../packages/core/src/http/fetch-failure.js";
@@ -30,6 +30,31 @@ export default (QUnit: QUnit) => {
 	const { module, test } = QUnit;
 
 	module("core / bounded discovery transport", () => {
+		test("limits UTF-8 tolerance to known federation response types", async (t) => {
+			for (const [expected, acceptsCharset] of [
+				[MediaType.EntityStatement, true],
+				[MediaType.EntityEventsStatement, true],
+				[MediaType.ResolveResponse, true],
+				[MediaType.JwkSet, true],
+				[MediaType.TrustMark, true],
+				[MediaType.TrustMarkStatusResponse, true],
+				[MediaType.TrustMarkDelegation, true],
+				[MediaType.TrustChain, true],
+				["application/explicit-registration-response+jwt", true],
+				["application/example+jwt", false],
+				["application/example+json", false],
+			] as const) {
+				const result = await performFetch("https://example.com/artifact", {
+					engine: testEngine,
+					expectedContentType: expected,
+					httpClient: async () =>
+						new Response("artifact", {
+							headers: { "Content-Type": `${expected}; Charset="Utf-8"` },
+						}),
+				});
+				t.equal(result.ok, acceptsCharset, expected);
+			}
+		});
 		test("an allowlist disables redirects before transport", async (t) => {
 			const url = "https://example.com/config";
 			let requests = 0;
@@ -270,18 +295,34 @@ export default (QUnit: QUnit) => {
 				t.true(result.error.description.includes("Content-Type"));
 			}
 		});
-		test("rejects response with Content-Type including parameters", async (t) => {
-			const mockFetch = async () =>
-				new Response("jwt-token", {
-					status: 200,
-					headers: { "Content-Type": "application/entity-statement+jwt; charset=utf-8" },
-				});
-			const result = await fetchEntityConfiguration("https://example.com" as EntityId, {
-				engine: testEngine,
-				httpClient: mockFetch,
-			});
-			t.true(isErr(result));
-			if (isErr(result)) t.true(result.error.description.includes("Content-Type"));
+		test("accepts only an optional UTF-8 charset on Entity Statement lookups", async (t) => {
+			const subject = "https://example.com" as EntityId;
+			for (const [contentType, accepted] of [
+				["application/entity-statement+jwt", true],
+				["application/entity-statement+jwt;charset=UTF-8", true],
+				['Application/Entity-Statement+JWT; Charset="utf-8"', true],
+				["application/entity-statement+jwt;charset=iso-8859-1", false],
+				["application/entity-statement+jwt;profile=example", false],
+				["application/entity-statement+jwt;charset=utf-8;charset=utf-8", false],
+				["application/entity-statement+jwt;", false],
+				["application/jwt;charset=utf-8", false],
+			] as const) {
+				const options = {
+					engine: testEngine,
+					httpClient: async () =>
+						new Response("original.jwt.bytes", {
+							headers: { "Content-Type": contentType },
+						}),
+				};
+				for (const result of [
+					await fetchEntityConfiguration(subject, options),
+					await fetchSubordinateStatement("https://superior.example/fetch", subject, options),
+				]) {
+					t.equal(result.ok, accepted, contentType);
+					if (result.ok) t.equal(result.value, "original.jwt.bytes");
+					else t.true(result.error.description.includes("Content-Type"));
+				}
+			}
 		});
 		test("rejects response with missing Content-Type", async (t) => {
 			const mockFetch = async () => new Response("jwt-token", { status: 200 });
