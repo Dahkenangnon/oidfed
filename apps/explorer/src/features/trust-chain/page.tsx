@@ -4,8 +4,8 @@ import type { TrustChain } from "@oidfed/core";
 import { Badge, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from "@oidfed/ui";
 import { CheckCircle, Link, XCircle } from "lucide-react";
 import { useMemo, useState } from "react";
-import { useParams } from "react-router";
 import { usePageTitle } from "@/hooks/use-page-title";
+import { useRouteEntityId } from "@/hooks/use-route-entity-id";
 import { ResolvedMetadataDiff } from "../../components/shared/resolved-metadata-diff";
 import { NoTrustAnchorsWarning } from "../../components/shared/trust-anchor-warning";
 import { useTrustAnchorSet } from "../../hooks/use-trust-anchor-set";
@@ -27,8 +27,7 @@ import { usePolicyLevelDiff } from "./hooks/use-policy-level-diff";
 
 export function TrustChainPage() {
 	usePageTitle("Trust Chain — OidFed Explorer");
-	const { entityId: rawEntityId } = useParams<{ entityId?: string }>();
-	const entityId = rawEntityId ? decodeURIComponent(rawEntityId) : undefined;
+	const entityId = useRouteEntityId();
 
 	const {
 		trustAnchorSet,
@@ -106,6 +105,19 @@ export function TrustChainPage() {
 				</p>
 			</div>
 
+			{trustAnchorSet && (
+				<p className="text-sm">
+					Anchor keys:{" "}
+					{anchorsWithoutJwks.length
+						? `Learned through HTTPS discovery for ${anchorsWithoutJwks.join(", ")}.`
+						: "Pinned in Settings."}
+				</p>
+			)}
+			{trustAnchorSet && failedAnchors.length > 0 && (
+				<p className="text-sm" role="status">
+					Unavailable anchors: {failedAnchors.map((a) => a.entityId).join(", ")}
+				</p>
+			)}
 			<ChainForm initialEntityId={entityId} loading={loading} onRefetch={refetch} />
 
 			{!trustAnchorSet && !loadingAnchors && (
@@ -120,7 +132,9 @@ export function TrustChainPage() {
 					<div className="text-center space-y-2 text-muted-foreground">
 						<Link className="size-10 mx-auto opacity-40 dark:opacity-30" />
 						<p className="text-sm">
-							Enter an entity identifier above to resolve and visualize its trust chains
+							{entityId
+								? "No chain to the available anchors."
+								: "Enter an Entity ID to discover its trust chains."}
 						</p>
 					</div>
 				</div>

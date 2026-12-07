@@ -1,8 +1,14 @@
 # @oidfed/explorer
 
-Inspect Entity Configurations, trust chains, metadata policies, trust marks, and subordinate listings in the browser. The explorer is a static client-side app: requests go directly to federation endpoints, which must allow browser access through CORS. The browser must also trust their TLS certificates.
+Inspect Entity Configurations, trust chains, metadata policies, trust marks, and subordinate listings in the browser. Enter the HTTPS Entity ID, including its path, in Entity Inspector. Hosted Explorer defaults to **Server-side relay** for eligible public reads. The relay receives the lookup URLs. Select **Browser only** in the topbar before fetching to contact endpoints directly. A mode change, including one made with a retry button, is remembered on this browser across routes and reloads. Explorer verifies the returned statements in the browser. A verified self-signature establishes control of the published keys. Use Trust Chain Explorer with an independently pinned anchor to establish federation trust.
 
 The current views cover the base federation workflows. There are no dedicated Extended Listing, Subordinate Events, Entity Collection, or wallet protocol views. Entity Inspector can display their published metadata; this does not run their protocol operations or add them to every health probe.
+
+Before following an advertised endpoint, the relay checks the Entity Configuration’s response media type with Core and verifies its identity, time claims, and self-signature. Health Check reports HTTP status and base media type for each endpoint it probes.
+
+## Try a public entity
+
+Start with the [OidFed reference federation](https://fed.oidfed.com/). To inspect an independent implementation, paste `https://rp1.oidf-pilot.edugain.org` into Entity Inspector. This relying party participates in the eduGAIN OpenID Federation Pilot. Its `authority_hints` claim identifies the intermediate authority you can inspect next. [Shibboleth’s trust-chain walkthrough](https://shibboleth.atlassian.net/wiki/spaces/IDPPLUGINS/pages/5643173896/OIDFEDTrustChainResolution)
 
 ## Running locally
 
@@ -11,14 +17,21 @@ Use the Node version in [`.node-version`](../../../.node-version) and run these 
 ```bash
 # Build Explorer and its workspace dependencies before the first dev run
 pnpm exec turbo run build --filter=@oidfed/explorer
-# → apps/explorer/dist/ (static site)
+# → apps/explorer/dist/ (site and Pages worker)
 
 # Dev server (hot reload)
 pnpm --filter @oidfed/explorer dev
 # → http://localhost:5173
 
+# Optional second terminal for public lookups without CORS
+pnpm --filter @oidfed/explorer dev:relay
+
 # Type-check
 pnpm exec turbo run typecheck --filter=@oidfed/explorer
+
+# Run Explorer unit tests and the browser discovery regression
+pnpm --filter @oidfed/explorer test
+pnpm --filter @oidfed/explorer test:browser
 
 # Preview production build locally
 pnpm --filter @oidfed/explorer preview
@@ -30,6 +43,8 @@ To test against the local dev federation, start it first; see [development guide
 
 Cloudflare Pages builds Explorer from the repository root on each push to `main`. The [Pages settings](../../../.github/maintainers/development.md#cloudflare-pages) list the build command, output directory, and production branch controls.
 
+The production build includes a Pages worker for `/api/federation/read`. It uses public Internet egress; do not attach a private network or forward credentials. The local worker restricts outbound connections to public addresses. Both reject redirects and cap each upstream response at 512 KiB. Each worker instance admits 16 concurrent operations and 90 requests per client per minute. Recognized private hostnames, settings imports, and Trust Mark status submissions use the browser path. Select Browser only before entering private entities with public-looking DNS names. With no saved preference, Explorer checks for the relay with a same-origin HEAD request containing no Entity ID. Static deployments default to Browser only.
+
 ## Routes
 
 The app uses hash routing. The paths below follow `/#` in a browser URL, for example `https://explore.oidfed.com/#/entity`. Encode an Entity Identifier when placing it in a path segment.
@@ -39,7 +54,7 @@ The app uses hash routing. The paths below follow `/#` in a browser URL, for exa
 | `/` | Home |
 | `/entity[/:entityId]` | Entity Inspector |
 | `/chain[/:entityId]` | Trust Chain Explorer |
-| `/resolve` | Resolve Endpoint Proxy |
+| `/resolve` | Query a Resolve Endpoint |
 | `/topology` | Topology Graph |
 | `/subordinates` | Subordinate Listing |
 | `/expiry` | Expiration Dashboard |
@@ -93,8 +108,8 @@ All identifiers below use `https://<host>.ofed.test:8443`.
 | Trust Chain Explorer | `op-ma` | Alternative paths to the government and industry TAs |
 | Trust Chain Explorer | `op-deep-co` | Expected constraint failure under `max_path_length=0` |
 | Trust Chain Explorer | `op-po` | Changes in the Policy Diff view |
-| Resolve Endpoint Proxy | Resolver `ta-sa`, subject `op-sa`, anchor `ta-sa` | The authority's signed resolve response |
-| Resolve Endpoint Proxy | Resolver `ta-gov-ma`, subject `op-ma`, both multi-anchor TAs | Resolution with multiple configured anchors |
+| Query a Resolve Endpoint | Resolver `ta-sa`, subject `op-sa`, anchor `ta-sa` | The authority's signed resolve response |
+| Query a Resolve Endpoint | Resolver `ta-gov-ma`, subject `op-ma`, both multi-anchor TAs | Resolution with multiple configured anchors |
 | Topology Graph | `ta-sa` or `ta-hi` | Four-node or seven-node hierarchy |
 | Topology Graph | `ta-x-xf` with `ta-y-xf` as an additional TA | The two federation structures and bridge |
 | Subordinate Listing | `ta-sa` | Three immediate subordinates: one OP and two RPs |
@@ -110,12 +125,10 @@ Policy Simulator accepts local JSON without network access. For an example, use 
 
 ## Trust Mark inspection limits
 
-The Trust Mark Viewer checks the signature using keys fetched from the issuer's Entity Configuration. Its issuer chain discovery result uses keys fetched from configured Trust Anchors. For accreditation decisions, validate the issuer's chain with independently trusted keys and confirm the issuer is authorized for the Trust Mark type. [Trust Mark validation workflow](../../../docs/features/6.4.trust-mark-validation.md)
+In Entity Inspector, **Verify** checks the displayed mark type and subject. Each configured anchor gets its own result using its issuer list and delegation rules. Without an anchor, the badge reports signature and claims verification only. A mark with a delegation needs the owner's keys from an anchor policy.
+
+The Trust Mark Viewer checks the signature using keys fetched from the issuer's Entity Configuration. Its issuer trust result uses a validated chain and the configured anchor keys, or HTTPS discovery for anchors without a pin. For accreditation decisions, validate the issuer's chain with independently trusted keys and confirm the issuer is authorized for the Trust Mark type. [Trust Mark validation workflow](../../../docs/features/6.4.trust-mark-validation.md)
 
 ## Troubleshooting
 
-### Recovering after network errors
-
-If the explorer shows an unexpected error, a blank result, or appears stuck after a network hiccup (e.g. dev server restart, DNS blip, or TLS handshake failure), reload the page (`Ctrl+Shift+R` / `Cmd+Shift+R`) to clear any cached in-memory state.
-
-If the request still fails after reloading, check the endpoint URL, CORS response, DNS resolution, and TLS trust. Reloading does not repair those errors.
+Use **Retry lookup** to repeat discovery. If the chosen transport is unavailable, the retry notice identifies the URL and offers to switch modes. A readable HTTP error, an invalid signature, and an unavailable relay each have a separate diagnostic. If a private development endpoint is unreachable, check its DNS name, TLS certificate, and CORS response from the browser running Explorer.

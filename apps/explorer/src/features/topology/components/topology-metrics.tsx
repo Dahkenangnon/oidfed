@@ -24,7 +24,7 @@ export function TopologyMetricsPanel({ metrics }: TopologyMetricsPanelProps) {
 				<Stat label="Edges" value={metrics.totalEdges} />
 				<Stat label="Max depth" value={metrics.maxDepth} />
 				<Stat label="Avg subordinates" value={metrics.branchingFactor} />
-				<Stat label="Trust Anchors" value={metrics.taCount} />
+				<Stat label="Graph roots" value={metrics.taCount} />
 				<Stat label="Leaves" value={metrics.leafCount} />
 				<Stat label="Intermediate %" value={`${metrics.intermediateRatio}%`} />
 				<div className="col-span-2 pt-1">

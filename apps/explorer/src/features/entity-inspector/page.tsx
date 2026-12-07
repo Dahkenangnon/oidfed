@@ -1,5 +1,6 @@
 /** Present an entity’s configuration, keys, metadata and Trust Marks for inspection. */
 
+import { entityConfigurationUrl, validateEntityId } from "@oidfed/core";
 import {
 	Badge,
 	Button,
@@ -14,10 +15,10 @@ import {
 	TabsTrigger,
 } from "@oidfed/ui";
 import { Building2, Download, FileSearch, Globe, Mail } from "lucide-react";
-import { useParams } from "react-router";
 import { JwkTable } from "@/components/shared/jwk-table";
 import { JwtViewer } from "@/components/shared/jwt-viewer";
 import { usePageTitle } from "@/hooks/use-page-title";
+import { useRouteEntityId } from "@/hooks/use-route-entity-id";
 import { AuthorityHints } from "./components/authority-hints";
 import { EntityForm } from "./components/entity-form";
 import { HistoricalKeys } from "./components/historical-keys";
@@ -126,7 +127,7 @@ function SignedJwksCard({
 		error,
 		signatureValid,
 		fetch: fetchKeys,
-	} = useSignedJwks(uri, issuerJwks, entityId);
+	} = useSignedJwks(uri, issuerJwks, entityId, entityType);
 
 	return (
 		<Card>
@@ -179,9 +180,9 @@ function extractSignedJwksUris(
 
 export function EntityInspectorPage() {
 	usePageTitle("Entity Inspector — OidFed Explorer");
-	const { entityId: rawEntityId } = useParams<{ entityId?: string }>();
-	const entityId = rawEntityId ? decodeURIComponent(rawEntityId) : undefined;
-	const { data, rawJwt, loading, error, refetch } = useEntityConfig(entityId);
+	const entityId = useRouteEntityId();
+	const id = entityId ? validateEntityId(entityId) : undefined;
+	const { data, rawJwt, loading, error, refetch, retryNotice } = useEntityConfig(entityId);
 
 	const metadata = data?.payload.metadata as Record<string, Record<string, unknown>> | undefined;
 	const jwks = data?.payload.jwks as { keys: readonly Record<string, unknown>[] } | undefined;
@@ -197,6 +198,12 @@ export function EntityInspectorPage() {
 			</div>
 
 			<EntityForm initialEntityId={entityId} loading={loading} onRefetch={refetch} />
+			{id?.ok && (
+				<p className="text-xs text-muted-foreground break-all">
+					Discovery URL <code>{entityConfigurationUrl(id.value)}</code>
+					{data && <span> · {data.relayed ? "Server-side relay" : "Direct browser fetch"}</span>}
+				</p>
+			)}
 
 			{!loading && !error && !data && (
 				<div className="flex flex-col items-center justify-center rounded-lg border border-dashed py-16">
@@ -217,12 +224,18 @@ export function EntityInspectorPage() {
 			)}
 
 			{error && (
-				<div className="rounded-lg border border-destructive/50 bg-destructive/10 p-4">
-					<p className="text-sm text-destructive-foreground font-medium">Error</p>
+				<div role="alert" className="rounded-lg border border-destructive/50 bg-destructive/10 p-4">
+					<p className="text-sm text-destructive-foreground font-medium">Entity lookup failed</p>
 					<p className="text-sm text-destructive-foreground/80 mt-1">{error}</p>
+					{retryNotice && (
+						<Button size="sm" variant="outline" className="mt-3" onClick={retryNotice.retry}>
+							{retryNotice.label}
+						</Button>
+					)}
 				</div>
 			)}
 
+			{!data && rawJwt && <pre className="whitespace-pre-wrap break-all">{rawJwt}</pre>}
 			{data && rawJwt && (
 				<div className="space-y-6">
 					<div className="flex items-center gap-2 flex-wrap">
@@ -234,12 +247,16 @@ export function EntityInspectorPage() {
 						</Badge>
 						{data.payload.exp != null && (
 							<Badge variant="outline" className="font-mono text-xs">
-								exp: {new Date((data.payload.exp as number) * 1000).toISOString()}
+								exp: {new Date(Number(data.payload.exp) * 1000).toUTCString()}
 							</Badge>
 						)}
 					</div>
 
-					<Tabs defaultValue="overview">
+					<p className="text-sm" role="status">
+						{data.verificationError ??
+							"Entity identity and self-signature verified. Trust chain has not been evaluated."}
+					</p>
+					<Tabs defaultValue={data.verificationError ? "validation" : "overview"}>
 						<TabsList className="flex-wrap">
 							<TabsTrigger value="overview">Overview</TabsTrigger>
 							<TabsTrigger value="metadata">Metadata</TabsTrigger>
@@ -249,15 +266,15 @@ export function EntityInspectorPage() {
 						</TabsList>
 
 						<TabsContent value="overview" className="mt-4 space-y-4">
-							{metadata?.federation_entity && (
+							{!data.verificationError && metadata?.federation_entity && (
 								<EntityInfoBanner
 									fedEntity={metadata.federation_entity as Record<string, unknown>}
 								/>
 							)}
-							{Array.isArray(data.payload.authority_hints) && (
+							{!data.verificationError && Array.isArray(data.payload.authority_hints) && (
 								<AuthorityHints hints={data.payload.authority_hints as string[]} />
 							)}
-							{Array.isArray(data.payload.trust_marks) && (
+							{!data.verificationError && Array.isArray(data.payload.trust_marks) && (
 								<TrustMarksPanel
 									entityId={entityId ?? ""}
 									trustMarks={
@@ -268,25 +285,29 @@ export function EntityInspectorPage() {
 									}
 								/>
 							)}
-							<TrustMarkIssuersPanel
-								trustMarkIssuers={
-									data.payload.trust_mark_issuers as Record<string, string[]> | undefined
-								}
-								trustMarkOwners={
-									data.payload.trust_mark_owners as
-										| Record<string, { sub: string; jwks: unknown }>
-										| undefined
-								}
-							/>
-							<HistoricalKeys
-								entityId={entityId ?? ""}
-								endpoint={
-									metadata?.federation_entity?.federation_historical_keys_endpoint as
-										| string
-										| undefined
-								}
-								issuerJwks={jwks}
-							/>
+							{!data.verificationError && (
+								<TrustMarkIssuersPanel
+									trustMarkIssuers={
+										data.payload.trust_mark_issuers as Record<string, string[]> | undefined
+									}
+									trustMarkOwners={
+										data.payload.trust_mark_owners as
+											| Record<string, { sub: string; jwks: unknown }>
+											| undefined
+									}
+								/>
+							)}
+							{!data.verificationError && (
+								<HistoricalKeys
+									entityId={entityId ?? ""}
+									endpoint={
+										metadata?.federation_entity?.federation_historical_keys_endpoint as
+											| string
+											| undefined
+									}
+									issuerJwks={jwks}
+								/>
+							)}
 						</TabsContent>
 
 						<TabsContent value="metadata" className="mt-4">
@@ -300,13 +321,14 @@ export function EntityInspectorPage() {
 						</TabsContent>
 
 						<TabsContent value="jwks" className="mt-4 space-y-4">
-							{jwks ? (
+							{Array.isArray(jwks?.keys) && !data.validationErrors.length ? (
 								<JwkTable jwks={jwks} />
 							) : (
 								<p className="text-sm text-muted-foreground">No JWKS found.</p>
 							)}
 
-							{metadata &&
+							{!data.verificationError &&
+								metadata &&
 								(() => {
 									const signedJwksUris = extractSignedJwksUris(metadata);
 									if (signedJwksUris.length === 0 || !jwks) return null;
@@ -331,6 +353,8 @@ export function EntityInspectorPage() {
 								header={data.header}
 								payload={data.payload}
 								schemaErrors={data.validationErrors}
+								entityId={entityId ?? ""}
+								verificationError={data.verificationError}
 							/>
 						</TabsContent>
 					</Tabs>

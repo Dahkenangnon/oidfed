@@ -15,8 +15,8 @@ interface NoTrustAnchorsWarningProps {
 }
 
 const REASON_LABELS: Record<FailedAnchor["reason"], string> = {
-	"fetch-failed": "unreachable (TLS/network error)",
-	"decode-failed": "invalid JWT",
+	"fetch-failed": "configuration fetch failed",
+	"decode-failed": "invalid configuration, identity or signature",
 	"no-jwks": "no JWKS in entity configuration",
 	"invalid-id": "invalid entity ID",
 };

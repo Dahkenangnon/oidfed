@@ -2,13 +2,16 @@
 
 import {
 	createConcurrencyLimiter,
-	decodeEntityStatement,
 	fetchEntityConfiguration,
+	type HttpClient,
 	validateEntityId,
 } from "@oidfed/core";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { usePublicLookup } from "@/hooks/use-public-lookup";
 import { useSettings } from "@/hooks/use-settings";
+import { verifyConfiguration } from "@/lib/entity-configuration";
 import { extractFederationEntity } from "@/lib/jwt";
+import { subscribeLookupMode } from "@/lib/lookup-mode";
 import { engine } from "../../../lib/crypto.js";
 import type {
 	GraphEdge,
@@ -31,11 +34,11 @@ export interface TopologyMetrics {
 
 export interface UseTopologyGraphResult {
 	nodes: GraphNode[];
+	issues: string[];
 	edges: GraphEdge[];
 	metrics: TopologyMetrics;
 	rootIds: string[];
-	initGraph: (rootEntityId: string) => void;
-	addRoot: (rootEntityId: string) => void;
+	initGraph: (rootEntityIds: readonly string[]) => void;
 	expandNode: (nodeId: string, filters: SubordinateFilters) => void;
 	collapseNode: (nodeId: string) => void;
 	searchQuery: string;
@@ -47,6 +50,7 @@ export interface UseTopologyGraphResult {
 	walkProgress: WalkProgress | null;
 	cancelWalk: () => void;
 	autoExpandActive: boolean;
+	loadingRoots: boolean;
 }
 
 function extractEntityInfo(payload: Record<string, unknown>) {
@@ -102,6 +106,7 @@ export function useTopologyGraph(): UseTopologyGraphResult {
 	const [nodes, setNodes] = useState<GraphNode[]>([]);
 	const [edges, setEdges] = useState<GraphEdge[]>([]);
 	const [searchQuery, setSearchQuery] = useState("");
+	const [loadingRoots, setLoadingRoots] = useState(false);
 	const [autoExpandActive, setAutoExpandActive] = useState(false);
 	const [walkProgress, setWalkProgress] = useState<WalkProgress | null>(null);
 	const [matchedNodeIds, setMatchedNodeIds] = useState<string[]>([]);
@@ -110,6 +115,29 @@ export function useTopologyGraph(): UseTopologyGraphResult {
 	const autoExpandQueuedRef = useRef(new Set<string>());
 	const filtersRef = useRef<SubordinateFilters>({});
 	const [settings] = useSettings();
+	const [issues, setIssues] = useState<string[]>([]);
+	const startLookup = usePublicLookup();
+	const walk = useRef(new AbortController());
+	const transportLimit = useRef(createConcurrencyLimiter(5));
+	const startTransport = useCallback(
+		(scope: string, retry: () => void, signal: AbortSignal): HttpClient => {
+			const lookup = startLookup(scope, retry, undefined, signal);
+			return (input, init) =>
+				transportLimit.current(() => {
+					signal.throwIfAborted();
+					return lookup(input, init);
+				});
+		},
+		[startLookup],
+	);
+	const reserved = useRef(new Set<string>());
+	const limiter = useRef(createConcurrencyLimiter(5));
+	useEffect(() => () => walk.current.abort(), []);
+	const note = useCallback(
+		(text: string) =>
+			setIssues((previous) => (previous.includes(text) ? previous : [...previous, text])),
+		[],
+	);
 
 	const setFilters = useCallback((f: SubordinateFilters) => {
 		filtersRef.current = f;
@@ -125,10 +153,23 @@ export function useTopologyGraph(): UseTopologyGraphResult {
 		[matchedNodeIds],
 	);
 
-	const cancelWalk = useCallback(() => {
+	const stopWalk = useCallback(() => {
+		walk.current.abort();
+		walk.current = new AbortController();
+		setNodes((previous) =>
+			previous.map((node) => ({ ...node, data: { ...node.data, loading: false } })),
+		);
+		setLoadingRoots(false);
 		setAutoExpandActive(false);
 		setWalkProgress(null);
 	}, []);
+	const cancelWalk = useCallback(() => {
+		stopWalk();
+		note("Walk cancelled. Completed results are shown.");
+	}, [stopWalk, note]);
+
+	// A switch cancels the active walk synchronously, before a retry starts in the new mode.
+	useEffect(() => subscribeLookupMode(stopWalk), [stopWalk]);
 
 	// Search matching
 	useEffect(() => {
@@ -156,24 +197,30 @@ export function useTopologyGraph(): UseTopologyGraphResult {
 	}, [searchQuery, nodes]);
 
 	const loadRoot = useCallback(
-		async (rootEntityId: string, clearExisting: boolean) => {
+		async (rootEntityId: string, httpClient: HttpClient, signal: AbortSignal) => {
 			const validated = validateEntityId(rootEntityId);
-			if (!validated.ok) return;
-
-			if (clearExisting) {
-				setNodes([]);
-				setEdges([]);
-				setRootIds([]);
-				autoExpandQueuedRef.current = new Set();
+			if (!validated.ok) {
+				note(validated.error.description);
+				return;
 			}
 
 			const result = await fetchEntityConfiguration(validated.value, {
+				httpClient,
+				signal,
 				httpTimeoutMs: settings.httpTimeoutMs,
 				engine: engine,
 			});
-			if (!result.ok) return;
-			const decoded = decodeEntityStatement(result.value);
-			if (!decoded.ok) return;
+			if (signal.aborted) return;
+			if (!result.ok) {
+				note(`${rootEntityId}: ${result.error.description}`);
+				return;
+			}
+			const decoded = await verifyConfiguration(result.value, rootEntityId);
+			if (signal.aborted) return;
+			if (!decoded.ok) {
+				note(`${rootEntityId}: ${decoded.error.description}`);
+				return;
+			}
 			const payload = decoded.value.payload as Record<string, unknown>;
 			const { hasSubordinates, orgName, entityTypes } = extractEntityInfo(payload);
 
@@ -187,24 +234,45 @@ export function useTopologyGraph(): UseTopologyGraphResult {
 				return [...prev, rootNode];
 			});
 			setRootIds((prev) => (prev.includes(rootEntityId) ? prev : [...prev, rootEntityId]));
-			setAutoExpandActive(true);
-			setWalkProgress({ done: 0, total: 0, current: rootEntityId });
 		},
-		[settings.httpTimeoutMs],
+		[settings.httpTimeoutMs, note],
 	);
 
 	const initGraph = useCallback(
-		(rootEntityId: string) => {
-			loadRoot(rootEntityId, true);
+		(ids: readonly string[]) => {
+			walk.current.abort();
+			walk.current = new AbortController();
+			const { signal } = walk.current;
+			reserved.current.clear();
+			autoExpandQueuedRef.current.clear();
+			setIssues([]);
+			setNodes([]);
+			setEdges([]);
+			setRootIds([]);
+			setAutoExpandActive(false);
+			setWalkProgress(null);
+			const roots = [...new Set(ids)];
+			if (roots.length > 100) note("Walk limited to 100 entities.");
+			setLoadingRoots(true);
+			const httpClient = startTransport(roots.join(", "), () => initGraph(ids), signal);
+			const tasks = roots.slice(0, 100).map((id) => {
+				reserved.current.add(id);
+				return loadRoot(id, httpClient, signal);
+			});
+			void Promise.all(tasks)
+				.then(() => {
+					if (!signal.aborted) {
+						setLoadingRoots(false);
+						setWalkProgress({ done: 0, total: 0, current: roots[0] ?? "" });
+						setAutoExpandActive(true);
+					}
+				})
+				.catch((error) => {
+					if (!signal.aborted) setLoadingRoots(false);
+					if (!signal.aborted) note(error instanceof Error ? error.message : "Root lookup failed");
+				});
 		},
-		[loadRoot],
-	);
-
-	const addRoot = useCallback(
-		(rootEntityId: string) => {
-			loadRoot(rootEntityId, false);
-		},
-		[loadRoot],
+		[startTransport, loadRoot, note],
 	);
 
 	const expandNode = useCallback(
@@ -213,27 +281,29 @@ export function useTopologyGraph(): UseTopologyGraphResult {
 				prev.map((n) => (n.id === nodeId ? { ...n, data: { ...n.data, loading: true } } : n)),
 			);
 
+			const { signal } = walk.current;
 			async function doExpand() {
 				const parentNode = nodes.find((n) => n.id === nodeId);
 				if (!parentNode) return;
 				const depth = parentNode.data.depth;
+				if (depth >= settings.maxChainDepth)
+					throw new Error(`Walk depth limit reached (${settings.maxChainDepth})`);
+				const httpClient = startTransport(nodeId, () => expandNode(nodeId, filters), signal);
 
 				const validated = validateEntityId(nodeId);
 				if (!validated.ok) return;
 
 				const ecResult = await fetchEntityConfiguration(validated.value, {
+					httpClient,
+					signal,
 					httpTimeoutMs: settings.httpTimeoutMs,
 					engine: engine,
 				});
-				if (!ecResult.ok) {
-					setNodes((prev) =>
-						prev.map((n) => (n.id === nodeId ? { ...n, data: { ...n.data, loading: false } } : n)),
-					);
-					return;
-				}
-
-				const decoded = decodeEntityStatement(ecResult.value);
-				if (!decoded.ok) return;
+				if (signal.aborted) return;
+				if (!ecResult.ok) throw new Error(ecResult.error.description);
+				const decoded = await verifyConfiguration(ecResult.value, nodeId);
+				if (signal.aborted) return;
+				if (!decoded.ok) throw new Error(decoded.error.description);
 				const payload = decoded.value.payload as Record<string, unknown>;
 				const { listEndpoint } = extractEntityInfo(payload);
 
@@ -253,46 +323,51 @@ export function useTopologyGraph(): UseTopologyGraphResult {
 				if (filters.intermediate !== undefined)
 					params.set("intermediate", String(filters.intermediate));
 
-				const url = params.toString() ? `${listEndpoint}?${params}` : listEndpoint;
-				const resp = await fetch(url);
-				if (!resp.ok) return;
+				const url = new URL(listEndpoint);
+				for (const [key, value] of params) url.searchParams.set(key, value);
+				const resp = await httpClient(url, { signal });
+				if (!resp.ok) throw new Error(`List endpoint returned HTTP ${resp.status}`);
 				const data: unknown = await resp.json();
-				if (!Array.isArray(data)) return;
-				const childIds = data.filter((v): v is string => typeof v === "string");
-
-				// Fetch child ECs concurrently
-				const limiter = createConcurrencyLimiter(5);
+				if (signal.aborted) return;
+				if (!Array.isArray(data)) throw new Error("List endpoint did not return an array");
+				const children = new Set<string>();
+				for (const child of data) {
+					if (typeof child !== "string" || !validateEntityId(child).ok) {
+						note(`${nodeId}: listing contains an invalid Entity ID`);
+						continue;
+					}
+					if (!reserved.current.has(child) && reserved.current.size >= 100) {
+						note("Walk limited to 100 entities.");
+						continue;
+					}
+					children.add(child);
+					reserved.current.add(child);
+				}
 				const childInfos = await Promise.all(
-					childIds.map((childId) =>
-						limiter(async () => {
-							const vId = validateEntityId(childId);
-							if (!vId.ok) return null;
-							const r = await fetchEntityConfiguration(vId.value, {
+					[...children].map((child) =>
+						limiter.current(async () => {
+							if (signal.aborted) return null;
+							const id = validateEntityId(child);
+							if (!id.ok) return null;
+							const fetched = await fetchEntityConfiguration(id.value, {
+								httpClient,
+								signal,
+								engine,
 								httpTimeoutMs: settings.httpTimeoutMs,
-								engine: engine,
 							});
-							if (!r.ok)
-								return {
-									entityId: childId,
-									entityTypes: [] as string[],
-									orgName: null as string | null,
-									hasSubordinates: false,
-								};
-							const dec = decodeEntityStatement(r.value);
-							if (!dec.ok)
-								return {
-									entityId: childId,
-									entityTypes: [] as string[],
-									orgName: null as string | null,
-									hasSubordinates: false,
-								};
-							const p = dec.value.payload as Record<string, unknown>;
-							const info = extractEntityInfo(p);
-							return { entityId: childId, ...info };
+							const checked = fetched.ok
+								? await verifyConfiguration(fetched.value, child)
+								: fetched;
+							if (signal.aborted) return null;
+							if (!checked.ok) {
+								note(`${child}: ${checked.error.description}`);
+								return { entityId: child, entityTypes: [], orgName: null, hasSubordinates: false };
+							}
+							return { entityId: child, ...extractEntityInfo(checked.value.payload) };
 						}),
 					),
 				);
-
+				if (signal.aborted) return;
 				const validChildren = childInfos.filter((c) => c !== null);
 
 				setNodes((prev) => {
@@ -370,13 +445,15 @@ export function useTopologyGraph(): UseTopologyGraphResult {
 				);
 			}
 
-			doExpand().catch(() => {
+			doExpand().catch((error: unknown) => {
+				if (signal.aborted) return;
+				note(`${nodeId}: ${error instanceof Error ? error.message : "Could not expand entity"}`);
 				setNodes((prev) =>
 					prev.map((n) => (n.id === nodeId ? { ...n, data: { ...n.data, loading: false } } : n)),
 				);
 			});
 		},
-		[nodes, settings.httpTimeoutMs],
+		[nodes, settings.httpTimeoutMs, settings.maxChainDepth, note, startTransport],
 	);
 
 	// Keep rootIds accessible in expandNode closure
@@ -404,8 +481,10 @@ export function useTopologyGraph(): UseTopologyGraphResult {
 		// If nothing left to expand, walk is done
 		if (!anyExpanded) {
 			const allExpandable = nodes.filter((n) => n.data.hasSubordinates);
-			const allDone = allExpandable.every((n) => n.data.expanded || n.data.loading);
-			if (allDone && allExpandable.length > 0) {
+			const allDone = allExpandable.every(
+				(n) => !n.data.loading && (n.data.expanded || autoExpandQueuedRef.current.has(n.id)),
+			);
+			if (allDone) {
 				setAutoExpandActive(false);
 				setWalkProgress(null);
 			}
@@ -467,12 +546,12 @@ export function useTopologyGraph(): UseTopologyGraphResult {
 	};
 
 	return {
+		issues,
 		nodes,
 		edges,
 		metrics,
 		rootIds,
 		initGraph,
-		addRoot,
 		expandNode,
 		collapseNode,
 		searchQuery,
@@ -484,5 +563,6 @@ export function useTopologyGraph(): UseTopologyGraphResult {
 		walkProgress,
 		cancelWalk,
 		autoExpandActive,
+		loadingRoots,
 	};
 }

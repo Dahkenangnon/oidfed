@@ -51,7 +51,7 @@ export function HealthCheckPage() {
 				<div className="h-1 w-8 rounded-full bg-brand-500" />
 				<h1 className="text-2xl font-semibold tracking-tight">Health Check</h1>
 				<p className="text-sm text-muted-foreground">
-					Probe federation endpoints for any entity — validates HTTP status and content-type
+					Check each endpoint’s HTTP status and response media type.
 				</p>
 			</div>
 

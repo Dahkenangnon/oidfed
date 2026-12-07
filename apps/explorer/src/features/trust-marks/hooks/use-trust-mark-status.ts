@@ -1,7 +1,6 @@
 /** Query the issuer for the status of a Trust Mark. */
 
 import {
-	decodeEntityStatement,
 	fetchEntityConfiguration,
 	fetchTrustMarkStatus,
 	type JWKSet,
@@ -10,6 +9,7 @@ import {
 } from "@oidfed/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useSettings } from "@/hooks/use-settings";
+import { verifyConfiguration } from "@/lib/entity-configuration";
 import { engine } from "../../../lib/crypto.js";
 
 export interface TrustMarkStatusResult {
@@ -63,7 +63,7 @@ export function useTrustMarkStatus(): UseTrustMarkStatusResult {
 					throw new Error(`Failed to fetch issuer EC: ${ecResult.error.description}`);
 				}
 
-				const decodedEc = decodeEntityStatement(ecResult.value);
+				const decodedEc = await verifyConfiguration(ecResult.value, validated.value);
 				if (!decodedEc.ok) {
 					throw new Error(`Failed to decode issuer EC: ${decodedEc.error.description}`);
 				}

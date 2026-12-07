@@ -33,19 +33,6 @@ export function TopologyGraphPage() {
 		[graph.setFilters],
 	);
 
-	const handleLoad = useCallback(
-		(entityIds: string[]) => {
-			const first = entityIds[0];
-			if (!first) return;
-			graph.initGraph(first);
-			for (let i = 1; i < entityIds.length; i++) {
-				const id = entityIds[i];
-				if (id) graph.addRoot(id);
-			}
-		},
-		[graph.initGraph, graph.addRoot],
-	);
-
 	const handleExportPng = useCallback(() => {
 		const blob = canvasRef.current?.exportPng();
 		if (blob) downloadBlob(blob, "federation-topology.png");
@@ -66,9 +53,22 @@ export function TopologyGraphPage() {
 				</p>
 			</div>
 
-			<TopologyForm onLoad={handleLoad} />
+			<TopologyForm onLoad={graph.initGraph} />
 
-			{graph.nodes.length === 0 && (
+			{graph.loadingRoots && (
+				<SubtreeWalker
+					progress={{ done: 0, total: 0, current: "Loading roots" }}
+					onCancel={graph.cancelWalk}
+				/>
+			)}
+			{graph.issues.length > 0 && (
+				<ul role="status" className="text-sm">
+					{graph.issues.map((issue) => (
+						<li key={issue}>{issue}</li>
+					))}
+				</ul>
+			)}
+			{graph.nodes.length === 0 && !graph.loadingRoots && graph.issues.length === 0 && (
 				<div className="flex flex-1 items-center justify-center rounded-lg border border-dashed">
 					<div className="text-center space-y-2 text-muted-foreground">
 						<Globe className="size-10 mx-auto opacity-40 dark:opacity-30" />

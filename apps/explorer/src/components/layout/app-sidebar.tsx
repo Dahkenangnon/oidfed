@@ -60,7 +60,7 @@ const navItems: readonly NavItem[] = [
 	{ label: "Trust Marks", path: "/trust-marks", icon: BadgeCheck, disabled: false },
 	{ label: "Policy Simulator", path: "/policy", icon: FlaskConical, disabled: false },
 	{ label: "Health Check", path: "/health", icon: HeartPulse, disabled: false },
-	{ label: "Resolve Proxy", path: "/resolve", icon: Route, disabled: false },
+	{ label: "Resolve Endpoint", path: "/resolve", icon: Route, disabled: false },
 	{ label: "Metadata Diff", path: "/diff", icon: GitCompare, disabled: false },
 ];
 

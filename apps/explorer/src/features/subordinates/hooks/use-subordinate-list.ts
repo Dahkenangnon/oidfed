@@ -1,8 +1,10 @@
 /** Retrieve and filter an authority’s subordinate listing. */
 
-import { decodeEntityStatement, fetchEntityConfiguration, validateEntityId } from "@oidfed/core";
+import { fetchEntityConfiguration, validateEntityId } from "@oidfed/core";
 import { useCallback, useEffect, useState } from "react";
+import { usePublicLookup } from "@/hooks/use-public-lookup";
 import { useSettings } from "@/hooks/use-settings";
+import { verifyConfiguration } from "@/lib/entity-configuration";
 import { extractFederationEntity } from "@/lib/jwt";
 import { engine } from "../../../lib/crypto.js";
 
@@ -25,6 +27,7 @@ export function useSubordinateList(
 	filters: SubordinateFilters,
 ): UseSubordinateListResult {
 	const [settings] = useSettings();
+	const startLookup = usePublicLookup();
 	const [entityIds, setEntityIds] = useState<readonly string[]>([]);
 	const [listEndpoint, setListEndpoint] = useState<string | null>(null);
 	const [loading, setLoading] = useState(false);
@@ -35,6 +38,9 @@ export function useSubordinateList(
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: fetchCount triggers refetch
 	useEffect(() => {
+		setEntityIds([]);
+		setListEndpoint(null);
+		setLoading(false);
 		if (!authorityId) {
 			setEntityIds([]);
 			setListEndpoint(null);
@@ -49,6 +55,7 @@ export function useSubordinateList(
 		}
 
 		const controller = new AbortController();
+		const httpClient = startLookup(authorityId, refetch);
 		setLoading(true);
 		setError(null);
 		setEntityIds([]);
@@ -57,13 +64,14 @@ export function useSubordinateList(
 			if (!validated.ok) return;
 
 			const ecResult = await fetchEntityConfiguration(validated.value, {
+				httpClient,
 				httpTimeoutMs: settings.httpTimeoutMs,
 				signal: controller.signal,
 				engine: engine,
 			});
 			if (!ecResult.ok) throw new Error(ecResult.error.description);
 
-			const decoded = decodeEntityStatement(ecResult.value);
+			const decoded = await verifyConfiguration(ecResult.value, validated.value);
 			if (!decoded.ok) throw new Error(decoded.error.description);
 
 			const payload = decoded.value.payload as Record<string, unknown>;
@@ -76,6 +84,7 @@ export function useSubordinateList(
 				return;
 			}
 
+			if (controller.signal.aborted) return;
 			setListEndpoint(listUrl);
 
 			// Build query params
@@ -86,9 +95,10 @@ export function useSubordinateList(
 			if (filters.intermediate !== undefined)
 				params.set("intermediate", String(filters.intermediate));
 
-			const url = params.toString() ? `${listUrl}?${params}` : listUrl;
+			const url = new URL(listUrl);
+			for (const [name, value] of params) url.searchParams.set(name, value);
 
-			const response = await fetch(url, { signal: controller.signal });
+			const response = await httpClient(url, { signal: controller.signal });
 			if (!response.ok) {
 				throw new Error(`List endpoint returned HTTP ${response.status}`);
 			}
@@ -97,7 +107,7 @@ export function useSubordinateList(
 			if (!Array.isArray(data)) throw new Error("List endpoint did not return a JSON array");
 
 			const ids = data.filter((v): v is string => typeof v === "string");
-			setEntityIds(ids);
+			if (!controller.signal.aborted) setEntityIds(ids);
 		}
 
 		execute()
@@ -119,6 +129,8 @@ export function useSubordinateList(
 		filters.intermediate,
 		settings.httpTimeoutMs,
 		fetchCount,
+		refetch,
+		startLookup,
 	]);
 
 	return { entityIds, listEndpoint, loading, error, refetch };

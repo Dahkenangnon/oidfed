@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { useHistoricalKeys } from "@/features/entity-inspector/hooks/use-historical-keys";
 import { engine } from "@/lib/crypto";
 
-vi.mock("@oidfed/core", () => ({
+vi.mock("@oidfed/core", async (original) => ({
+	...(await original<typeof import("@oidfed/core")>()),
 	verifyHistoricalKeysResponse: vi.fn().mockResolvedValue({
 		ok: true,
 		value: {

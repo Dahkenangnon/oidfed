@@ -1,13 +1,15 @@
 /** Load an entity’s configuration and probe its advertised endpoints. */
 
 import {
-	decodeEntityStatement,
+	entityConfigurationUrl,
 	fetchEntityConfiguration,
 	MediaType,
 	validateEntityId,
 } from "@oidfed/core";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { usePublicLookup } from "@/hooks/use-public-lookup";
 import { useSettings } from "@/hooks/use-settings";
+import { verifyConfiguration } from "@/lib/entity-configuration";
 import { extractFederationEntity } from "@/lib/jwt";
 import { ENDPOINT_EXPECTED_TYPES, type EndpointResult, probeEndpoint } from "@/lib/probe-endpoint";
 import { engine } from "../../../lib/crypto.js";
@@ -36,6 +38,9 @@ interface UseHealthCheckResult {
 
 export function useHealthCheck(): UseHealthCheckResult {
 	const [settings] = useSettings();
+	const active = useRef<AbortController | null>(null);
+	useEffect(() => () => active.current?.abort(), []);
+	const startLookup = usePublicLookup();
 	const [summary, setSummary] = useState<EntitySummary | null>(null);
 	const [results, setResults] = useState<readonly EndpointResult[]>([]);
 	const [loading, setLoading] = useState(false);
@@ -46,7 +51,10 @@ export function useHealthCheck(): UseHealthCheckResult {
 
 	const run = useCallback(
 		(rawEntityId: string) => {
+			active.current?.abort();
 			const controller = new AbortController();
+			active.current = controller;
+			const httpClient = startLookup(rawEntityId, () => run(rawEntityId));
 			setLoading(true);
 			setError(null);
 			setSummary(null);
@@ -60,13 +68,14 @@ export function useHealthCheck(): UseHealthCheckResult {
 				if (!validated.ok) throw new Error(validated.error.description);
 
 				const ecResult = await fetchEntityConfiguration(validated.value, {
+					httpClient,
 					httpTimeoutMs,
 					signal: controller.signal,
 					engine: engine,
 				});
 				if (!ecResult.ok) throw new Error(ecResult.error.description);
 
-				const decoded = decodeEntityStatement(ecResult.value);
+				const decoded = await verifyConfiguration(ecResult.value, validated.value);
 				if (!decoded.ok) throw new Error(decoded.error.description);
 
 				const payload = decoded.value.payload as Record<string, unknown>;
@@ -88,6 +97,8 @@ export function useHealthCheck(): UseHealthCheckResult {
 					? (federationEntity.endpoint_auth_signing_alg_values_supported as string[])
 					: [];
 
+				if (controller.signal.aborted) return;
+
 				// Extract live JWKS for TA key comparison
 				const jwksPayload = payload.jwks as
 					| { keys: readonly Record<string, unknown>[] }
@@ -108,7 +119,7 @@ export function useHealthCheck(): UseHealthCheckResult {
 				});
 
 				// Well-known endpoint (always probe)
-				const wellKnownUrl = `${rawEntityId}/.well-known/openid-federation`;
+				const wellKnownUrl = entityConfigurationUrl(validated.value);
 				const wellKnownResult = await probeEndpoint(
 					".well-known/openid-federation",
 					wellKnownUrl,
@@ -116,6 +127,8 @@ export function useHealthCheck(): UseHealthCheckResult {
 					httpTimeoutMs,
 					"get-bare",
 					rawEntityId,
+					httpClient,
+					controller.signal,
 				);
 
 				// Declared endpoints
@@ -130,23 +143,26 @@ export function useHealthCheck(): UseHealthCheckResult {
 							httpTimeoutMs,
 							ep.strategy,
 							rawEntityId,
+							httpClient,
+							controller.signal,
 						),
 					];
 				});
 
 				const probeResults = await Promise.all([wellKnownResult, ...endpointProbes]);
-				setResults(probeResults);
+				if (!controller.signal.aborted) setResults(probeResults);
 			}
 
 			execute()
 				.catch((err: unknown) => {
-					setError(err instanceof Error ? err.message : "Unknown error");
+					if (!controller.signal.aborted)
+						setError(err instanceof Error ? err.message : "Unknown error");
 				})
 				.finally(() => {
-					setLoading(false);
+					if (!controller.signal.aborted) setLoading(false);
 				});
 		},
-		[settings],
+		[settings, startLookup],
 	);
 
 	return { summary, results, loading, error, liveJwks, run };

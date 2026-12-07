@@ -61,6 +61,7 @@ export function BatchHealthPanel({ results, progress, running }: BatchHealthPane
 						{Array.from(results.entries()).map(([entityId, result]) => (
 							<div key={entityId} className="flex items-center justify-between px-4 py-1.5 text-xs">
 								<span className="font-mono truncate flex-1">{entityId}</span>
+								{result.error && <span className="text-destructive">{result.error}</span>}
 								<div className="flex items-center gap-1.5 ml-2">
 									{result.fail === 0 ? (
 										<CheckCircle className="size-3.5 text-success-foreground" />

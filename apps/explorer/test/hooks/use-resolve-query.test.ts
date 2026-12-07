@@ -39,8 +39,17 @@ describe("useResolveQuery audience binding", () => {
 						iat: now,
 						exp: now + 3600,
 						jwks: { keys: [publicKey] },
-						metadata: { federation_entity: { federation_resolve_endpoint: `${resolver}/resolve` } },
+						metadata: {
+							federation_entity: {
+								federation_resolve_endpoint: `${resolver}/resolve?deployment=test`,
+							},
+						},
 					},
+					signer,
+					{ typ: JwtTyp.EntityStatement },
+				);
+				const subordinate = await signEntityStatement(
+					{ iss: anchor, sub: subject, iat: now, exp: now + 3600, jwks: { keys: [publicKey] } },
 					signer,
 					{ typ: JwtTyp.EntityStatement },
 				);
@@ -51,7 +60,7 @@ describe("useResolveQuery audience binding", () => {
 						iat: now,
 						exp: now + 3600,
 						metadata: { federation_entity: { organization_name: "Subject" } },
-						trust_chain: ["fixture"],
+						trust_chain: [subordinate],
 						...(restricted ? { aud: "https://client.example.com" } : {}),
 					},
 					signer,
@@ -67,6 +76,7 @@ describe("useResolveQuery audience binding", () => {
 					if (
 						url.origin === resolver &&
 						url.pathname === "/resolve" &&
+						url.searchParams.get("deployment") === "test" &&
 						url.searchParams.get("sub") === subject &&
 						url.searchParams.get("trust_anchor") === anchor
 					) {

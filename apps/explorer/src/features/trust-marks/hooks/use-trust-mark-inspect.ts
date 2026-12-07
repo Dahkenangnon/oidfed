@@ -1,14 +1,12 @@
 /** Decode a Trust Mark and gather its verification details. */
 
 import {
-	decodeEntityStatement,
+	discoverEntity,
 	fetchEntityConfiguration,
 	isErr,
 	isOk,
 	type JWKSet,
 	JWKSetSchema,
-	resolveTrustChains,
-	type TrustAnchorSet,
 	type TrustMarkDelegationPayload,
 	TrustMarkDelegationPayloadSchema,
 	type TrustMarkPayload,
@@ -16,10 +14,12 @@ import {
 	type ValidatedTrustMark,
 	validateEntityId,
 	validateTrustMark,
-	verifyEntityStatement,
+	verifyTrustMarkDelegation,
 } from "@oidfed/core";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { usePublicLookup } from "@/hooks/use-public-lookup";
 import { useSettings } from "@/hooks/use-settings";
+import { verifyConfiguration } from "@/lib/entity-configuration";
 import { decodeJwtPart } from "@/lib/jwt";
 import { engine } from "../../../lib/crypto.js";
 
@@ -45,12 +45,20 @@ interface UseTrustMarkInspectResult {
 
 export function useTrustMarkInspect(): UseTrustMarkInspectResult {
 	const [settings] = useSettings();
+	const startLookup = usePublicLookup();
 	const [result, setResult] = useState<TrustMarkInspectResult | null>(null);
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 
+	const active = useRef<AbortController | null>(null);
+	useEffect(() => () => active.current?.abort(), []);
+
 	const inspect = useCallback(
 		(jwt: string, expectedSubject: string) => {
+			active.current?.abort();
+			const controller = new AbortController();
+			active.current = controller;
+			const { signal } = controller;
 			setLoading(true);
 			setError(null);
 			setResult(null);
@@ -81,16 +89,22 @@ export function useTrustMarkInspect(): UseTrustMarkInspectResult {
 				if (!validated.ok)
 					throw new Error(`Invalid issuer entity ID: ${validated.error.description}`);
 
-				const controller = new AbortController();
+				const httpClient = startLookup(
+					validated.value,
+					() => inspect(jwt, expectedSubject),
+					undefined,
+					signal,
+				);
 				const ecResult = await fetchEntityConfiguration(validated.value, {
 					httpTimeoutMs,
-					signal: controller.signal,
+					httpClient,
+					signal,
 					engine: engine,
 				});
 				if (!ecResult.ok)
 					throw new Error(`Failed to fetch issuer EC: ${ecResult.error.description}`);
 
-				const decodedEc = decodeEntityStatement(ecResult.value);
+				const decodedEc = await verifyConfiguration(ecResult.value, validated.value);
 				if (!decodedEc.ok)
 					throw new Error(`Failed to decode issuer EC: ${decodedEc.error.description}`);
 
@@ -141,15 +155,18 @@ export function useTrustMarkInspect(): UseTrustMarkInspectResult {
 				if (delegation && settings.trustAnchors.length > 0) {
 					delegationVerified = false;
 					for (const ta of settings.trustAnchors) {
+						signal.throwIfAborted();
 						try {
 							const taEntityId = validateEntityId(ta.entityId);
 							if (!taEntityId.ok) continue;
 							const taResult = await fetchEntityConfiguration(taEntityId.value, {
 								httpTimeoutMs,
+								httpClient,
+								signal,
 								engine: engine,
 							});
 							if (!taResult.ok) continue;
-							const taDecoded = decodeEntityStatement(taResult.value);
+							const taDecoded = await verifyConfiguration(taResult.value, ta.entityId, ta.jwks);
 							if (!taDecoded.ok) continue;
 							const taPayload = taDecoded.value.payload as Record<string, unknown>;
 							const owners = taPayload.trust_mark_owners as
@@ -170,10 +187,14 @@ export function useTrustMarkInspect(): UseTrustMarkInspectResult {
 								continue;
 							}
 
-							const delegationVerifyResult = await verifyEntityStatement(
+							const delegationVerifyResult = await verifyTrustMarkDelegation(
 								payload.delegation as string,
-								ownerJwksParsed.data,
-								{ engine: engine },
+								{ sub: owner.sub, jwks: ownerJwksParsed.data },
+								{
+									engine,
+									expectedTrustMarkType: payload.trust_mark_type,
+									expectedTrustMarkIssuer: payload.iss,
+								},
 							);
 							if (delegationVerifyResult.ok) {
 								delegationVerified = true;
@@ -198,38 +219,45 @@ export function useTrustMarkInspect(): UseTrustMarkInspectResult {
 
 				if (settings.trustAnchors.length > 0) {
 					try {
-						const trustAnchors = new Map() as unknown as TrustAnchorSet;
+						const trustAnchors = new Map<string, { jwks: JWKSet }>();
 						for (const ta of settings.trustAnchors) {
+							signal.throwIfAborted();
 							const taId = validateEntityId(ta.entityId);
 							if (!taId.ok) continue;
 
+							if (ta.jwks !== undefined) {
+								const pin = JWKSetSchema.safeParse(ta.jwks);
+								if (pin.success) trustAnchors.set(ta.entityId, { jwks: pin.data });
+								continue;
+							}
 							const taResult = await fetchEntityConfiguration(taId.value, {
 								httpTimeoutMs,
+								httpClient,
+								signal,
 								engine: engine,
 							});
 							if (!taResult.ok) continue;
-							const taDecoded = decodeEntityStatement(taResult.value);
+							const taDecoded = await verifyConfiguration(taResult.value, ta.entityId, ta.jwks);
 							if (!taDecoded.ok) continue;
 							const taJwksParsed = JWKSetSchema.safeParse(
 								(taDecoded.value.payload as Record<string, unknown>).jwks,
 							);
 							if (!taJwksParsed.success) continue;
-							(trustAnchors as unknown as Map<string, JWKSet>).set(ta.entityId, taJwksParsed.data);
+							trustAnchors.set(ta.entityId, { jwks: taJwksParsed.data });
 						}
 
-						const chainResult = await resolveTrustChains(validated.value, trustAnchors, {
+						const chainResult = await discoverEntity(validated.value, trustAnchors, {
 							httpTimeoutMs,
+							httpClient,
+							signal,
 							engine: engine,
 						});
-						if (chainResult.chains.length > 0) {
+						if (chainResult.ok) {
 							issuerTrusted = true;
-							const firstChain = chainResult.chains[0];
-							if (firstChain) {
-								trustedByTA = firstChain.trustAnchorId as string;
-							}
+							trustedByTA = chainResult.value.trustChain.trustAnchorId;
 						} else {
 							issuerTrusted = false;
-							issuerChainError = "No valid trust chain found to any configured TA";
+							issuerChainError = chainResult.error.description;
 						}
 					} catch (e) {
 						issuerTrusted = false;
@@ -237,6 +265,7 @@ export function useTrustMarkInspect(): UseTrustMarkInspectResult {
 					}
 				}
 
+				if (signal.aborted) return;
 				setResult({
 					payload,
 					validationResult: validatedMark,
@@ -253,13 +282,13 @@ export function useTrustMarkInspect(): UseTrustMarkInspectResult {
 
 			execute()
 				.catch((err: unknown) => {
-					setError(err instanceof Error ? err.message : "Unknown error");
+					if (!signal.aborted) setError(err instanceof Error ? err.message : "Unknown error");
 				})
 				.finally(() => {
-					setLoading(false);
+					if (!signal.aborted) setLoading(false);
 				});
 		},
-		[settings],
+		[settings, startLookup],
 	);
 
 	return { result, loading, error, inspect };

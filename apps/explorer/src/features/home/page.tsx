@@ -48,11 +48,8 @@ export function HomePage() {
 
 					{/* How to start */}
 					<p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-muted-foreground/80">
-						Paste an Entity ID into the{" "}
-						<code className="rounded-sm bg-muted px-1.5 py-0.5 font-mono text-[13px] tracking-tight text-foreground">
-							Entity Inspector
-						</code>{" "}
-						to begin, or pick a tool from the sidebar.
+						Enter a public HTTPS Entity ID in Entity Inspector. Use the topbar to choose server-side
+						relay or browser-only access.
 					</p>
 
 					{/* CTAs */}

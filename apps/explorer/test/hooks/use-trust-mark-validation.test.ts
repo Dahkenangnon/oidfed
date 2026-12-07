@@ -1,109 +1,118 @@
-import { validateTrustMark } from "@oidfed/core";
-import { act, renderHook } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+/** Exercise Trust Mark row binding and anchor-specific policy with signed statements. */
+import { signEntityStatement, signTrustMark } from "@oidfed/core";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useTrustMarkValidation } from "@/features/entity-inspector/hooks/use-trust-mark-validation";
-import { engine } from "@/lib/crypto";
+import type { Settings } from "@/lib/settings";
+import {
+	generateSigningKey,
+	SigningEntryFixture,
+} from "../../../../tests/tap/fixtures/software-crypto.js";
 
-function fakeJwt(payload: Record<string, unknown>): string {
-	const header = btoa(JSON.stringify({ alg: "ES256", typ: "trust-mark+jwt" }));
-	const body = btoa(JSON.stringify(payload))
-		.replace(/\+/g, "-")
-		.replace(/\//g, "_")
-		.replace(/=/g, "");
-	return `${header}.${body}.fakesig`;
+const issuer = "https://issuer.test";
+const subject = "https://subject.test";
+const type = "https://marks.test/accredited";
+const anchors: Settings["trustAnchors"] = [];
+vi.mock("@/hooks/use-settings", () => ({
+	useSettings: () => [{ trustAnchors: anchors, httpTimeoutMs: 1000 }],
+}));
+beforeEach(() => vi.stubGlobal("Uint8Array", new TextEncoder().encode("").constructor));
+afterEach(() => {
+	cleanup();
+	anchors.length = 0;
+	vi.restoreAllMocks();
+	vi.unstubAllGlobals();
+});
+
+async function fixture() {
+	const statements = new Map<string, string>();
+	const key = await generateSigningKey();
+	const signer = new SigningEntryFixture(key.privateKey);
+	async function publish(id: string, policy = {}) {
+		const now = Math.floor(Date.now() / 1000);
+		statements.set(
+			`${id}/.well-known/openid-federation`,
+			await signEntityStatement(
+				{
+					iss: id,
+					sub: id,
+					iat: now,
+					exp: now + 3600,
+					jwks: { keys: [key.publicKey] },
+					...policy,
+				},
+				signer,
+				{ typ: "entity-statement+jwt" },
+			),
+		);
+	}
+	await publish(issuer);
+	vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+		const jwt = statements.get(String(input));
+		return new Response(jwt, {
+			status: jwt ? 200 : 404,
+			headers: { "Content-Type": "application/entity-statement+jwt" },
+		});
+	});
+	const mark = await signTrustMark({ issuer, subject, trustMarkType: type, signer });
+	return { publish, mark, pin: { keys: [key.publicKey] } };
 }
 
-vi.mock("@oidfed/core", () => ({
-	fetchEntityConfiguration: vi.fn().mockResolvedValue({
-		ok: true,
-		value: "mock.ec.jwt",
-	}),
-	decodeEntityStatement: vi.fn().mockReturnValue({
-		ok: true,
-		value: {
-			header: { alg: "ES256" },
-			payload: {
-				iss: "https://ta.test",
-				sub: "https://ta.test",
-				jwks: { keys: [{ kty: "EC", kid: "k1" }] },
-			},
-		},
-	}),
-	validateTrustMark: vi.fn().mockResolvedValue({
-		ok: true,
-		value: {
-			trustMarkType: "https://ta.test/tm/certified",
-			issuer: "https://ta.test",
-			subject: "https://rp.test",
-			issuedAt: 1000,
-			expiresAt: undefined,
-		},
-	}),
-	validateEntityId: vi.fn().mockImplementation((id: string) => ({
-		ok: true,
-		value: id,
-	})),
-}));
+async function check(mark: string, expectedType = type) {
+	const { result } = renderHook(() => useTrustMarkValidation(mark, subject, expectedType));
+	expect(result.current.status).toBe("idle");
+	act(() => result.current.verify());
+	await waitFor(() => expect(result.current.status).not.toBe("verifying"));
+	return result.current;
+}
 
-vi.mock("@/hooks/use-settings", () => ({
-	useSettings: () => [{ trustAnchors: [], httpTimeoutMs: 10000 }, vi.fn()] as const,
-}));
+it("checks the displayed type and subject without claiming anchor authorization", async () => {
+	const { mark } = await fixture();
+	expect(await check(mark)).toMatchObject({ status: "valid", details: { subject }, anchors: [] });
+	expect(await check(mark, `${type}-other`)).toMatchObject({ status: "invalid", details: null });
+	expect((await check("not.a.jwt")).status).toBe("error");
+});
 
-describe("useTrustMarkValidation", () => {
-	afterEach(() => {
-		vi.clearAllMocks();
-	});
-
-	it("starts in idle status", () => {
-		const jwt = fakeJwt({
-			iss: "https://ta.test",
-			trust_mark_type: "https://ta.test/tm/certified",
+it.each([false, true])(
+	"reports independent anchor policies in either order (reverse=%s)",
+	async (reverse) => {
+		const { publish, mark, pin } = await fixture();
+		const allow = "https://allow.test",
+			deny = "https://deny.test",
+			owner = "https://owner.test";
+		await publish(allow, { trust_mark_issuers: { [type]: [] } });
+		await publish(deny, { trust_mark_issuers: { [type]: [owner] } });
+		await publish(owner, {
+			trust_mark_issuers: { [type]: [issuer] },
+			trust_mark_owners: { [type]: { sub: owner, jwks: pin } },
 		});
-		const { result } = renderHook(() => useTrustMarkValidation(jwt, "https://rp.test"));
-		expect(result.current.status).toBe("idle");
-		expect(result.current.details).toBeNull();
-	});
-
-	it("validates a trust mark successfully", async () => {
-		const jwt = fakeJwt({
-			iss: "https://ta.test",
-			trust_mark_type: "https://ta.test/tm/certified",
-		});
-		const { result } = renderHook(() => useTrustMarkValidation(jwt, "https://rp.test"));
-
-		await act(async () => {
-			result.current.verify();
-		});
-
-		expect(result.current.status).toBe("valid");
-		expect(validateTrustMark).toHaveBeenCalledWith(
-			jwt,
-			{ "https://ta.test/tm/certified": ["https://ta.test"] },
-			expect.any(Object),
-			{ engine, expectedSubject: "https://rp.test" },
+		anchors.push({ entityId: allow, jwks: pin }, { entityId: deny }, { entityId: owner });
+		if (reverse) anchors.reverse();
+		const result = await check(mark);
+		expect(result.status).toBe("valid");
+		expect(result.anchors).toEqual(
+			expect.arrayContaining([
+				{ entityId: allow, message: "Authorized by the pinned anchor" },
+				{ entityId: deny, message: expect.stringMatching(/not authorized/i) },
+				{ entityId: owner, message: expect.stringMatching(/requires delegation/i) },
+			]),
 		);
-		expect(result.current.details?.issuer).toBe("https://ta.test");
-	});
+	},
+);
 
-	it("handles missing iss claim", async () => {
-		const jwt = fakeJwt({ trust_mark_type: "some-type" });
-		const { result } = renderHook(() => useTrustMarkValidation(jwt, "https://rp.test"));
-
-		await act(async () => {
-			result.current.verify();
-		});
-
-		expect(result.current.status).toBe("error");
-		expect(result.current.error).toContain("missing iss");
-	});
-
-	it("handles malformed JWT", async () => {
-		const { result } = renderHook(() => useTrustMarkValidation("not.a.jwt", "https://rp.test"));
-
-		await act(async () => {
-			result.current.verify();
-		});
-
-		expect(result.current.status).toBe("error");
-	});
+it("reports unavailable policies without deriving authorization from the mark", async () => {
+	const { publish, mark } = await fixture();
+	const anchor = "https://anchor.test";
+	await publish(anchor, { trust_mark_issuers: { [type]: [] } });
+	anchors.push(
+		{ entityId: anchor, jwks: { keys: [(await generateSigningKey()).publicKey] } },
+		{ entityId: "https://unavailable.test" },
+	);
+	const result = await check(mark);
+	expect(result.status).toBe("error");
+	expect(result.details).toBeNull();
+	expect(result.anchors.map((outcome) => outcome.message)).toEqual([
+		expect.stringMatching(/pin/i),
+		expect.stringMatching(/unavailable/i),
+	]);
 });

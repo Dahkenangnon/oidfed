@@ -1,10 +1,12 @@
 /** Load an authority’s subordinate list and run batch health checks on its members. */
 
-import { decodeEntityStatement, fetchEntityConfiguration, validateEntityId } from "@oidfed/core";
+import { fetchEntityConfiguration, validateEntityId } from "@oidfed/core";
 import { Button, Input } from "@oidfed/ui";
 import { AlertTriangle, RefreshCw, Search, X } from "lucide-react";
 import { useCallback, useState } from "react";
+import { usePublicLookup } from "@/hooks/use-public-lookup";
 import { useSettings } from "@/hooks/use-settings";
+import { verifyConfiguration } from "@/lib/entity-configuration";
 import { extractFederationEntity } from "@/lib/jwt";
 import { engine } from "../../../lib/crypto.js";
 import { useBatchHealth } from "../hooks/use-batch-health";
@@ -12,6 +14,7 @@ import { BatchHealthPanel } from "./batch-health-panel";
 
 export function BatchHealthFromAuthorityPanel() {
 	const [settings] = useSettings();
+	const startLookup = usePublicLookup();
 	const [authorityId, setAuthorityId] = useState("");
 	const [subordinateIds, setSubordinateIds] = useState<readonly string[]>([]);
 	const [fetching, setFetching] = useState(false);
@@ -30,16 +33,18 @@ export function BatchHealthFromAuthorityPanel() {
 		setNoListEndpoint(false);
 
 		try {
+			const httpClient = startLookup(trimmed, () => void fetchSubordinates());
 			const validated = validateEntityId(trimmed);
 			if (!validated.ok) throw new Error(validated.error.description);
 
 			const ecResult = await fetchEntityConfiguration(validated.value, {
+				httpClient,
 				httpTimeoutMs: settings.httpTimeoutMs,
 				engine: engine,
 			});
 			if (!ecResult.ok) throw new Error(ecResult.error.description);
 
-			const decoded = decodeEntityStatement(ecResult.value);
+			const decoded = await verifyConfiguration(ecResult.value, validated.value);
 			if (!decoded.ok) throw new Error(decoded.error.description);
 
 			const payload = decoded.value.payload as Record<string, unknown>;
@@ -51,7 +56,7 @@ export function BatchHealthFromAuthorityPanel() {
 				return;
 			}
 
-			const response = await fetch(listUrl);
+			const response = await httpClient(listUrl);
 			if (!response.ok) throw new Error(`List endpoint returned HTTP ${response.status}`);
 
 			const data: unknown = await response.json();
@@ -63,7 +68,7 @@ export function BatchHealthFromAuthorityPanel() {
 		} finally {
 			setFetching(false);
 		}
-	}, [authorityId, settings.httpTimeoutMs]);
+	}, [authorityId, settings.httpTimeoutMs, startLookup]);
 
 	const handleSubmit = useCallback(
 		(e: React.FormEvent) => {

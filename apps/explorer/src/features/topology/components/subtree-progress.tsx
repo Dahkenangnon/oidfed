@@ -31,9 +31,7 @@ export function SubtreeWalker({ progress, onCancel, error }: SubtreeWalkerProps)
 			<div className="flex-1 min-w-0 space-y-1">
 				<div className="flex items-center gap-2">
 					<div className="size-2 rounded-full bg-blue-500 animate-pulse shrink-0" />
-					<span className="text-sm font-medium">
-						Walking subtree: {progress.done} entities discovered…
-					</span>
+					<span className="text-sm font-medium">{progress.done} subordinate listings read</span>
 				</div>
 				<p className="text-xs text-muted-foreground font-mono truncate">
 					Current: {progress.current}

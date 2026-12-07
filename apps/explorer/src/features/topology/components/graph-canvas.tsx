@@ -545,7 +545,7 @@ export function GraphCanvas({
 			<div className="absolute bottom-4 left-4 flex flex-col gap-1 bg-background/80 rounded-md border p-2 text-xs">
 				<div className="flex items-center gap-1.5">
 					<span className="inline-block size-3 rounded-full" style={{ background: "#e74c3c" }} />
-					Trust Anchor
+					Graph root
 				</div>
 				<div className="flex items-center gap-1.5">
 					<span className="inline-block size-3 rounded-full" style={{ background: "#3498db" }} />

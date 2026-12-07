@@ -70,7 +70,13 @@ export function EntityForm({ initialEntityId, loading, onRefetch }: EntityFormPr
 					Fetch
 				</Button>
 				{initialEntityId && onRefetch && (
-					<Button type="button" variant="outline" onClick={onRefetch} disabled={loading}>
+					<Button
+						type="button"
+						variant="outline"
+						aria-label="Retry lookup"
+						onClick={onRefetch}
+						disabled={loading}
+					>
 						<RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} />
 					</Button>
 				)}

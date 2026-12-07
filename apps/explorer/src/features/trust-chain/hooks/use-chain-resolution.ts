@@ -8,6 +8,7 @@ import {
 	validateEntityId,
 } from "@oidfed/core";
 import { useCallback, useEffect, useState } from "react";
+import { usePublicLookup } from "@/hooks/use-public-lookup";
 import { useSettings } from "@/hooks/use-settings";
 import { engine } from "../../../lib/crypto.js";
 
@@ -29,12 +30,14 @@ export function useChainResolution(
 	const [error, setError] = useState<string | null>(null);
 	const [fetchCount, setFetchCount] = useState(0);
 	const [settings] = useSettings();
+	const startLookup = usePublicLookup();
 
 	const refetch = useCallback(() => setFetchCount((c) => c + 1), []);
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: fetchCount triggers refetch
 	useEffect(() => {
 		if (!entityId || !trustAnchorSet) {
+			setLoading(false);
 			setChains([]);
 			setErrors([]);
 			setError(null);
@@ -43,17 +46,23 @@ export function useChainResolution(
 
 		const validated = validateEntityId(entityId);
 		if (!validated.ok) {
+			setLoading(false);
+			setChains([]);
+			setErrors([]);
 			setError(validated.error.description);
 			return;
 		}
 
 		const controller = new AbortController();
 		setLoading(true);
+		setChains([]);
+		setErrors([]);
 		setError(null);
 
 		resolveTrustChains(validated.value, trustAnchorSet, {
 			httpTimeoutMs: settings.httpTimeoutMs,
 			maxChainDepth: settings.maxChainDepth,
+			httpClient: startLookup(entityId, refetch),
 			signal: controller.signal,
 			engine: engine,
 		})
@@ -81,7 +90,15 @@ export function useChainResolution(
 		return () => {
 			controller.abort();
 		};
-	}, [entityId, trustAnchorSet, settings.httpTimeoutMs, settings.maxChainDepth, fetchCount]);
+	}, [
+		entityId,
+		trustAnchorSet,
+		settings.httpTimeoutMs,
+		settings.maxChainDepth,
+		fetchCount,
+		startLookup,
+		refetch,
+	]);
 
 	return { chains, errors, loading, error, refetch };
 }

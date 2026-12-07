@@ -55,7 +55,7 @@ export function ResolveResult({ payload, requestUrl }: ResolveResultProps) {
 			{/* Header */}
 			<Card>
 				<CardHeader className="pb-2">
-					<CardTitle className="text-sm">Response Summary</CardTitle>
+					<CardTitle className="text-sm">Signed resolver response</CardTitle>
 				</CardHeader>
 				<CardContent className="space-y-2 text-sm">
 					<div className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5">

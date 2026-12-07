@@ -106,7 +106,7 @@ export async function fetchSettings(
 					kind: "network",
 					message:
 						`Network error fetching settings — likely CORS. The host must serve ` +
-						`Access-Control-Allow-Origin: * (or include explore.oidfed.com). (${msg})`,
+						`Access-Control-Allow-Origin: * (or allow ${window.location.origin}). (${msg})`,
 				},
 			};
 		}

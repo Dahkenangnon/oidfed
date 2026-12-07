@@ -1,5 +1,6 @@
 /** Browse an authority’s subordinates and inspect their metadata and expiry. */
 
+import type { TrustAnchorSet } from "@oidfed/core";
 import { Badge, Button, Input, Skeleton } from "@oidfed/ui";
 import { AlertTriangle, Clock, HeartPulse, List, RefreshCw, Search, Square, X } from "lucide-react";
 import { useCallback, useState } from "react";
@@ -30,7 +31,7 @@ export function SubordinateListingPage() {
 		filters,
 	);
 
-	const { enrichment, loading: enrichmentLoading } = useSubordinateEnrichment(entityIds);
+	const { failures, enrichment, loading: enrichmentLoading } = useSubordinateEnrichment(entityIds);
 
 	const {
 		trustAnchorSet,
@@ -39,9 +40,6 @@ export function SubordinateListingPage() {
 		failedAnchors,
 		loading: loadingAnchors,
 	} = useTrustAnchorSet();
-
-	const batchHealth = useBatchHealth();
-	const batchExpiry = useBatchExpiry();
 
 	const handleSubmit = useCallback(
 		(e: React.FormEvent) => {
@@ -151,43 +149,6 @@ export function SubordinateListingPage() {
 				</div>
 			)}
 
-			{hasEntities && (
-				<div className="flex flex-wrap gap-2">
-					<Button
-						variant="outline"
-						size="sm"
-						onClick={() => batchHealth.start(entityIds)}
-						disabled={batchHealth.running}
-					>
-						<HeartPulse className="mr-1.5 size-3.5" />
-						Health Check
-					</Button>
-					{batchHealth.running && (
-						<Button variant="outline" size="sm" onClick={batchHealth.cancel}>
-							<Square className="mr-1.5 size-3.5" />
-							Stop
-						</Button>
-					)}
-					<Button
-						variant="outline"
-						size="sm"
-						onClick={() => {
-							if (trustAnchorSet) batchExpiry.start(entityIds, trustAnchorSet);
-						}}
-						disabled={batchExpiry.running || !trustAnchorSet}
-					>
-						<Clock className="mr-1.5 size-3.5" />
-						Expiry Scan
-					</Button>
-					{batchExpiry.running && (
-						<Button variant="outline" size="sm" onClick={batchExpiry.cancel}>
-							<Square className="mr-1.5 size-3.5" />
-							Stop
-						</Button>
-					)}
-				</div>
-			)}
-
 			{!loadingAnchors && !hasTrustAnchors && hasEntities && (
 				<NoTrustAnchorsWarning
 					anchorsWithoutJwks={anchorsWithoutJwks}
@@ -195,22 +156,24 @@ export function SubordinateListingPage() {
 				/>
 			)}
 
-			{(batchHealth.running || batchHealth.results.size > 0) && (
-				<BatchHealthPanel
-					results={batchHealth.results}
-					progress={batchHealth.progress}
-					running={batchHealth.running}
+			{hasEntities && (
+				<ListingScans
+					key={JSON.stringify([
+						submittedId,
+						filters.entity_type,
+						filters.trust_marked,
+						filters.intermediate,
+						[...entityIds].sort(),
+					])}
+					entityIds={entityIds}
+					trustAnchorSet={trustAnchorSet}
 				/>
 			)}
-
-			{(batchExpiry.running || batchExpiry.entries.length > 0) && (
-				<BatchExpiryPanel
-					entries={batchExpiry.entries}
-					progress={batchExpiry.progress}
-					running={batchExpiry.running}
-				/>
-			)}
-
+			{failures.map((message) => (
+				<p className="text-sm" key={message}>
+					{message}
+				</p>
+			))}
 			{!loading && (
 				<SubordinateList
 					entityIds={entityIds}
@@ -219,5 +182,75 @@ export function SubordinateListingPage() {
 				/>
 			)}
 		</div>
+	);
+}
+
+/** Own batch results and retries for the currently displayed listing. */
+function ListingScans({
+	entityIds,
+	trustAnchorSet,
+}: {
+	entityIds: readonly string[];
+	trustAnchorSet: TrustAnchorSet | null;
+}) {
+	const batchHealth = useBatchHealth();
+	const batchExpiry = useBatchExpiry();
+	return (
+		<>
+			<div className="flex flex-wrap gap-2">
+				<Button
+					variant="outline"
+					size="sm"
+					onClick={() => batchHealth.start(entityIds)}
+					disabled={batchHealth.running}
+				>
+					<HeartPulse className="mr-1.5 size-3.5" />
+					Health Check
+				</Button>
+				{batchHealth.running && (
+					<Button variant="outline" size="sm" onClick={batchHealth.cancel}>
+						<Square className="mr-1.5 size-3.5" />
+						Stop
+					</Button>
+				)}
+				<Button
+					variant="outline"
+					size="sm"
+					onClick={() => {
+						if (trustAnchorSet) batchExpiry.start(entityIds, trustAnchorSet);
+					}}
+					disabled={batchExpiry.running || !trustAnchorSet}
+				>
+					<Clock className="mr-1.5 size-3.5" />
+					Expiry Scan
+				</Button>
+				{batchExpiry.running && (
+					<Button variant="outline" size="sm" onClick={batchExpiry.cancel}>
+						<Square className="mr-1.5 size-3.5" />
+						Stop
+					</Button>
+				)}
+			</div>
+			{(batchHealth.running || batchHealth.results.size > 0) && (
+				<BatchHealthPanel
+					results={batchHealth.results}
+					progress={batchHealth.progress}
+					running={batchHealth.running}
+				/>
+			)}
+
+			{batchExpiry.failures.map((message) => (
+				<p className="text-sm" key={message}>
+					{message}
+				</p>
+			))}
+			{(batchExpiry.running || batchExpiry.entries.length > 0) && (
+				<BatchExpiryPanel
+					entries={batchExpiry.entries}
+					progress={batchExpiry.progress}
+					running={batchExpiry.running}
+				/>
+			)}
+		</>
 	);
 }

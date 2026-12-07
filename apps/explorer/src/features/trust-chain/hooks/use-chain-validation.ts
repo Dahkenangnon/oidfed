@@ -31,7 +31,9 @@ export function useChainValidation(
 	const [error, setError] = useState<string | null>(null);
 
 	useEffect(() => {
+		setDetails(null);
 		if (!selectedChain || !trustAnchorSet) {
+			setLoading(false);
 			setDetails(null);
 			setError(null);
 			return;
@@ -43,6 +45,7 @@ export function useChainValidation(
 
 		validateTrustChain([...selectedChain.statements], trustAnchorSet, {
 			signal: controller.signal,
+			entityConfigurations: selectedChain.entityConfigurations,
 			engine: engine,
 		})
 			.then((result) => {

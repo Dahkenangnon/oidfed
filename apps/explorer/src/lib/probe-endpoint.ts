@@ -1,6 +1,6 @@
 /** Probe advertised federation endpoints and record their response characteristics. */
 
-import { MediaType } from "@oidfed/core";
+import { type HttpClient, MediaType } from "@oidfed/core";
 
 export interface EndpointResult {
 	readonly name: string;
@@ -48,7 +48,7 @@ export const ENDPOINT_EXPECTED_TYPES: ReadonlyArray<{
 	{
 		key: "federation_historical_keys_endpoint",
 		label: "federation_historical_keys_endpoint",
-		expectedContentType: MediaType.EntityStatement,
+		expectedContentType: "application/jwk-set+jwt",
 		strategy: "get-bare",
 	},
 ];
@@ -60,6 +60,8 @@ export async function probeEndpoint(
 	timeoutMs: number,
 	strategy: ProbeStrategy,
 	entityId: string,
+	httpClient: HttpClient = fetch,
+	signal?: AbortSignal,
 ): Promise<EndpointResult> {
 	const controller = new AbortController();
 	const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -67,10 +69,15 @@ export async function probeEndpoint(
 
 	try {
 		let probeUrl = url;
-		let fetchInit: RequestInit = { signal: controller.signal };
+		let fetchInit: RequestInit = {
+			signal: signal ? AbortSignal.any([signal, controller.signal]) : controller.signal,
+			credentials: "omit",
+		};
 
 		if (strategy === "get-with-sub") {
-			probeUrl = `${url}?sub=${encodeURIComponent(entityId)}`;
+			const destination = new URL(url);
+			destination.searchParams.set("sub", entityId);
+			probeUrl = destination.href;
 		} else if (strategy === "post-form") {
 			fetchInit = {
 				...fetchInit,
@@ -80,21 +87,25 @@ export async function probeEndpoint(
 			};
 		}
 
-		const response = await fetch(probeUrl, fetchInit);
+		const response = await httpClient(probeUrl, fetchInit);
 		const latency = Math.round(performance.now() - start);
 		clearTimeout(timer);
 
 		const contentType = response.headers.get("content-type");
 		const statusOk = response.status >= 200 && response.status < 300;
-		const ctOk = contentType?.includes(expectedContentType) ?? false;
+		const ctOk = contentType?.split(";")[0]?.trim().toLowerCase() === expectedContentType;
 
-		let ok: boolean;
-		if (strategy === "reachability-only" || strategy === "post-form") {
-			ok = true;
-		} else {
-			ok = statusOk && ctOk;
-		}
-
+		await response.body?.cancel();
+		const ok = statusOk && ctOk;
+		const error = ok
+			? null
+			: response.status === 401 || response.status === 403
+				? "Access restricted"
+				: response.status === 400 && strategy !== "get-bare"
+					? "Endpoint reached; probe parameters were rejected"
+					: statusOk
+						? "Unexpected response media type"
+						: `Endpoint returned HTTP ${response.status}`;
 		return {
 			name,
 			url,
@@ -103,7 +114,7 @@ export async function probeEndpoint(
 			contentType,
 			expectedContentType,
 			ok,
-			error: null,
+			error,
 		};
 	} catch (err) {
 		clearTimeout(timer);

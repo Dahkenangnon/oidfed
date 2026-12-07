@@ -13,7 +13,7 @@ function StatusBadge({ ok }: { readonly ok: boolean }) {
 		return (
 			<Badge variant="outline" className="bg-success/10 text-success-foreground border-success/20">
 				<CheckCircle className="mr-1 size-3" />
-				Pass
+				HTTP status and base media type OK
 			</Badge>
 		);
 	}
@@ -23,7 +23,7 @@ function StatusBadge({ ok }: { readonly ok: boolean }) {
 			className="bg-destructive/10 text-destructive-foreground border-destructive/20"
 		>
 			<XCircle className="mr-1 size-3" />
-			Fail
+			Check response
 		</Badge>
 	);
 }
@@ -76,25 +76,10 @@ export function EndpointResultsTable({ results }: EndpointResultsTableProps) {
 									<span className="text-muted-foreground">—</span>
 								)}
 							</TableCell>
-							<TableCell className="font-mono text-xs">
-								{r.error ? (
-									<span className="text-destructive-foreground">{r.error}</span>
-								) : r.contentType ? (
-									<span
-										className={
-											r.contentType.includes(r.expectedContentType)
-												? "text-success-foreground"
-												: "text-warning-foreground"
-										}
-									>
-										{r.contentType}
-									</span>
-								) : (
-									<span className="text-muted-foreground">—</span>
-								)}
-							</TableCell>
+							<TableCell className="font-mono text-xs">{r.contentType ?? "—"}</TableCell>
 							<TableCell>
 								<StatusBadge ok={r.ok} />
+								{r.error && <p className="text-destructive-foreground">{r.error}</p>}
 							</TableCell>
 						</TableRow>
 					))}

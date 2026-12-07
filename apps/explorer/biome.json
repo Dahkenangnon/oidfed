@@ -3,7 +3,7 @@
 	"$schema": "https://biomejs.dev/schemas/2.6.8/schema.json",
 	"extends": "//",
 	"files": {
-		"includes": ["src/**/*.ts", "src/**/*.tsx", "test/**/*.ts", "test/**/*.tsx"]
+		"includes": ["src/**/*.ts", "src/**/*.tsx", "test/**/*.ts", "test/**/*.tsx", "relay/**/*.ts", "playwright.config.ts"]
 	},
 	"linter": {
 		"rules": {

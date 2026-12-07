@@ -10,7 +10,7 @@ import type { ResolveQueryParams } from "./hooks/use-resolve-query";
 import { useResolveQuery } from "./hooks/use-resolve-query";
 
 export function ResolveProxyPage() {
-	usePageTitle("Resolve Proxy — OidFed Explorer");
+	usePageTitle("Resolve Endpoint — OidFed Explorer");
 	const { result, loading, error, query } = useResolveQuery();
 
 	const handleSubmit = useCallback(
@@ -24,10 +24,10 @@ export function ResolveProxyPage() {
 		<div className="space-y-6">
 			<div className="space-y-1">
 				<div className="h-1 w-8 rounded-full bg-brand-500" />
-				<h1 className="text-2xl font-semibold tracking-tight">Resolve Endpoint Proxy</h1>
+				<h1 className="text-2xl font-semibold tracking-tight">Query a Resolve Endpoint</h1>
 				<p className="text-sm text-muted-foreground">
-					Query any entity's resolve endpoint and inspect the pre-computed resolved metadata. Enter
-					one trust anchor to resolve, or add multiple to compare results side-by-side.
+					Verify a remote resolver’s signed response for each requested anchor. Use Trust Chain
+					Explorer to build and validate a chain locally.
 				</p>
 			</div>
 

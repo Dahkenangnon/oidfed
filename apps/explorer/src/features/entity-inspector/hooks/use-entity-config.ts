@@ -7,13 +7,17 @@ import {
 	validateEntityId,
 } from "@oidfed/core";
 import { useCallback, useEffect, useState } from "react";
+import { usePublicLookupWithRetry } from "@/hooks/use-public-lookup";
 import { useSettings } from "@/hooks/use-settings";
+import { verifyConfiguration } from "@/lib/entity-configuration";
 import { addRecentEntity } from "@/lib/settings";
 import { engine } from "../../../lib/crypto.js";
 
 interface DecodedEntityConfig {
 	readonly header: Record<string, unknown>;
 	readonly payload: Record<string, unknown>;
+	readonly relayed: boolean;
+	readonly verificationError: string | null;
 	readonly validationErrors: readonly string[];
 }
 
@@ -22,6 +26,7 @@ interface UseEntityConfigResult {
 	readonly rawJwt: string | null;
 	readonly loading: boolean;
 	readonly error: string | null;
+	readonly retryNotice: { label: string; retry: () => void } | undefined;
 	readonly refetch: () => void;
 }
 
@@ -30,16 +35,21 @@ export function useEntityConfig(entityId: string | undefined): UseEntityConfigRe
 	const [rawJwt, setRawJwt] = useState<string | null>(null);
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
-	const [_fetchCount, setFetchCount] = useState(0);
+	const [fetchCount, setFetchCount] = useState(0);
 	const [settings] = useSettings();
+	const { startLookup, retryNotice } = usePublicLookupWithRetry();
 
 	const refetch = useCallback(() => setFetchCount((c) => c + 1), []);
 
+	// biome-ignore lint/correctness/useExhaustiveDependencies: Retry repeats this lookup.
 	useEffect(() => {
+		setData(null);
+		setRawJwt(null);
 		if (!entityId) {
 			setData(null);
 			setRawJwt(null);
 			setError(null);
+			setLoading(false);
 			return;
 		}
 
@@ -54,12 +64,14 @@ export function useEntityConfig(entityId: string | undefined): UseEntityConfigRe
 			return;
 		}
 
+		const httpClient = startLookup(entityId, refetch, undefined, controller.signal);
 		fetchEntityConfiguration(validated.value, {
+			httpClient,
 			httpTimeoutMs: settings.httpTimeoutMs,
 			signal: controller.signal,
 			engine: engine,
 		})
-			.then((result) => {
+			.then(async (result) => {
 				if (controller.signal.aborted) return;
 
 				if (!result.ok) {
@@ -70,11 +82,10 @@ export function useEntityConfig(entityId: string | undefined): UseEntityConfigRe
 				}
 
 				const jwt = result.value;
+				setRawJwt(jwt);
 				const decoded = decodeEntityStatement(jwt);
 				if (!decoded.ok) {
-					setError(decoded.error.description ?? "Failed to decode JWT");
-					setData(null);
-					setRawJwt(null);
+					setError(decoded.error.description);
 					return;
 				}
 
@@ -89,8 +100,11 @@ export function useEntityConfig(entityId: string | undefined): UseEntityConfigRe
 					}
 				}
 
-				setRawJwt(jwt);
+				const checked = await verifyConfiguration(jwt, entityId);
+				if (controller.signal.aborted) return;
 				setData({
+					relayed: httpClient.relayed,
+					verificationError: checked.ok ? null : checked.error.description,
 					header: header as Record<string, unknown>,
 					payload: payload as unknown as Record<string, unknown>,
 					validationErrors,
@@ -110,7 +124,7 @@ export function useEntityConfig(entityId: string | undefined): UseEntityConfigRe
 		return () => {
 			controller.abort();
 		};
-	}, [entityId, settings.httpTimeoutMs]);
+	}, [entityId, settings.httpTimeoutMs, fetchCount, refetch, startLookup]);
 
-	return { data, rawJwt, loading, error, refetch };
+	return { data, rawJwt, loading, error, refetch, retryNotice };
 }

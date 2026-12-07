@@ -1,16 +1,16 @@
 # OidFed Explorer
 
-> Browser-based visualizer and debugger for OpenID Federation 1.0 deployments — resolve trust chains, inspect entity configurations, verify trust marks, browse subordinate listings, visualize federation topology. Runs entirely in the browser, no backend. Built on [@oidfed/core](https://www.npmjs.com/package/@oidfed/core).
+> Browser-based visualizer and debugger for OpenID Federation 1.0 deployments — resolve trust chains, inspect entity configurations, verify trust marks, browse subordinate listings, visualize federation topology. Verifies Entity Statements in the browser. Built on [@oidfed/core](https://www.npmjs.com/package/@oidfed/core).
 
 ## About
 
-OidFed Explorer is a tool, not a library and not the @oidfed project home. It is a client-side SPA that fetches federation metadata directly from entity endpoints. For the @oidfed project itself, see <https://oidfed.com>. For the OpenID Federation 1.0 interactive course, see <https://learn.oidfed.com>.
+OidFed Explorer is a tool, not a library and not the @oidfed project home. Hosted Explorer uses its server-side relay for eligible public reads by default. Visitors can select Browser only in the topbar. For the @oidfed project itself, see <https://oidfed.com>. For the OpenID Federation 1.0 interactive course, see <https://learn.oidfed.com>.
 
 ## Features
 
 - **Entity Inspector** (`/entity`) — decode and display Entity Configurations, including metadata, JWKS, trust marks, and historical keys.
 - **Trust Chain Explorer** (`/chain`) — resolve and validate trust chains bottom-up from any entity to configured Trust Anchors; shows every Subordinate Statement, policy cascade, and constraint evaluation.
-- **Resolve Endpoint Proxy** (`/resolve`) — query any authority's `federation_resolve_endpoint` and display the returned resolve response with its embedded chain.
+- **Query a Resolve Endpoint** (`/resolve`) — query any authority's `federation_resolve_endpoint` and display the returned resolve response with its embedded chain.
 - **Topology Graph** (`/topology`) — render a federation's hierarchy as a directed graph from a Trust Anchor down through intermediates to leaves.
 - **Subordinate Listing** (`/subordinates`) — browse an authority's subordinates via `federation_list_endpoint`, filtered by entity type or intermediate status.
 - **Expiration Dashboard** (`/expiry`) — show candidate-chain expiry for an authority’s immediate subordinates. It does not scan the full hierarchy or predict key rotation.

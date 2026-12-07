@@ -28,10 +28,13 @@
 	"type": "module",
 	"scripts": {
 		"dev": "vite",
-		"build": "tsc -b && vite build",
+		"build": "tsc -b && vite build && pnpm run build:relay",
+		"build:relay": "esbuild relay/worker.ts --bundle --format=esm --platform=browser --minify --target=es2022 --outfile=dist/_worker.js",
+		"dev:relay": "pnpm run build:relay && npx --yes workerd@1.20261119.1 serve relay/local.capnp",
 		"preview": "vite preview",
 		"typecheck": "tsc --noEmit",
 		"test": "vitest run",
+		"test:browser": "playwright test -c playwright.config.ts",
 		"clean": "rm -rf dist"
 	},
 	"dependencies": {

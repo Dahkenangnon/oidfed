@@ -1,14 +1,15 @@
 /** Scan subordinate chains for expiration and report progress and remaining lifetimes. */
 
 import {
-	decodeEntityStatement,
 	fetchEntityConfiguration,
 	resolveTrustChains,
 	type TrustAnchorSet,
 	validateEntityId,
 } from "@oidfed/core";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { usePublicLookup } from "@/hooks/use-public-lookup";
 import { useSettings } from "@/hooks/use-settings";
+import { verifyConfiguration } from "@/lib/entity-configuration";
 import { extractFederationEntity } from "@/lib/jwt";
 import { engine } from "../../../lib/crypto.js";
 
@@ -51,20 +52,30 @@ interface UseExpiryScanResult {
 
 export function useExpiryScan(): UseExpiryScanResult {
 	const [settings] = useSettings();
+	const startLookup = usePublicLookup();
 	const [entries, setEntries] = useState<readonly ExpiryEntry[]>([]);
 	const [progress, setProgress] = useState<ScanProgress | null>(null);
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
-	const [controller, setController] = useState<AbortController | null>(null);
+	const active = useRef<AbortController | null>(null);
+	useEffect(() => () => active.current?.abort(), []);
 
 	const abort = useCallback(() => {
-		controller?.abort();
-	}, [controller]);
+		active.current?.abort();
+		setLoading(false);
+	}, []);
 
 	const scan = useCallback(
 		(authorityId: string, taSet: TrustAnchorSet) => {
 			const ctrl = new AbortController();
-			setController(ctrl);
+			active.current?.abort();
+			active.current = ctrl;
+			const httpClient = startLookup(
+				authorityId,
+				() => scan(authorityId, taSet),
+				undefined,
+				ctrl.signal,
+			);
 			setLoading(true);
 			setError(null);
 			setEntries([]);
@@ -79,13 +90,14 @@ export function useExpiryScan(): UseExpiryScanResult {
 				if (!validated.ok) throw new Error(validated.error.description);
 
 				const ecResult = await fetchEntityConfiguration(validated.value, {
+					httpClient,
 					httpTimeoutMs,
 					signal: ctrl.signal,
 					engine: engine,
 				});
 				if (!ecResult.ok) throw new Error(ecResult.error.description);
 
-				const decoded = decodeEntityStatement(ecResult.value);
+				const decoded = await verifyConfiguration(ecResult.value, validated.value);
 				if (!decoded.ok) throw new Error(decoded.error.description);
 
 				const payload = decoded.value.payload as Record<string, unknown>;
@@ -95,9 +107,10 @@ export function useExpiryScan(): UseExpiryScanResult {
 				if (!listUrl) throw new Error("Authority has no federation_list_endpoint");
 
 				// 2. Fetch subordinate list
-				const listResp = await fetch(listUrl, { signal: ctrl.signal });
+				const listResp = await httpClient(listUrl, { signal: ctrl.signal });
 				if (!listResp.ok) throw new Error(`List endpoint returned HTTP ${listResp.status}`);
 				const listData: unknown = await listResp.json();
+				if (ctrl.signal.aborted) return;
 				if (!Array.isArray(listData)) throw new Error("List endpoint did not return JSON array");
 				const entityIds = listData.filter((v): v is string => typeof v === "string");
 
@@ -107,18 +120,24 @@ export function useExpiryScan(): UseExpiryScanResult {
 				const CONCURRENCY = 4;
 				const results: ExpiryEntry[] = [];
 				let done = 0;
+				const failures: string[] = [];
 
 				async function processOne(entityId: string) {
 					if (ctrl.signal.aborted) return;
 					try {
 						const v = validateEntityId(entityId);
-						if (!v.ok) return;
+						if (!v.ok) throw new Error(v.error.description);
 						const chainResult = await resolveTrustChains(v.value, taSet, {
+							httpClient,
 							httpTimeoutMs,
 							maxChainDepth,
 							signal: ctrl.signal,
 							engine: engine,
 						});
+						if (!chainResult.chains.length)
+							throw new Error(
+								chainResult.errors[0]?.description ?? "No chain to a configured anchor",
+							);
 						for (const chain of chainResult.chains) {
 							const daysRemaining = Math.floor((chain.expiresAt - nowSeconds) / 86400);
 							results.push({
@@ -129,11 +148,13 @@ export function useExpiryScan(): UseExpiryScanResult {
 								expired: chain.expiresAt <= nowSeconds,
 							});
 						}
-					} catch {
-						// skip individual failures — don't abort the whole scan
+					} catch (cause) {
+						failures.push(
+							`${entityId}: ${cause instanceof Error ? cause.message : "lookup failed"}`,
+						);
 					} finally {
 						done++;
-						setProgress({ total: entityIds.length, done });
+						if (!ctrl.signal.aborted) setProgress({ total: entityIds.length, done });
 					}
 				}
 
@@ -142,7 +163,8 @@ export function useExpiryScan(): UseExpiryScanResult {
 					if (ctrl.signal.aborted) break;
 					const batch = entityIds.slice(i, i + CONCURRENCY);
 					await Promise.all(batch.map(processOne));
-					// Update results incrementally
+					if (ctrl.signal.aborted) return;
+					if (failures.length) setError(failures.join("\n"));
 					setEntries([...results].sort((a, b) => a.expiresAt - b.expiresAt));
 				}
 			}
@@ -156,7 +178,7 @@ export function useExpiryScan(): UseExpiryScanResult {
 					if (!ctrl.signal.aborted) setLoading(false);
 				});
 		},
-		[settings],
+		[settings, startLookup],
 	);
 
 	return { entries, progress, loading, error, scan, abort };

@@ -3,16 +3,17 @@
 import {
 	decodeEntityStatement,
 	fetchEntityConfiguration,
-	isErr,
-	isOk,
+	fetchResolveResponse,
 	type JWKSet,
 	JWKSetSchema,
 	type ResolveResponsePayload,
 	validateEntityId,
 	verifyResolveResponse,
 } from "@oidfed/core";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { usePublicLookup } from "@/hooks/use-public-lookup";
 import { useSettings } from "@/hooks/use-settings";
+import { verifyConfiguration } from "@/lib/entity-configuration";
 import { extractFederationEntity } from "@/lib/jwt";
 import { engine } from "../../../lib/crypto.js";
 
@@ -53,18 +54,24 @@ interface UseResolveQueryResult {
 
 export function useResolveQuery(): UseResolveQueryResult {
 	const [settings] = useSettings();
+	const active = useRef<AbortController | null>(null);
+	useEffect(() => () => active.current?.abort(), []);
+	const startLookup = usePublicLookup();
 	const [result, setResult] = useState<ResolveQueryResult | null>(null);
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 
 	const query = useCallback(
 		(params: ResolveQueryParams) => {
+			const httpClient = startLookup(params.resolverEntityId, () => query(params));
 			setLoading(true);
 			setError(null);
 			setResult(null);
 
 			const { httpTimeoutMs } = settings;
+			active.current?.abort();
 			const controller = new AbortController();
+			active.current = controller;
 
 			async function execute() {
 				if (params.trustAnchors.length === 0) {
@@ -78,6 +85,7 @@ export function useResolveQuery(): UseResolveQueryResult {
 
 				// 2. Fetch resolver's EC once to find federation_resolve_endpoint and JWKS
 				const ecResult = await fetchEntityConfiguration(validatedResolver.value, {
+					httpClient,
 					httpTimeoutMs,
 					signal: controller.signal,
 					engine: engine,
@@ -85,7 +93,7 @@ export function useResolveQuery(): UseResolveQueryResult {
 				if (!ecResult.ok)
 					throw new Error(`Failed to fetch resolver EC: ${ecResult.error.description}`);
 
-				const decoded = decodeEntityStatement(ecResult.value);
+				const decoded = await verifyConfiguration(ecResult.value, validatedResolver.value);
 				if (!decoded.ok)
 					throw new Error(`Failed to decode resolver EC: ${decoded.error.description}`);
 
@@ -105,41 +113,65 @@ export function useResolveQuery(): UseResolveQueryResult {
 				// 3. Fire one resolve request per TA in parallel
 				const outcomes = await Promise.allSettled(
 					params.trustAnchors.map(async (ta): Promise<ResolvePerTaOutcome> => {
-						const urlParams = new URLSearchParams({ sub: params.subject });
-						urlParams.set("trust_anchor", ta);
-						if (params.entityType) urlParams.set("entity_type", params.entityType);
-						const requestUrl = `${resolveEndpoint}?${urlParams}`;
-
-						const resp = await fetch(requestUrl, { signal: controller.signal });
-						if (!resp.ok) {
-							let errDesc = `HTTP ${resp.status}`;
-							try {
-								const body = (await resp.json()) as Record<string, unknown>;
-								if (body.error_description) errDesc += `: ${String(body.error_description)}`;
-								else if (body.error) errDesc += `: ${String(body.error)}`;
-							} catch {
-								// ignore parse failure
-							}
-							return { trustAnchorId: ta, requestUrl, error: `Resolve endpoint error: ${errDesc}` };
-						}
-
-						const jwt = await resp.text();
+						const anchor = validateEntityId(ta);
+						const subject = validateEntityId(params.subject);
+						let requestUrl = resolveEndpoint;
+						if (!anchor.ok || !subject.ok)
+							return {
+								trustAnchorId: ta,
+								requestUrl,
+								error: "Invalid subject or trust anchor Entity ID",
+							};
+						const response = await fetchResolveResponse(
+							resolveEndpoint,
+							{
+								sub: subject.value,
+								trustAnchor: anchor.value,
+								...(params.entityType && { entityType: params.entityType }),
+							},
+							{
+								httpTimeoutMs,
+								signal: controller.signal,
+								engine,
+								httpClient: (input, init) => {
+									requestUrl = input instanceof Request ? input.url : String(input);
+									return httpClient(input, init);
+								},
+							},
+						);
+						if (!response.ok)
+							return { trustAnchorId: ta, requestUrl, error: response.error.description };
+						const jwt = response.value;
 						const verifyResult = await verifyResolveResponse(jwt, resolverJwks, {
 							expectedIssuer: params.resolverEntityId,
 							expectedSubject: params.subject,
 							engine: engine,
 						});
-						if (isErr(verifyResult)) {
+						if (!verifyResult.ok) {
 							return {
 								trustAnchorId: ta,
 								requestUrl,
 								error: `Response verification failed: ${verifyResult.error.description}`,
 							};
 						}
-						if (!isOk(verifyResult)) {
-							return { trustAnchorId: ta, requestUrl, error: "Response verification failed" };
-						}
 
+						// The resolver signs the embedded chain. Check which path it reports;
+						// full independent validation belongs to Trust Chain Explorer.
+						const chain = verifyResult.value.trust_chain;
+						const leaf = decodeEntityStatement(chain[0] ?? "");
+						const last = decodeEntityStatement(chain.at(-1) ?? "");
+						if (
+							!leaf.ok ||
+							!last.ok ||
+							leaf.value.payload.sub !== subject.value ||
+							last.value.payload.iss !== ta
+						)
+							return {
+								trustAnchorId: ta,
+								requestUrl,
+								error:
+									"The resolver's embedded chain does not identify the requested subject and anchor.",
+							};
 						return {
 							trustAnchorId: ta,
 							responsePayload: verifyResult.value,
@@ -156,11 +188,12 @@ export function useResolveQuery(): UseResolveQueryResult {
 					}
 					return {
 						trustAnchorId: ta,
-						requestUrl: `${resolveEndpoint}?sub=${encodeURIComponent(params.subject)}&trust_anchor=${encodeURIComponent(ta)}`,
+						requestUrl: resolveEndpoint,
 						error: outcome.reason instanceof Error ? outcome.reason.message : "Unknown error",
 					} satisfies ResolvePerTaError;
 				});
 
+				if (controller.signal.aborted) return;
 				setResult({ results, resolveEndpoint });
 			}
 
@@ -173,7 +206,7 @@ export function useResolveQuery(): UseResolveQueryResult {
 					if (!controller.signal.aborted) setLoading(false);
 				});
 		},
-		[settings],
+		[settings, startLookup],
 	);
 
 	return { result, loading, error, query };

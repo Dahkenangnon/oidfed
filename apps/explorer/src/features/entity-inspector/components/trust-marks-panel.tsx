@@ -14,6 +14,7 @@ import {
 } from "@oidfed/ui";
 import { ShieldCheck } from "lucide-react";
 import { JwtViewer } from "@/components/shared/jwt-viewer";
+import { decodeJwtPart } from "@/lib/jwt";
 import { useTrustMarkValidation } from "../hooks/use-trust-mark-validation";
 
 interface TrustMark {
@@ -26,26 +27,13 @@ interface TrustMarksPanelProps {
 	readonly trustMarks: readonly TrustMark[];
 }
 
-function decodeTrustMarkPayload(jwt: string): Record<string, unknown> | null {
-	try {
-		const parts = jwt.split(".");
-		if (parts.length !== 3 || !parts[1]) return null;
-		return JSON.parse(atob(parts[1].replace(/-/g, "+").replace(/_/g, "/"))) as Record<
-			string,
-			unknown
-		>;
-	} catch {
-		return null;
-	}
-}
-
 function formatDate(epoch: unknown): string | null {
 	if (typeof epoch !== "number") return null;
 	return new Date(epoch * 1000).toISOString().replace("T", " ").slice(0, 19);
 }
 
 const statusBadgeMap = {
-	valid: { label: "Valid", variant: "success" as const },
+	valid: { label: "Signature and claims verified", variant: "success" as const },
 	expired: { label: "Expired", variant: "warning" as const },
 	invalid: { label: "Invalid", variant: "error" as const },
 	error: { label: "Error", variant: "error" as const },
@@ -54,8 +42,12 @@ const statusBadgeMap = {
 } as const;
 
 function TrustMarkItem({ tm, entityId }: { readonly tm: TrustMark; readonly entityId: string }) {
-	const payload = decodeTrustMarkPayload(tm.trust_mark);
-	const { status, details, error, verify } = useTrustMarkValidation(tm.trust_mark, entityId);
+	const payload = decodeJwtPart(tm.trust_mark.split(".")[1] ?? "");
+	const { status, details, error, anchors, verify } = useTrustMarkValidation(
+		tm.trust_mark,
+		entityId,
+		tm.trust_mark_type,
+	);
 	const badge = statusBadgeMap[status];
 
 	return (
@@ -69,7 +61,7 @@ function TrustMarkItem({ tm, entityId }: { readonly tm: TrustMark; readonly enti
 						</span>
 					)}
 					<Badge variant={badge.variant} size="sm">
-						{badge.label}
+						{status === "valid" && anchors.length ? "Authorized by anchor policy" : badge.label}
 					</Badge>
 				</div>
 			</AccordionTrigger>
@@ -96,6 +88,15 @@ function TrustMarkItem({ tm, entityId }: { readonly tm: TrustMark; readonly enti
 						)}
 					</div>
 
+					{anchors.length > 0 && (
+						<ul className="space-y-1 text-xs">
+							{anchors.map(({ entityId, message }) => (
+								<li key={entityId}>
+									{entityId} — {message}
+								</li>
+							))}
+						</ul>
+					)}
 					{error && <p className="text-sm text-destructive">{error}</p>}
 
 					{details && (
@@ -147,8 +148,12 @@ export function TrustMarksPanel({ trustMarks, entityId }: TrustMarksPanelProps) 
 			</CardHeader>
 			<CardContent>
 				<Accordion>
-					{trustMarks.map((tm, i) => (
-						<TrustMarkItem key={tm.trust_mark_type ?? i} tm={tm} entityId={entityId} />
+					{trustMarks.map((tm) => (
+						<TrustMarkItem
+							key={JSON.stringify([entityId, tm.trust_mark_type, tm.trust_mark])}
+							tm={tm}
+							entityId={entityId}
+						/>
 					))}
 				</Accordion>
 			</CardContent>

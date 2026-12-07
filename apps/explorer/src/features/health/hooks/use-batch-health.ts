@@ -1,18 +1,21 @@
 /** Coordinate concurrent health checks for multiple entities. */
 
 import {
-	decodeEntityStatement,
+	entityConfigurationUrl,
 	fetchEntityConfiguration,
 	MediaType,
 	validateEntityId,
 } from "@oidfed/core";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { usePublicLookup } from "@/hooks/use-public-lookup";
 import { useSettings } from "@/hooks/use-settings";
+import { verifyConfiguration } from "@/lib/entity-configuration";
 import { extractFederationEntity } from "@/lib/jwt";
 import { ENDPOINT_EXPECTED_TYPES, probeEndpoint } from "@/lib/probe-endpoint";
 import { engine } from "../../../lib/crypto.js";
 
 export interface BatchHealthResult {
+	readonly error?: string;
 	readonly ok: number;
 	readonly fail: number;
 	readonly total: number;
@@ -30,19 +33,24 @@ const CONCURRENCY = 4;
 
 export function useBatchHealth(): UseBatchHealthResult {
 	const [settings] = useSettings();
+	const startLookup = usePublicLookup();
 	const [results, setResults] = useState<ReadonlyMap<string, BatchHealthResult>>(new Map());
 	const [progress, setProgress] = useState({ done: 0, total: 0 });
 	const [running, setRunning] = useState(false);
-	const [controller, setController] = useState<AbortController | null>(null);
+	const active = useRef<AbortController | null>(null);
+	useEffect(() => () => active.current?.abort(), []);
 
 	const cancel = useCallback(() => {
-		controller?.abort();
-	}, [controller]);
+		active.current?.abort();
+		setRunning(false);
+	}, []);
 
 	const start = useCallback(
 		(entityIds: readonly string[]) => {
+			const httpClient = startLookup(entityIds.join(", "), () => start(entityIds));
 			const ctrl = new AbortController();
-			setController(ctrl);
+			active.current?.abort();
+			active.current = ctrl;
 			setRunning(true);
 			setResults(new Map());
 			setProgress({ done: 0, total: entityIds.length });
@@ -56,23 +64,24 @@ export function useBatchHealth(): UseBatchHealthResult {
 				try {
 					const v = validateEntityId(entityId);
 					if (!v.ok) {
-						map.set(entityId, { ok: 0, fail: 1, total: 1 });
+						map.set(entityId, { ok: 0, fail: 1, total: 1, error: v.error.description });
 						return;
 					}
 
 					const ecResult = await fetchEntityConfiguration(v.value, {
 						httpTimeoutMs,
+						httpClient,
 						signal: ctrl.signal,
 						engine: engine,
 					});
 					if (!ecResult.ok) {
-						map.set(entityId, { ok: 0, fail: 1, total: 1 });
+						map.set(entityId, { ok: 0, fail: 1, total: 1, error: ecResult.error.description });
 						return;
 					}
 
-					const decoded = decodeEntityStatement(ecResult.value);
+					const decoded = await verifyConfiguration(ecResult.value, v.value);
 					if (!decoded.ok) {
-						map.set(entityId, { ok: 0, fail: 1, total: 1 });
+						map.set(entityId, { ok: 0, fail: 1, total: 1, error: decoded.error.description });
 						return;
 					}
 
@@ -80,7 +89,7 @@ export function useBatchHealth(): UseBatchHealthResult {
 					const fedEntity = extractFederationEntity(payload);
 
 					// Probe well-known + declared endpoints
-					const wellKnownUrl = `${entityId}/.well-known/openid-federation`;
+					const wellKnownUrl = entityConfigurationUrl(v.value);
 					const probes = [
 						probeEndpoint(
 							".well-known",
@@ -89,6 +98,8 @@ export function useBatchHealth(): UseBatchHealthResult {
 							httpTimeoutMs,
 							"get-bare",
 							entityId,
+							httpClient,
+							ctrl.signal,
 						),
 					];
 
@@ -103,6 +114,8 @@ export function useBatchHealth(): UseBatchHealthResult {
 									httpTimeoutMs,
 									ep.strategy,
 									entityId,
+									httpClient,
+									ctrl.signal,
 								),
 							);
 						}
@@ -115,11 +128,16 @@ export function useBatchHealth(): UseBatchHealthResult {
 						fail: probeResults.length - okCount,
 						total: probeResults.length,
 					});
-				} catch {
-					map.set(entityId, { ok: 0, fail: 1, total: 1 });
+				} catch (error) {
+					map.set(entityId, {
+						ok: 0,
+						fail: 1,
+						total: 1,
+						error: error instanceof Error ? error.message : "Lookup failed",
+					});
 				} finally {
 					done++;
-					setProgress({ done, total: entityIds.length });
+					if (!ctrl.signal.aborted) setProgress({ done, total: entityIds.length });
 				}
 			}
 
@@ -138,7 +156,7 @@ export function useBatchHealth(): UseBatchHealthResult {
 				if (!ctrl.signal.aborted) setRunning(false);
 			});
 		},
-		[settings],
+		[settings, startLookup],
 	);
 
 	return { results, progress, running, start, cancel };
