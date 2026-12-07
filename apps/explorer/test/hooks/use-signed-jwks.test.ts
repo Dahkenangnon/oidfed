@@ -57,7 +57,11 @@ describe("useSignedJwks", () => {
 		expect(verifySignedJwkSet).toHaveBeenCalledWith(
 			expect.any(String),
 			{ keys: [{ kty: "EC" }] },
-			{ engine, expectedIssuer: "https://op.test", expectedOwner: "https://op.test" },
+			expect.objectContaining({
+				engine,
+				expectedIssuer: "https://op.test",
+				expectedOwner: "https://op.test",
+			}),
 		);
 	});
 

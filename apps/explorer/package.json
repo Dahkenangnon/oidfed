@@ -1,6 +1,6 @@
 {
 	"name": "@oidfed/explorer",
-	"description": "A visual tool for exploring live OpenID Federation deployments \u2014 inspect entity configurations, trace trust chains, browse metadata, and validate federation topology in real time.",
+	"description": "Inspect federation entities, browse directories and test trust relationships with OpenID Federation, OpenID Connect and Wallet metadata.",
 	"version": "0.2.0",
 	"private": true,
 	"license": "MIT",
@@ -28,9 +28,9 @@
 	"type": "module",
 	"scripts": {
 		"dev": "vite",
-		"build": "tsc -b && vite build && pnpm run build:relay",
+		"build": "tsc -b && vite build && node scripts/page-metadata.mjs && pnpm run build:relay",
 		"build:relay": "esbuild relay/worker.ts --bundle --format=esm --platform=browser --minify --target=es2022 --outfile=dist/_worker.js",
-		"dev:relay": "pnpm run build:relay && npx --yes workerd@1.20261119.1 serve relay/local.capnp",
+		"dev:relay": "pnpm run build:relay && npx --yes workerd@1.20261119.1 serve --watch relay/local.capnp",
 		"preview": "vite preview",
 		"typecheck": "tsc --noEmit",
 		"test": "vitest run",
@@ -38,15 +38,14 @@
 		"clean": "rm -rf dist"
 	},
 	"dependencies": {
-		"@oidfed/ui": "workspace:*",
 		"@fontsource-variable/inter": "^5.3.0",
 		"@oidfed/core": "workspace:*",
-		"@types/dagre": "^0.7.54",
+		"@oidfed/crypto": "workspace:*",
+		"@oidfed/oidc": "workspace:*",
+		"@oidfed/ui": "workspace:*",
+		"@oidfed/wallet": "workspace:*",
+		"@sd-jwt/sd-jwt-vc": "0.25.1",
 		"@uiw/react-json-view": "2.0.0-alpha.46",
-		"@xyflow/react": "^13.0.2",
-		"cytoscape": "^3.35.0",
-		"cytoscape-fcose": "^2.2.0",
-		"dagre": "^0.8.5",
 		"lucide-react": "^1.77.0",
 		"papaparse": "^5.7.1",
 		"react": "^19.3.1",
@@ -54,14 +53,11 @@
 		"react-dom": "^19.3.1",
 		"react-router": "^8.5.2",
 		"shiki": "^4.6.0",
-		"zod": "^4.6.7",
-		"@oidfed/crypto": "workspace:*"
+		"zod": "^4.6.7"
 	},
 	"devDependencies": {
 		"@tailwindcss/vite": "^4.3.5",
 		"@testing-library/react": "^16.3.3",
-		"@types/cytoscape": "^3.31.0",
-		"@types/cytoscape-fcose": "^2.2.5",
 		"@types/papaparse": "^5.3.0",
 		"@types/react": "^19.3.0",
 		"@types/react-dom": "^19.3.0",

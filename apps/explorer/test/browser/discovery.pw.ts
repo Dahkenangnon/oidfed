@@ -182,29 +182,34 @@ for (const mode of ["direct", "blocked", "timeout", "relay", "unavailable"]) {
 			await page.getByRole("radio", { name: "Browser only" }).check();
 			await page.keyboard.press("Escape");
 		}
-		await page.getByPlaceholder(/Enter Entity ID/).fill(id);
-		await page.getByRole("button", { name: "Fetch", exact: true }).click();
+		await page.getByLabel("Entity ID", { exact: true }).fill(id);
+		await page.getByRole("button", { name: "Inspect", exact: true }).click();
 		const switches = ["blocked", "timeout", "unavailable"].includes(mode);
 		if (switches) {
 			await page.setViewportSize({ width: 375, height: 812 });
 			const name = startsDirect ? "Retry with server-side relay" : "Try in browser";
-			const retry = page.getByRole("alert").getByRole("button", { name });
-			await expect(retry).toBeVisible();
-			await expect(header.getByRole("button", { name })).toBeVisible();
+			await expect(page.getByRole("alert")).toContainText("lookup mode menu");
+			await expect(page.getByRole("button", { name, exact: true })).toHaveCount(0);
+			await expect(selector).toHaveAccessibleName(/retry available/);
+			await selector.click();
+			const menu = page.getByRole("dialog");
+			await expect(menu.getByRole("radio")).toHaveCount(2);
+			const retry = menu.getByRole("button", { name, exact: true });
 			expect(startsDirect ? relayCalls : browserCalls).toBe(0);
 			await retry.click();
 		}
-		const verified = page.getByText(/Entity identity and self-signature verified/);
+		const verified = page.getByText(/Identity and self-signature verified/);
 		await expect(verified).toBeVisible();
 		const endsDirect = mode === "direct" || mode === "unavailable";
 		await expect(selector).toHaveAccessibleName(
 			`Lookup mode: ${endsDirect ? "Browser only" : "Server-side relay"}`,
 		);
-		await expect(page.getByText(/Discovery URL/)).toContainText(
-			endsDirect ? "Direct browser fetch" : "Server-side relay",
-		);
+		await page.getByText("Request details", { exact: true }).click();
+		await expect(
+			page.locator("details").filter({ has: page.getByText("Request details", { exact: true }) }),
+		).toContainText(endsDirect ? "Direct browser fetch" : "Server-side relay");
 		const otherCalls = endsDirect ? relayCalls : browserCalls;
-		await page.getByRole("button", { name: "Retry lookup" }).click();
+		await page.getByRole("button", { name: "Refresh", exact: true }).click();
 		await expect.poll(() => (endsDirect ? browserCalls : relayCalls)).toBeGreaterThan(1);
 		await expect(verified).toBeVisible();
 		await page.reload();
@@ -212,7 +217,7 @@ for (const mode of ["direct", "blocked", "timeout", "relay", "unavailable"]) {
 		await page.evaluate((entity) => {
 			location.hash = `/subordinates?entity=${encodeURIComponent(entity)}`;
 		}, id);
-		await expect(page.getByRole("heading", { name: "Subordinate Listing" })).toBeVisible();
+		await expect(page.getByRole("heading", { name: "Browse Entities" })).toBeVisible();
 		await expect(page.getByText(`${id.replace(/\/$/, "")}/list`, { exact: true })).toBeVisible();
 		expect(listCalls).toBeGreaterThan(0);
 		expect(endsDirect ? relayCalls : browserCalls).toBe(otherCalls);

@@ -1,6 +1,7 @@
 /** Send Resolve requests and track outcomes per Trust Anchor. */
 
 import {
+	decodeEntityConfiguration,
 	decodeEntityStatement,
 	fetchEntityConfiguration,
 	fetchResolveResponse,
@@ -15,18 +16,24 @@ import { usePublicLookup } from "@/hooks/use-public-lookup";
 import { useSettings } from "@/hooks/use-settings";
 import { verifyConfiguration } from "@/lib/entity-configuration";
 import { extractFederationEntity } from "@/lib/jwt";
-import { engine } from "../../../lib/crypto.js";
+import { authenticatedCaller } from "@/lib/lookup-client";
+import { anchorPin, requireResult } from "@/lib/trust-evidence";
+import { capturePath, evaluateEvidence, type VerificationReport } from "@/lib/verification-report";
+import { federationCrypto } from "../../../lib/crypto.js";
 
 export interface ResolveQueryParams {
 	readonly resolverEntityId: string;
 	readonly subject: string;
+	readonly combined?: boolean;
 	readonly trustAnchors: readonly string[];
-	readonly entityType?: string | undefined;
+	readonly entityTypes?: string[] | undefined;
 }
 
 export interface ResolvePerTaResult {
 	readonly trustAnchorId: string;
 	readonly responsePayload: ResolveResponsePayload;
+	readonly evidence?: string;
+	readonly report?: VerificationReport;
 	readonly requestUrl: string;
 	readonly error?: undefined;
 }
@@ -88,12 +95,19 @@ export function useResolveQuery(): UseResolveQueryResult {
 					httpClient,
 					httpTimeoutMs,
 					signal: controller.signal,
-					engine: engine,
+					...federationCrypto(),
 				});
 				if (!ecResult.ok)
 					throw new Error(`Failed to fetch resolver EC: ${ecResult.error.description}`);
 
-				const decoded = await verifyConfiguration(ecResult.value, validatedResolver.value);
+				const resolverPin = settings.trustAnchors.find(
+					(a) => a.entityId === validatedResolver.value,
+				)?.jwks;
+				const decoded = await verifyConfiguration(
+					ecResult.value,
+					validatedResolver.value,
+					resolverPin,
+				);
 				if (!decoded.ok)
 					throw new Error(`Failed to decode resolver EC: ${decoded.error.description}`);
 
@@ -111,12 +125,17 @@ export function useResolveQuery(): UseResolveQueryResult {
 				const resolverJwks: JWKSet = jwksParsed.data;
 
 				// 3. Fire one resolve request per TA in parallel
+				const groups = params.combined
+					? [params.trustAnchors]
+					: params.trustAnchors.map((id) => [id]);
 				const outcomes = await Promise.allSettled(
-					params.trustAnchors.map(async (ta): Promise<ResolvePerTaOutcome> => {
-						const anchor = validateEntityId(ta);
+					groups.map(async (group): Promise<ResolvePerTaOutcome> => {
+						const ta = group.join(", ");
+						const anchors = group.map((id) => requireResult(validateEntityId(id)));
 						const subject = validateEntityId(params.subject);
 						let requestUrl = resolveEndpoint;
-						if (!anchor.ok || !subject.ok)
+						let requester: string | undefined;
+						if (!subject.ok)
 							return {
 								trustAnchorId: ta,
 								requestUrl,
@@ -126,16 +145,18 @@ export function useResolveQuery(): UseResolveQueryResult {
 							resolveEndpoint,
 							{
 								sub: subject.value,
-								trustAnchor: anchor.value,
-								...(params.entityType && { entityType: params.entityType }),
+								trustAnchor: anchors,
+								...(params.entityTypes?.length && { entityType: params.entityTypes }),
 							},
 							{
 								httpTimeoutMs,
 								signal: controller.signal,
-								engine,
-								httpClient: (input, init) => {
+								...federationCrypto(),
+								httpClient: async (input, init) => {
 									requestUrl = input instanceof Request ? input.url : String(input);
-									return httpClient(input, init);
+									const response = await httpClient(input, init);
+									requester = authenticatedCaller(response);
+									return response;
 								},
 							},
 						);
@@ -145,7 +166,8 @@ export function useResolveQuery(): UseResolveQueryResult {
 						const verifyResult = await verifyResolveResponse(jwt, resolverJwks, {
 							expectedIssuer: params.resolverEntityId,
 							expectedSubject: params.subject,
-							engine: engine,
+							...(requester && { expectedAudience: requester }),
+							...federationCrypto(),
 						});
 						if (!verifyResult.ok) {
 							return {
@@ -156,15 +178,16 @@ export function useResolveQuery(): UseResolveQueryResult {
 						}
 
 						// The resolver signs the embedded chain. Check which path it reports;
-						// full independent validation belongs to Trust Chain Explorer.
+						// the exact returned chain is independently checked when its anchor is pinned.
 						const chain = verifyResult.value.trust_chain;
-						const leaf = decodeEntityStatement(chain[0] ?? "");
+						const leaf = decodeEntityConfiguration(chain[0] ?? "");
 						const last = decodeEntityStatement(chain.at(-1) ?? "");
 						if (
 							!leaf.ok ||
 							!last.ok ||
 							leaf.value.payload.sub !== subject.value ||
-							last.value.payload.iss !== ta
+							leaf.value.payload.iss !== subject.value ||
+							!group.includes(last.value.payload.iss)
 						)
 							return {
 								trustAnchorId: ta,
@@ -172,9 +195,49 @@ export function useResolveQuery(): UseResolveQueryResult {
 								error:
 									"The resolver's embedded chain does not identify the requested subject and anchor.",
 							};
+						const id = last.value.payload.iss;
+						const configs: Record<string, string> = { [validatedResolver.value]: ecResult.value };
+						const options = {
+							...federationCrypto(),
+							httpClient,
+							httpTimeoutMs,
+							signal: controller.signal,
+						};
+						let signerChain: string[] = [];
+						if (settings.trustAnchors.some((a) => a.entityId === id && a.jwks) && !resolverPin) {
+							try {
+								const path = await capturePath(
+									validatedResolver.value,
+									anchorPin(settings, id),
+									options,
+								);
+								signerChain = path.chain;
+								Object.assign(configs, path.configurations);
+							} catch {
+								controller.signal.throwIfAborted();
+							}
+						}
+						const report = await evaluateEvidence(
+							{
+								kind: "resolve",
+								requester,
+								subject: subject.value,
+								anchor: id,
+								chain: [...chain],
+								configurations: configs,
+								signer: validatedResolver.value,
+								signerConfiguration: ecResult.value,
+								signerChain,
+								artifact: jwt,
+								entityTypes: params.entityTypes,
+							},
+							settings,
+							options,
+						);
 						return {
 							trustAnchorId: ta,
 							responsePayload: verifyResult.value,
+							report,
 							requestUrl,
 						};
 					}),
@@ -182,7 +245,7 @@ export function useResolveQuery(): UseResolveQueryResult {
 
 				// Map settled results, preserving TA ordering
 				const results: ResolvePerTaOutcome[] = outcomes.map((outcome, i) => {
-					const ta = params.trustAnchors[i] as string;
+					const ta = groups[i]?.join(", ") ?? "";
 					if (outcome.status === "fulfilled") {
 						return outcome.value;
 					}

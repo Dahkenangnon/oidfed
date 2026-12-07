@@ -8,7 +8,7 @@ import {
 	validateTrustChain,
 } from "@oidfed/core";
 import { useEffect, useState } from "react";
-import { engine } from "../../../lib/crypto.js";
+import { federationCrypto } from "../../../lib/crypto.js";
 
 export interface ValidatedChainDetails {
 	readonly valid: boolean;
@@ -46,7 +46,7 @@ export function useChainValidation(
 		validateTrustChain([...selectedChain.statements], trustAnchorSet, {
 			signal: controller.signal,
 			entityConfigurations: selectedChain.entityConfigurations,
-			engine: engine,
+			...federationCrypto(),
 		})
 			.then((result) => {
 				if (controller.signal.aborted) return;

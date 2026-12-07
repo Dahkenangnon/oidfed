@@ -15,18 +15,22 @@ import {
 import { CopyButton } from "@/components/shared/copy-button";
 import { EntityLink } from "@/components/shared/entity-link";
 import { JsonTree } from "@/components/shared/json-tree";
+import { ReportView } from "@/components/shared/verification-report";
+import type { VerificationReport } from "@/lib/verification-report";
 import { ResolvedMetadataDiff } from "../../../components/shared/resolved-metadata-diff";
 
 interface ResolveResultProps {
 	readonly payload: ResolveResponsePayload;
 	readonly requestUrl: string;
+	readonly report?: VerificationReport | undefined;
+	readonly evidence?: string | undefined;
 }
 
 function formatTimestamp(unix: number): string {
 	return `${new Date(unix * 1000).toISOString().replace("T", " ").slice(0, 19)} UTC`;
 }
 
-export function ResolveResult({ payload, requestUrl }: ResolveResultProps) {
+export function ResolveResult({ payload, requestUrl, evidence, report }: ResolveResultProps) {
 	// Original leaf metadata from trust_chain[0] if available
 	const firstChainJwt = payload.trust_chain[0];
 
@@ -52,7 +56,12 @@ export function ResolveResult({ payload, requestUrl }: ResolveResultProps) {
 
 	return (
 		<div className="space-y-4">
-			{/* Header */}
+			{report && <ReportView report={report} />}
+			{evidence && (
+				<p role="status" className="rounded border p-3 text-sm">
+					{evidence}
+				</p>
+			)}
 			<Card>
 				<CardHeader className="pb-2">
 					<CardTitle className="text-sm">Signed resolver response</CardTitle>

@@ -69,7 +69,7 @@ describe("useHistoricalKeys", () => {
 		expect(verifyHistoricalKeysResponse).toHaveBeenCalledWith(
 			expect.any(String),
 			{ keys: [{ kty: "EC" }] },
-			{ engine, expectedIssuer: "https://ta.test" },
+			expect.objectContaining({ engine, expectedIssuer: "https://ta.test" }),
 		);
 		expect(result.current.loading).toBe(false);
 	});

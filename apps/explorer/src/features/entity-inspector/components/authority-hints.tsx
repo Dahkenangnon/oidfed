@@ -2,7 +2,7 @@
 
 import { Card, CardContent, CardHeader, CardTitle } from "@oidfed/ui";
 import { ArrowUpRight } from "lucide-react";
-import { EntityLink } from "@/components/shared/entity-link";
+import { EntityIdList } from "@/components/shared/entity-id-list";
 
 interface AuthorityHintsProps {
 	readonly hints: readonly string[];
@@ -22,13 +22,7 @@ export function AuthorityHints({ hints }: AuthorityHintsProps) {
 				</CardTitle>
 			</CardHeader>
 			<CardContent>
-				<ul className="space-y-2">
-					{hints.map((hint) => (
-						<li key={hint}>
-							<EntityLink entityId={hint} />
-						</li>
-					))}
-				</ul>
+				<EntityIdList ids={hints} />
 			</CardContent>
 		</Card>
 	);

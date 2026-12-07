@@ -6,7 +6,7 @@ import type { ExpiryEntry, ScanProgress } from "@/features/expiry/hooks/use-expi
 import { getExpiryStatus } from "@/features/expiry/hooks/use-expiry-scan";
 import { usePublicLookup } from "@/hooks/use-public-lookup";
 import { useSettings } from "@/hooks/use-settings";
-import { engine } from "../../../lib/crypto.js";
+import { federationCrypto } from "../../../lib/crypto.js";
 
 export { getExpiryStatus };
 
@@ -53,7 +53,7 @@ export function useBatchExpiry(): UseBatchExpiryResult {
 			setProgress({ total: entityIds.length, done: 0 });
 
 			const { httpTimeoutMs, maxChainDepth } = settings;
-			const nowSeconds = Math.floor(Date.now() / 1000);
+
 			const results: ExpiryEntry[] = [];
 			let done = 0;
 
@@ -67,14 +67,18 @@ export function useBatchExpiry(): UseBatchExpiryResult {
 						httpClient,
 						maxChainDepth,
 						signal: ctrl.signal,
-						engine: engine,
+						...federationCrypto(),
 					});
 					if (!chainResult.chains.length)
 						throw new Error(
 							chainResult.errors[0]?.description ?? "No chain to a configured anchor",
 						);
+					if (ctrl.signal.aborted) return;
+					if (chainResult.incomplete)
+						setFailures((items) => [...items, `${entityId}: discovery incomplete`]);
+					const nowSeconds = Math.floor(Date.now() / 1000);
 					for (const chain of chainResult.chains) {
-						const daysRemaining = Math.floor((chain.expiresAt - nowSeconds) / 86400);
+						const daysRemaining = Math.ceil((chain.expiresAt - nowSeconds) / 86400);
 						results.push({
 							entityId,
 							trustAnchorId: chain.trustAnchorId,

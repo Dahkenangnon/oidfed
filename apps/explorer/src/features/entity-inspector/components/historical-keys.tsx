@@ -22,6 +22,7 @@ import { useHistoricalKeys } from "../hooks/use-historical-keys";
 
 interface HistoricalKeysProps {
 	readonly entityId: string;
+	readonly verifiedMetadata?: Record<string, Record<string, unknown>> | undefined;
 	readonly endpoint?: string | undefined;
 	readonly issuerJwks?: { keys: readonly Record<string, unknown>[] } | undefined;
 }
@@ -42,14 +43,19 @@ function getKeyStatus(key: {
 	return { label: "Active", variant: "success" };
 }
 
-export function HistoricalKeys({ endpoint, issuerJwks, entityId }: HistoricalKeysProps) {
+export function HistoricalKeys({
+	endpoint,
+	issuerJwks,
+	entityId,
+	verifiedMetadata,
+}: HistoricalKeysProps) {
 	const {
 		keys,
 		loading,
 		error,
 		signatureValid,
 		fetch: fetchKeys,
-	} = useHistoricalKeys(endpoint, issuerJwks, entityId);
+	} = useHistoricalKeys(endpoint, issuerJwks, entityId, verifiedMetadata);
 
 	if (!endpoint) return null;
 

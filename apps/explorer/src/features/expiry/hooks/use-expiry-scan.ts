@@ -2,6 +2,7 @@
 
 import {
 	fetchEntityConfiguration,
+	fetchListSubordinates,
 	resolveTrustChains,
 	type TrustAnchorSet,
 	validateEntityId,
@@ -11,7 +12,7 @@ import { usePublicLookup } from "@/hooks/use-public-lookup";
 import { useSettings } from "@/hooks/use-settings";
 import { verifyConfiguration } from "@/lib/entity-configuration";
 import { extractFederationEntity } from "@/lib/jwt";
-import { engine } from "../../../lib/crypto.js";
+import { federationCrypto } from "../../../lib/crypto.js";
 
 export interface ExpiryEntry {
 	readonly entityId: string;
@@ -62,6 +63,7 @@ export function useExpiryScan(): UseExpiryScanResult {
 
 	const abort = useCallback(() => {
 		active.current?.abort();
+		setError("Scan cancelled. Completed batches are shown below.");
 		setLoading(false);
 	}, []);
 
@@ -82,7 +84,6 @@ export function useExpiryScan(): UseExpiryScanResult {
 			setProgress(null);
 
 			const { httpTimeoutMs, maxChainDepth } = settings;
-			const nowSeconds = Math.floor(Date.now() / 1000);
 
 			async function execute() {
 				// 1. Fetch authority EC to get list endpoint
@@ -93,7 +94,7 @@ export function useExpiryScan(): UseExpiryScanResult {
 					httpClient,
 					httpTimeoutMs,
 					signal: ctrl.signal,
-					engine: engine,
+					...federationCrypto(),
 				});
 				if (!ecResult.ok) throw new Error(ecResult.error.description);
 
@@ -107,13 +108,15 @@ export function useExpiryScan(): UseExpiryScanResult {
 				if (!listUrl) throw new Error("Authority has no federation_list_endpoint");
 
 				// 2. Fetch subordinate list
-				const listResp = await httpClient(listUrl, { signal: ctrl.signal });
-				if (!listResp.ok) throw new Error(`List endpoint returned HTTP ${listResp.status}`);
-				const listData: unknown = await listResp.json();
+				const listed = await fetchListSubordinates(listUrl, undefined, {
+					httpClient,
+					httpTimeoutMs,
+					signal: ctrl.signal,
+					...federationCrypto(),
+				});
 				if (ctrl.signal.aborted) return;
-				if (!Array.isArray(listData)) throw new Error("List endpoint did not return JSON array");
-				const entityIds = listData.filter((v): v is string => typeof v === "string");
-
+				if (!listed.ok) throw new Error(listed.error.description);
+				const entityIds = listed.value;
 				setProgress({ total: entityIds.length, done: 0 });
 
 				// 3. Resolve chains for each entity — concurrency-limited
@@ -132,14 +135,16 @@ export function useExpiryScan(): UseExpiryScanResult {
 							httpTimeoutMs,
 							maxChainDepth,
 							signal: ctrl.signal,
-							engine: engine,
+							...federationCrypto(),
 						});
 						if (!chainResult.chains.length)
 							throw new Error(
 								chainResult.errors[0]?.description ?? "No chain to a configured anchor",
 							);
+						if (chainResult.incomplete) failures.push(`${entityId}: discovery incomplete`);
+						const nowSeconds = Math.floor(Date.now() / 1000);
 						for (const chain of chainResult.chains) {
-							const daysRemaining = Math.floor((chain.expiresAt - nowSeconds) / 86400);
+							const daysRemaining = Math.ceil((chain.expiresAt - nowSeconds) / 86400);
 							results.push({
 								entityId,
 								trustAnchorId: chain.trustAnchorId,

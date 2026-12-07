@@ -1,37 +1,12 @@
 # OidFed Explorer
 
-> Browser-based visualizer and debugger for OpenID Federation 1.0 deployments — resolve trust chains, inspect entity configurations, verify trust marks, browse subordinate listings, visualize federation topology. Verifies Entity Statements in the browser. Built on [@oidfed/core](https://www.npmjs.com/package/@oidfed/core).
+Explore the trust layer of OpenID Federation deployments. The hosted server-side relay handles eligible public reads by default. Browser only makes requests directly and requires CORS. Signatures and trust chains are checked in the browser.
 
-## About
-
-OidFed Explorer is a tool, not a library and not the @oidfed project home. Hosted Explorer uses its server-side relay for eligible public reads by default. Visitors can select Browser only in the topbar. For the @oidfed project itself, see <https://oidfed.com>. For the OpenID Federation 1.0 interactive course, see <https://learn.oidfed.com>.
-
-## Features
-
-- **Entity Inspector** (`/entity`) — decode and display Entity Configurations, including metadata, JWKS, trust marks, and historical keys.
-- **Trust Chain Explorer** (`/chain`) — resolve and validate trust chains bottom-up from any entity to configured Trust Anchors; shows every Subordinate Statement, policy cascade, and constraint evaluation.
-- **Query a Resolve Endpoint** (`/resolve`) — query any authority's `federation_resolve_endpoint` and display the returned resolve response with its embedded chain.
-- **Topology Graph** (`/topology`) — render a federation's hierarchy as a directed graph from a Trust Anchor down through intermediates to leaves.
-- **Subordinate Listing** (`/subordinates`) — browse an authority's subordinates via `federation_list_endpoint`, filtered by entity type or intermediate status.
-- **Expiration Dashboard** (`/expiry`) — show candidate-chain expiry for an authority’s immediate subordinates. It does not scan the full hierarchy or predict key rotation.
-- **Trust Mark Viewer** (`/trust-marks`) — inspect claims and delegation, check signatures with keys fetched from the issuer's Entity Configuration, and query the issuer's status endpoint. Issuer chain discovery uses keys fetched from configured Trust Anchors. Accreditation decisions require independently trusted keys and issuer authorization. [Trust Mark validation workflow](https://github.com/Dahkenangnon/oidfed/blob/main/docs/features/6.4.trust-mark-validation.md)
-- **Policy Simulator** (`/policy`) — apply OpenID Federation 1.0 §6 metadata policy operators (`subset_of`, `value`, `add`, etc.) against sample metadata and see the resolved output.
-- **Health Check** (`/health`) — probe the app’s supported set of advertised federation endpoints and show their responses.
-- **Metadata Diff** (`/diff`) — compare an entity's self-declared metadata against the TA-resolved metadata (after policy cascade).
-
-## Settings
-
-Preferences persist in `localStorage` under `oidfed-explorer-settings` — configurable trust anchors, HTTP timeout, max chain depth, theme, output format, expiry thresholds. Exportable / importable as JSON.
-
-## Related
-
-- [@oidfed project home](https://oidfed.com) — the authoritative @oidfed site and machine-readable project overview at <https://oidfed.com/llms.txt>.
-- [Learn OpenID Federation](https://learn.oidfed.com) — 15-lesson interactive course.
-- [Source code](https://github.com/Dahkenangnon/oidfed) — monorepo (Apache-2.0 libraries · MIT apps).
-- [OpenID Federation 1.0 specification](https://openid.net/specs/openid-federation-1_0.html) — authoritative protocol definition.
-
-## Technical notes
-
-- Federation operations use `@oidfed/core` with the browser Web Crypto adapter from `@oidfed/crypto/web`. The interface uses React and shared UI components.
-- Router: hash-based (`#/entity`, `#/chain`, etc.) for zero-config static deployment.
-- License: MIT (this app). Federation libraries: `@oidfed/core` and `@oidfed/crypto` (Apache-2.0).
+- [Entity Inspector](https://explore.oidfed.com/entity) — inspect signed configurations, keys, endpoints and Trust Marks.
+- [Browse Entities](https://explore.oidfed.com/directory) — browse immediate subordinates, extended listings and entity collections.
+- [Trust Chain Explorer](https://explore.oidfed.com/chain) — validate discovered paths and inspect effective metadata.
+- [Supplied chain](https://explore.oidfed.com/chain/supplied) — validate local evidence with a pinned anchor.
+- [Subordinate evidence](https://explore.oidfed.com/evidence) — verify a signed statement or subordinate event history.
+- [OpenID Connect](https://explore.oidfed.com/oidc/compare) — compare RP and OP trust and advertised registration methods.
+- [Wallet](https://explore.oidfed.com/wallet) — validate participant trust and inspect Wallet federation role metadata.
+- [Explorer guide](https://github.com/Dahkenangnon/oidfed/blob/main/apps/explorer/docs/README.md) — configure trust anchors, choose a transport and run a private deployment.

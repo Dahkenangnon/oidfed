@@ -11,39 +11,42 @@ import { usePublicLookupWithRetry } from "@/hooks/use-public-lookup";
 import { useSettings } from "@/hooks/use-settings";
 import { verifyConfiguration } from "@/lib/entity-configuration";
 import { addRecentEntity } from "@/lib/settings";
-import { engine } from "../../../lib/crypto.js";
+import { federationCrypto } from "../../../lib/crypto.js";
 
-interface DecodedEntityConfig {
+export interface DecodedEntityConfig {
 	readonly header: Record<string, unknown>;
 	readonly payload: Record<string, unknown>;
-	readonly relayed: boolean;
+	readonly pinned: boolean;
 	readonly verificationError: string | null;
 	readonly validationErrors: readonly string[];
 }
 
 interface UseEntityConfigResult {
+	readonly relayed: boolean | undefined;
 	readonly data: DecodedEntityConfig | null;
 	readonly rawJwt: string | null;
 	readonly loading: boolean;
 	readonly error: string | null;
-	readonly retryNotice: { label: string; retry: () => void } | undefined;
+	readonly canRetryInOtherMode: boolean;
 	readonly refetch: () => void;
 }
 
 export function useEntityConfig(entityId: string | undefined): UseEntityConfigResult {
+	const [relayed, setRelayed] = useState<boolean>();
 	const [data, setData] = useState<DecodedEntityConfig | null>(null);
 	const [rawJwt, setRawJwt] = useState<string | null>(null);
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [fetchCount, setFetchCount] = useState(0);
 	const [settings] = useSettings();
-	const { startLookup, retryNotice } = usePublicLookupWithRetry();
+	const { startLookup, canRetryInOtherMode } = usePublicLookupWithRetry();
 
 	const refetch = useCallback(() => setFetchCount((c) => c + 1), []);
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: Retry repeats this lookup.
 	useEffect(() => {
 		setData(null);
+		setRelayed(undefined);
 		setRawJwt(null);
 		if (!entityId) {
 			setData(null);
@@ -69,7 +72,7 @@ export function useEntityConfig(entityId: string | undefined): UseEntityConfigRe
 			httpClient,
 			httpTimeoutMs: settings.httpTimeoutMs,
 			signal: controller.signal,
-			engine: engine,
+			...federationCrypto(),
 		})
 			.then(async (result) => {
 				if (controller.signal.aborted) return;
@@ -100,10 +103,11 @@ export function useEntityConfig(entityId: string | undefined): UseEntityConfigRe
 					}
 				}
 
-				const checked = await verifyConfiguration(jwt, entityId);
+				const pin = settings.trustAnchors.find((anchor) => anchor.entityId === entityId)?.jwks;
+				const checked = await verifyConfiguration(jwt, entityId, pin);
 				if (controller.signal.aborted) return;
 				setData({
-					relayed: httpClient.relayed,
+					pinned: pin !== undefined && checked.ok,
 					verificationError: checked.ok ? null : checked.error.description,
 					header: header as Record<string, unknown>,
 					payload: payload as unknown as Record<string, unknown>,
@@ -118,13 +122,16 @@ export function useEntityConfig(entityId: string | undefined): UseEntityConfigRe
 				setRawJwt(null);
 			})
 			.finally(() => {
-				if (!controller.signal.aborted) setLoading(false);
+				if (!controller.signal.aborted) {
+					setRelayed(httpClient.relayed);
+					setLoading(false);
+				}
 			});
 
 		return () => {
 			controller.abort();
 		};
-	}, [entityId, settings.httpTimeoutMs, fetchCount, refetch, startLookup]);
+	}, [entityId, settings.httpTimeoutMs, settings.trustAnchors, fetchCount, refetch, startLookup]);
 
-	return { data, rawJwt, loading, error, refetch, retryNotice };
+	return { data, relayed, rawJwt, loading, error, refetch, canRetryInOtherMode };
 }

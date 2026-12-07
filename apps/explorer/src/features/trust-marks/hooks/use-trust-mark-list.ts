@@ -5,7 +5,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { usePublicLookup } from "@/hooks/use-public-lookup";
 import { useSettings } from "@/hooks/use-settings";
 import { verifyConfiguration } from "@/lib/entity-configuration";
-import { engine } from "../../../lib/crypto.js";
+import { federationCrypto } from "../../../lib/crypto.js";
 
 interface UseTrustMarkListResult {
 	readonly items: string[] | null;
@@ -53,7 +53,7 @@ export function useTrustMarkList(): UseTrustMarkListResult {
 					httpClient,
 					httpTimeoutMs,
 					signal: controller.signal,
-					engine: engine,
+					...federationCrypto(),
 				});
 				if (!ecResult.ok) {
 					throw new Error(`Failed to fetch issuer EC: ${ecResult.error.description}`);

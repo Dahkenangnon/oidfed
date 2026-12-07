@@ -1,17 +1,20 @@
-/** Serve bounded anonymous federation reads on Cloudflare's public Internet egress. */
+/** Serve bounded federation lookups with explicitly supplied endpoint assertions on Cloudflare's public Internet egress. */
 
 import {
 	BodyLimitExceeded,
 	DEFAULT_MAX_RESPONSE_BYTES,
+	decodeApplicationJwt,
 	entityConfigurationUrl,
 	entityId,
 	fetchEntityConfiguration,
 	readBytesWithLimit,
+	validateEntityId,
 } from "@oidfed/core";
-import { engine } from "../src/lib/crypto";
+import { federationCrypto } from "../src/lib/crypto";
 import { verifyConfiguration } from "../src/lib/entity-configuration";
 import {
 	advertisedReads,
+	endpointPost,
 	publicDestination,
 	publicReadSchema,
 	relayPath,
@@ -41,7 +44,13 @@ function json(value: unknown, status = 200) {
 }
 class RelayUnavailable extends Error {}
 
-async function publicGet(url: URL, accept: string, signal: AbortSignal, ownHost: string) {
+async function publicGet(
+	url: URL,
+	accept: string,
+	signal: AbortSignal,
+	ownHost: string,
+	form?: URLSearchParams,
+) {
 	const host = url.hostname.replace(/\.$/, "").toLowerCase();
 	// DNS destinations are also restricted at connect time by the public-only outbound network.
 	if (!publicDestination(url) || host === ownHost)
@@ -49,7 +58,8 @@ async function publicGet(url: URL, accept: string, signal: AbortSignal, ownHost:
 	let response: Response;
 	try {
 		response = await fetch(url, {
-			method: "GET",
+			method: form ? "POST" : "GET",
+			...(form && { body: form }),
 			headers: { Accept: accept },
 			redirect: "manual",
 			credentials: "omit",
@@ -65,7 +75,14 @@ async function publicGet(url: URL, accept: string, signal: AbortSignal, ownHost:
 	}
 	const contentType = response.headers.get("content-type") ?? "";
 	const mediaType = contentType.split(";")[0]?.trim().toLowerCase();
-	const result = { status: response.status, contentType, body: "" };
+	const challenge =
+		response.status === 401 ? response.headers.get("www-authenticate")?.slice(0, 512) : undefined;
+	const result = {
+		...(challenge && { challenge }),
+		status: response.status,
+		contentType,
+		body: "",
+	};
 	// Keep the upstream HTTP diagnostics without forwarding an HTML page or unrelated file.
 	if (mediaType !== (response.ok ? accept : "application/json")) {
 		await response.body?.cancel();
@@ -79,6 +96,7 @@ async function publicGet(url: URL, accept: string, signal: AbortSignal, ownHost:
 		throw new RelayUnavailable("The federation response was interrupted.", { cause });
 	}
 	const body = new TextDecoder().decode(bytes ?? undefined);
+	if (form?.has("client_assertion") && !response.ok) return result;
 	if (response.ok) return { ...result, body };
 	try {
 		const problem = JSON.parse(body);
@@ -117,12 +135,14 @@ export async function relay(request: Request) {
 	active++;
 	try {
 		const signal = AbortSignal.any([request.signal, AbortSignal.timeout(12_000)]);
-		const input = await readBytesWithLimit(request.body, 16_384, signal);
+		const input = await readBytesWithLimit(request.body, 131_072, signal);
 		const read = publicReadSchema.safeParse(
 			JSON.parse(new TextDecoder().decode(input ?? undefined)),
 		);
 		if (!read.success) return json({ error: "Invalid federation read" }, 400);
 		const { entityId: id, operation, entityType } = read.data;
+		if (read.data.assertion && (operation === "configuration" || operation === "signedKeys"))
+			return json({ error: "Authentication is unavailable for this operation" }, 400);
 		const ec = await publicGet(
 			new URL(entityConfigurationUrl(entityId(id))),
 			"application/entity-statement+jwt",
@@ -133,14 +153,15 @@ export async function relay(request: Request) {
 		if (ec.status !== 200)
 			return json({ error: `Entity Configuration returned HTTP ${ec.status}` }, 502);
 		// Apply Core's response policy to the bounded upstream read before trusting its endpoints.
+		const crypto = federationCrypto(read.data.mlDsaAlgorithms ?? []);
 		const statement = await fetchEntityConfiguration(entityId(id), {
-			engine,
+			...crypto,
 			signal,
 			httpClient: async () =>
 				new Response(ec.body, { status: ec.status, headers: { "Content-Type": ec.contentType } }),
 		});
 		if (!statement.ok) return json({ error: statement.error.description }, 422);
-		const verified = await verifyConfiguration(statement.value, id);
+		const verified = await verifyConfiguration(statement.value, id, undefined, crypto);
 		if (!verified.ok) return json({ error: verified.error.description }, 422);
 		const endpoint = advertisedReads(id, verified.value.payload.metadata).find(
 			(e) => e.read.operation === operation && e.read.entityType === entityType,
@@ -153,11 +174,48 @@ export async function relay(request: Request) {
 				409,
 			);
 		const { url, accept } = requestFor(read.data, endpoint.url);
-		return json(await publicGet(url, accept, signal, origin.hostname));
+		if (read.data.assertion) {
+			if (!endpoint.methods?.includes("private_key_jwt"))
+				return json({ error: "Client authentication is not advertised for this operation." }, 409);
+			const parsed = decodeApplicationJwt(read.data.assertion, { maxCompactBytes: 16384 });
+			if (!parsed.ok) return json({ error: "Invalid client assertion." }, 400);
+			const { header, payload: claims } = parsed.value;
+			const now = Math.floor(Date.now() / 1000);
+			if (
+				claims.aud !== id ||
+				typeof claims.iss !== "string" ||
+				!validateEntityId(claims.iss).ok ||
+				claims.iss !== claims.sub ||
+				typeof claims.exp !== "number" ||
+				claims.exp <= now ||
+				claims.exp > now + 120 ||
+				typeof claims.jti !== "string" ||
+				!claims.jti ||
+				typeof header.alg !== "string" ||
+				!crypto.allowedAlgorithmsForArtifact("client-assertion").some((a) => a === header.alg) ||
+				(endpoint.algorithms && !endpoint.algorithms.includes(header.alg))
+			)
+				return json({ error: "Assertion does not match the responder or signing policy." }, 400);
+		}
+		const post = read.data.assertion !== undefined || operation === "markStatus";
+		return json(
+			await publicGet(
+				post ? endpoint.url : url,
+				accept,
+				signal,
+				origin.hostname,
+				post ? endpointPost(read.data) : undefined,
+			),
+		);
 	} catch (error) {
 		return json(
 			{
-				error: error instanceof Error ? error.message : "Public federation lookup failed",
+				error:
+					error instanceof SyntaxError
+						? "Invalid request encoding"
+						: error instanceof Error
+							? error.message
+							: "Public federation lookup failed",
 				...(error instanceof RelayUnavailable && { unavailable: true }),
 			},
 			error instanceof SyntaxError ? 400 : 502,

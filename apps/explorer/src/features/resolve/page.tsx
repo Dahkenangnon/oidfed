@@ -1,6 +1,6 @@
 /** Run and compare federation Resolve endpoint queries. */
 
-import { Skeleton } from "@oidfed/ui";
+import { OidfedProgress, Skeleton } from "@oidfed/ui";
 import { AlertTriangle, Route } from "lucide-react";
 import { useCallback } from "react";
 import { usePageTitle } from "@/hooks/use-page-title";
@@ -26,8 +26,8 @@ export function ResolveProxyPage() {
 				<div className="h-1 w-8 rounded-full bg-brand-500" />
 				<h1 className="text-2xl font-semibold tracking-tight">Query a Resolve Endpoint</h1>
 				<p className="text-sm text-muted-foreground">
-					Verify a remote resolver’s signed response for each requested anchor. Use Trust Chain
-					Explorer to build and validate a chain locally.
+					Verify the resolver’s signature. Configure the returned anchor’s keys to independently
+					check its chain and effective metadata.
 				</p>
 			</div>
 
@@ -46,7 +46,7 @@ export function ResolveProxyPage() {
 
 			{loading && (
 				<div className="space-y-3">
-					<Skeleton className="h-32 w-full" />
+					<OidfedProgress>Querying Resolve endpoint…</OidfedProgress>
 					<Skeleton className="h-48 w-full" />
 				</div>
 			)}

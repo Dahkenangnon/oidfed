@@ -25,14 +25,6 @@ interface ResolveComparisonProps {
 	readonly results: readonly ResolvePerTaOutcome[];
 }
 
-function extractHostname(entityId: string): string {
-	try {
-		return new URL(entityId).hostname;
-	} catch {
-		return entityId;
-	}
-}
-
 function isSuccess(r: ResolvePerTaOutcome): r is ResolvePerTaResult {
 	return r.responsePayload != null;
 }
@@ -58,13 +50,19 @@ export function ResolveComparison({ results }: ResolveComparisonProps) {
 				<div className="rounded-lg border border-destructive/50 bg-destructive/10 p-4 flex items-start gap-3">
 					<AlertTriangle className="size-4 text-destructive-foreground shrink-0 mt-0.5" />
 					<div>
-						<p className="text-sm font-medium">{extractHostname(single.trustAnchorId)}</p>
+						<p className="text-sm font-medium">{single.trustAnchorId}</p>
 						<p className="text-sm text-destructive-foreground">{single.error}</p>
 					</div>
 				</div>
 			);
 		}
-		return <ResolveResult payload={single.responsePayload} requestUrl={single.requestUrl} />;
+		return (
+			<ResolveResult
+				payload={single.responsePayload}
+				requestUrl={single.requestUrl}
+				report={single.report}
+			/>
+		);
 	}
 
 	const firstResult = results[0];
@@ -101,10 +99,12 @@ export function ResolveComparison({ results }: ResolveComparisonProps) {
 						<TabsTrigger key={r.trustAnchorId} value={r.trustAnchorId} className="gap-1.5">
 							{isFailure(r) ? (
 								<XCircle className="size-3 text-destructive-foreground" />
-							) : (
+							) : r.report?.checks.every((check) => check.state === "passed") ? (
 								<CheckCircle2 className="size-3 text-emerald-500" />
+							) : (
+								<AlertTriangle className="size-3" />
 							)}
-							{extractHostname(r.trustAnchorId)}
+							{r.trustAnchorId}
 						</TabsTrigger>
 					))}
 					{canCompare && <TabsTrigger value="__compare__">Compare</TabsTrigger>}
@@ -121,7 +121,11 @@ export function ResolveComparison({ results }: ResolveComparisonProps) {
 								</div>
 							</div>
 						) : (
-							<ResolveResult payload={r.responsePayload} requestUrl={r.requestUrl} />
+							<ResolveResult
+								payload={r.responsePayload}
+								requestUrl={r.requestUrl}
+								report={r.report}
+							/>
 						)}
 					</TabsContent>
 				))}
@@ -137,7 +141,7 @@ export function ResolveComparison({ results }: ResolveComparisonProps) {
 							>
 								{successes.map((r, i) => (
 									<option key={r.trustAnchorId} value={i}>
-										{extractHostname(r.trustAnchorId)}
+										{r.trustAnchorId}
 									</option>
 								))}
 							</select>
@@ -149,7 +153,7 @@ export function ResolveComparison({ results }: ResolveComparisonProps) {
 							>
 								{successes.map((r, i) => (
 									<option key={r.trustAnchorId} value={i}>
-										{extractHostname(r.trustAnchorId)}
+										{r.trustAnchorId}
 									</option>
 								))}
 							</select>
@@ -162,8 +166,7 @@ export function ResolveComparison({ results }: ResolveComparisonProps) {
 						) : (
 							<>
 								<p className="text-xs text-muted-foreground">
-									Left: {extractHostname(successA.trustAnchorId)} · Right:{" "}
-									{extractHostname(successB.trustAnchorId)}
+									Left: {successA.trustAnchorId} · Right: {successB.trustAnchorId}
 								</p>
 								<ResolvedMetadataDiff
 									originalMetadata={

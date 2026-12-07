@@ -4,7 +4,7 @@ import type { JWKSet } from "@oidfed/core";
 import { verifySignedJwkSet } from "@oidfed/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePublicLookup } from "@/hooks/use-public-lookup";
-import { engine } from "../../../lib/crypto.js";
+import { federationCrypto } from "../../../lib/crypto.js";
 
 interface UseSignedJwksResult {
 	readonly keys: readonly Record<string, unknown>[] | null;
@@ -65,7 +65,7 @@ export function useSignedJwks(
 					{
 						keys: issuerJwks.keys as JWKSet["keys"],
 					},
-					{ expectedIssuer, expectedOwner: expectedIssuer, engine: engine },
+					{ expectedIssuer, expectedOwner: expectedIssuer, ...federationCrypto() },
 				);
 				if (controller.signal.aborted) return;
 				if (result.ok) {

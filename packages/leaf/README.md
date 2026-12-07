@@ -1,3 +1,5 @@
+![@oidfed/leaf](https://raw.githubusercontent.com/Dahkenangnon/oidfed/main/apps/shared/assets/banners/leaf.png)
+
 # @oidfed/leaf
 
 <p align="center">
@@ -7,10 +9,6 @@
   <a href="https://packagephobia.com/result?p=@oidfed/leaf"><img alt="install size" src="https://packagephobia.com/badge?p=@oidfed/leaf" /></a>
   <a href="https://github.com/Dahkenangnon/oidfed/blob/main/scripts/coverage-check.sh"><img alt="coverage" src="https://img.shields.io/badge/coverage-%E2%89%A590%25-brightgreen" /></a>
 </p>
-
-<div align="center">
-  <img src="https://raw.githubusercontent.com/Dahkenangnon/oidfed/main/apps/shared/assets/leaf.png" alt="@oidfed/leaf banner" width="600" />
-</div>
 
 <p align="center">
   <a href="https://www.npmjs.com/package/@oidfed/core">@oidfed/core</a> &nbsp;•&nbsp;

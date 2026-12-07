@@ -1,11 +1,13 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import {
 	addRecentEntity,
+	blockedPin,
 	loadRecentEntities,
 	loadSettings,
 	SettingsSchema,
 	saveSettings,
 } from "@/lib/settings";
+import { generateSigningKey } from "../../../tests/tap/fixtures/software-crypto.js";
 
 describe("SettingsSchema", () => {
 	it("parses empty object with defaults", () => {
@@ -77,4 +79,35 @@ describe("recent entities", () => {
 		const recent = loadRecentEntities();
 		expect(recent).toHaveLength(1);
 	});
+});
+
+it("restores legacy duplicates without dropping a pin or choosing between conflicting pins", async () => {
+	const id = "https://anchor.test";
+	const other = { entityId: "https://other.test" };
+	const pinned = { entityId: id, jwks: { keys: [(await generateSigningKey()).publicKey] } };
+	const another = { entityId: id, jwks: { keys: [(await generateSigningKey()).publicKey] } };
+	function restore(anchors: unknown[]) {
+		localStorage.setItem(
+			"oidfed-explorer-settings",
+			JSON.stringify({ trustAnchors: [...anchors, other] }),
+		);
+		return loadSettings().trustAnchors;
+	}
+	for (const anchors of [
+		[{ entityId: id }, pinned],
+		[pinned, { entityId: id }],
+		[pinned, pinned],
+	]) {
+		expect(restore(anchors)).toEqual([pinned, other]);
+	}
+	for (const anchors of [
+		[pinned, another],
+		[another, pinned],
+		[{ entityId: id, jwks: null }, pinned],
+	]) {
+		expect(restore(anchors)).toEqual([{ entityId: id, jwks: blockedPin }, other]);
+		saveSettings(loadSettings());
+		expect(loadSettings().trustAnchors[0]?.jwks).toBe(blockedPin);
+	}
+	localStorage.clear();
 });

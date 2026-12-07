@@ -6,7 +6,6 @@ import {
 	MenuItem,
 	MenuPopup,
 	MenuTrigger,
-	OidfedLogo,
 	Separator,
 	Sidebar,
 	SidebarContent,
@@ -27,42 +26,43 @@ import {
 	BadgeCheck,
 	BookOpen,
 	ChevronUp,
-	Clock,
 	ExternalLink,
 	FileSearch,
-	FlaskConical,
-	GitCompare,
 	Globe,
-	HeartPulse,
 	Link,
 	List,
 	MoreHorizontal,
 	PanelLeftClose,
 	PanelLeftOpen,
-	Route,
 	Settings,
 } from "lucide-react";
 import { useLocation, useNavigate } from "react-router";
+
+import { ExplorerBrand } from "@/components/shared/explorer-brand";
+import { entityFromLocation, toolUrl } from "@/lib/navigation";
 
 interface NavItem {
 	readonly label: string;
 	readonly path: string;
 	readonly icon: React.ComponentType<{ className?: string }>;
-	readonly disabled: boolean;
 }
 
-const navItems: readonly NavItem[] = [
-	{ label: "Entity Inspector", path: "/entity", icon: FileSearch, disabled: false },
-	{ label: "Trust Chain", path: "/chain", icon: Link, disabled: false },
-	{ label: "Topology Graph", path: "/topology", icon: Globe, disabled: false },
-	{ label: "Subordinates", path: "/subordinates", icon: List, disabled: false },
-	{ label: "Expiration", path: "/expiry", icon: Clock, disabled: false },
-	{ label: "Trust Marks", path: "/trust-marks", icon: BadgeCheck, disabled: false },
-	{ label: "Policy Simulator", path: "/policy", icon: FlaskConical, disabled: false },
-	{ label: "Health Check", path: "/health", icon: HeartPulse, disabled: false },
-	{ label: "Resolve Endpoint", path: "/resolve", icon: Route, disabled: false },
-	{ label: "Metadata Diff", path: "/diff", icon: GitCompare, disabled: false },
-];
+const workspaces = {
+	federation: [
+		{ label: "Entity Inspector", path: "/entity", icon: FileSearch },
+		{ label: "Browse Entities", path: "/directory", icon: List },
+		{ label: "Trust Chain", path: "/chain", icon: Link },
+		{ label: "Trust Marks", path: "/trust-marks", icon: BadgeCheck },
+	],
+	oidc: [
+		{ label: "Inspect participant", path: "/oidc", icon: FileSearch },
+		{ label: "Compare RP and OP trust", path: "/oidc/compare", icon: Link },
+	],
+	wallet: [
+		{ label: "Inspect participant trust", path: "/wallet", icon: FileSearch },
+		{ label: "Discover participants", path: "/wallet/directory", icon: List },
+	],
+} satisfies Record<string, NavItem[]>;
 
 const externalLinks = [
 	{ label: "Home Page", href: "https://oidfed.com", icon: Globe },
@@ -74,8 +74,19 @@ const externalLinks = [
 export function AppSidebar() {
 	const location = useLocation();
 	const navigate = useNavigate();
-	const { state, toggleSidebar } = useSidebar();
-	const isCollapsed = state === "collapsed";
+	const { state, isMobile, toggleSidebar, setOpenMobile } = useSidebar();
+	const isCollapsed = !isMobile && state === "collapsed";
+	const workspace = location.pathname.startsWith("/wallet")
+		? "wallet"
+		: location.pathname.startsWith("/oidc")
+			? "oidc"
+			: "federation";
+	const entity = entityFromLocation(location.pathname, location.search);
+	const anchor = new URLSearchParams(location.search).get("anchor");
+	const go = (path: string) => {
+		setOpenMobile(false);
+		navigate(toolUrl(path, entity, anchor));
+	};
 
 	return (
 		<Sidebar collapsible="icon">
@@ -85,10 +96,13 @@ export function AppSidebar() {
 						<div className="flex items-center gap-1">
 							<SidebarMenuButton
 								size="lg"
-								onClick={() => navigate("/")}
+								onClick={() => {
+									setOpenMobile(false);
+									navigate("/");
+								}}
 								className="cursor-pointer flex-1"
 							>
-								<OidfedLogo label="OidFed Explorer" markClassName="size-8" />
+								<ExplorerBrand compact={isCollapsed} />
 							</SidebarMenuButton>
 							{!isCollapsed && (
 								<Tooltip>
@@ -96,6 +110,7 @@ export function AppSidebar() {
 										render={
 											<button
 												type="button"
+												aria-label="Collapse sidebar"
 												onClick={toggleSidebar}
 												className="flex size-8 items-center justify-center rounded-md text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground shrink-0"
 											/>
@@ -115,6 +130,7 @@ export function AppSidebar() {
 									render={
 										<button
 											type="button"
+											aria-label="Expand sidebar"
 											onClick={toggleSidebar}
 											className="flex size-8 items-center justify-center rounded-md text-sidebar-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground w-full"
 										/>
@@ -131,38 +147,60 @@ export function AppSidebar() {
 
 			<SidebarContent>
 				<SidebarGroup>
-					<SidebarGroupLabel>Tools</SidebarGroupLabel>
+					<SidebarGroupLabel>Workspace</SidebarGroupLabel>
+					<select
+						aria-label="Workspace"
+						className="w-full rounded border bg-background p-1 text-sm"
+						value={workspace}
+						onChange={(event) =>
+							go(event.target.value === "federation" ? "/entity" : `/${event.target.value}`)
+						}
+					>
+						<option value="federation">Federation</option>
+						<option value="oidc">OpenID Connect</option>
+						<option value="wallet">Wallet</option>
+					</select>
 					<SidebarGroupContent>
 						<SidebarMenu>
-							{navItems.map((item) => {
-								const isActive = location.pathname.startsWith(item.path);
-								const button = (
+							{workspaces[workspace].map((item) => (
+								<SidebarMenuItem key={item.path}>
 									<SidebarMenuButton
-										data-active={isActive}
-										onClick={() => {
-											if (!item.disabled) navigate(item.path);
-										}}
-										className={item.disabled ? "opacity-50 cursor-not-allowed" : "cursor-pointer"}
+										aria-label={item.label}
+										title={item.label}
+										data-active={location.pathname.replace(/\/$/, "") === item.path}
+										onClick={() => go(item.path)}
 									>
 										<item.icon className="size-4" />
 										<span>{item.label}</span>
 									</SidebarMenuButton>
-								);
-
-								return (
-									<SidebarMenuItem key={item.path}>
-										{item.disabled && isCollapsed ? (
-											<Tooltip>
-												<TooltipTrigger render={button} />
-												<TooltipPopup side="right">{item.label}</TooltipPopup>
-											</Tooltip>
-										) : (
-											button
-										)}
-									</SidebarMenuItem>
-								);
-							})}
+								</SidebarMenuItem>
+							))}
 						</SidebarMenu>
+						{workspace === "federation" && (
+							<details className="mt-3 px-2 text-sm">
+								<summary className="cursor-pointer">More tools</summary>
+								{(
+									[
+										["/chain/supplied", "Validate supplied chain"],
+										["/evidence", "Subordinate evidence"],
+										["/resolve", "Query resolver"],
+										["/diff", "Compare metadata"],
+										["/health", "Endpoint health"],
+										["/expiry", "Scan expiry"],
+										["/policy", "Policy Simulator"],
+									] as const
+								).map(([path, label]) => (
+									<button
+										key={path}
+										type="button"
+										className="block py-1 text-left hover:underline"
+										onClick={() => go(path)}
+									>
+										{label}
+									</button>
+								))}
+							</details>
+						)}
 					</SidebarGroupContent>
 				</SidebarGroup>
 			</SidebarContent>
@@ -207,7 +245,7 @@ export function AppSidebar() {
 					<SidebarMenuItem>
 						<SidebarMenuButton
 							data-active={location.pathname === "/settings"}
-							onClick={() => navigate("/settings")}
+							onClick={() => go("/settings")}
 							className="cursor-pointer border border-brand-500/25 bg-brand-500/10 text-brand-700 shadow-xs hover:bg-brand-500/15 hover:text-brand-800 dark:border-brand-400/25 dark:bg-brand-400/10 dark:text-brand-300 dark:hover:bg-brand-400/15 dark:hover:text-brand-200"
 						>
 							<Settings className="size-4 text-brand-600 dark:text-brand-300" />

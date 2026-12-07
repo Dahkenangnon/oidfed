@@ -15,7 +15,7 @@ interface ValidationStepsProps {
 
 interface StepResult {
 	readonly label: string;
-	readonly status: "pass" | "fail" | "warn";
+	readonly status: "pass" | "fail" | "warn" | "pending";
 	readonly detail?: string;
 }
 
@@ -49,8 +49,8 @@ export function ValidationSteps({
 		},
 		{
 			label: `Verify self-signature and claims (${String(header.alg ?? "missing algorithm")})`,
-			status: verificationError ? "fail" : "pass",
-			...(verificationError && { detail: verificationError }),
+			status: schemaErrors.length ? "pending" : verificationError ? "fail" : "pass",
+			...(!schemaErrors.length && verificationError && { detail: verificationError }),
 		},
 	];
 	const passCount = steps.filter((s) => s.status === "pass").length;
@@ -67,7 +67,10 @@ export function ValidationSteps({
 				<ul className="space-y-2">
 					{steps.map((step) => (
 						<li key={step.label} className="flex items-start gap-2">
-							<ValidationBadge status={step.status} />
+							<ValidationBadge
+								status={step.status}
+								{...(step.status === "pending" && { label: "Not evaluated" })}
+							/>
 							<div>
 								<span className="text-sm">{step.label}</span>
 								{step.detail && <p className="text-xs text-muted-foreground">{step.detail}</p>}

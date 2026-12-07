@@ -2,6 +2,8 @@
 
 import { Button, Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "@oidfed/ui";
 import { ChevronDown } from "lucide-react";
+import { useState } from "react";
+import { useLookupNotices } from "@/hooks/use-public-lookup";
 
 import { modeLabels, setLookupMode, useLookupMode } from "@/lib/lookup-mode";
 
@@ -30,23 +32,47 @@ function BrowserAccessGuidance() {
 
 export function BrowserAccessHelp() {
 	const mode = useLookupMode();
+	const notices = useLookupNotices();
+	const [open, setOpen] = useState(false);
+	const retryAvailable = notices.length > 0;
 	return (
-		<Popover>
+		<Popover open={open} onOpenChange={setOpen}>
 			<PopoverTrigger
 				render={
 					<Button
 						size="sm"
 						variant="ghost"
-						aria-label={`Lookup mode: ${modeLabels[mode]}`}
+						aria-label={`Lookup mode: ${modeLabels[mode]}${retryAvailable ? ", retry available" : ""}`}
 						className={triggerColors}
 					/>
 				}
 			>
 				{modeLabels[mode]}
+				{retryAvailable && " · Retry"}
 				<ChevronDown aria-hidden="true" className="size-4" />
 			</PopoverTrigger>
-			<PopoverPopup align="end" className="w-80 max-w-[calc(100vw-2rem)]">
+			<PopoverPopup
+				align="end"
+				className="max-h-[75svh] overflow-y-auto w-80 max-w-[calc(100vw-2rem)]"
+			>
 				<PopoverTitle className="mb-2 text-sm">Browser access and CORS</PopoverTitle>
+				{notices.map(([owner, notice]) => (
+					<div key={owner} className="mb-3 grid gap-1 text-sm">
+						<p className="break-all">{notice.url}</p>
+						<Button
+							size="sm"
+							variant="outline"
+							className="justify-self-start"
+							title={`Switch mode and repeat the lookup for ${notice.scope}`}
+							onClick={() => {
+								setOpen(false);
+								notice.retry();
+							}}
+						>
+							{notice.label}
+						</Button>
+					</div>
+				))}
 				<fieldset className="mb-3 flex flex-wrap gap-x-3 gap-y-1 text-sm">
 					<legend className="mb-1 font-medium">Lookup mode</legend>
 					{(["relay", "browser"] as const).map((value) => (

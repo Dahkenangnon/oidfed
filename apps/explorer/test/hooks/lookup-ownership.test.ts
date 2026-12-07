@@ -30,13 +30,14 @@ it("discards an old expiry total when a second scan is waiting for its listing",
 	vi.mocked(fetchEntityConfiguration).mockResolvedValue({ ok: true, value: "fixture" });
 	const first = Promise.withResolvers<string[]>(),
 		second = Promise.withResolvers<string[]>();
-	const json = vi.fn().mockReturnValueOnce(first.promise).mockReturnValueOnce(second.promise);
-	request.mockResolvedValue({ ok: true, json });
+	request
+		.mockImplementationOnce(async () => Response.json(await first.promise))
+		.mockImplementationOnce(async () => Response.json(await second.promise));
 	const { result } = renderHook(() => useExpiryScan());
 	act(() => result.current.scan("https://first.test", new Map()));
-	await waitFor(() => expect(json).toHaveBeenCalledTimes(1));
+	await waitFor(() => expect(request).toHaveBeenCalledTimes(1));
 	act(() => result.current.scan("https://second.test", new Map()));
-	await waitFor(() => expect(json).toHaveBeenCalledTimes(2));
+	await waitFor(() => expect(request).toHaveBeenCalledTimes(2));
 	await act(async () => first.resolve(["https://old.test"]));
 	expect(result.current.progress).toBeNull();
 	expect(result.current.loading).toBe(true);

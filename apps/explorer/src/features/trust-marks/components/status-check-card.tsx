@@ -2,6 +2,7 @@
 
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from "@oidfed/ui";
 import { RefreshCw } from "lucide-react";
+import { useLookupMode } from "@/lib/lookup-mode";
 import { useTrustMarkStatus } from "../hooks/use-trust-mark-status";
 
 interface StatusCheckCardProps {
@@ -10,12 +11,18 @@ interface StatusCheckCardProps {
 }
 
 export function StatusCheckCard({ issuerEntityId, trustMarkJwt }: StatusCheckCardProps) {
+	const mode = useLookupMode();
 	const { result, loading, error, check } = useTrustMarkStatus();
 
 	return (
 		<Card>
 			<CardHeader>
 				<CardTitle className="text-sm">Live Status Check</CardTitle>
+				{mode === "relay" && (
+					<p className="text-xs">
+						Checking sends this signed Trust Mark through the relay to its issuer.
+					</p>
+				)}
 			</CardHeader>
 			<CardContent className="space-y-3">
 				<Button

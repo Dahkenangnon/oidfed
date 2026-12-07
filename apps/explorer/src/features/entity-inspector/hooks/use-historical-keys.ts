@@ -4,7 +4,8 @@ import type { HistoricalKeyEntry, JWKSet } from "@oidfed/core";
 import { verifyHistoricalKeysResponse } from "@oidfed/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePublicLookup } from "@/hooks/use-public-lookup";
-import { engine } from "../../../lib/crypto.js";
+import { advertisedReads } from "@/lib/public-operations";
+import { federationCrypto } from "../../../lib/crypto.js";
 
 interface UseHistoricalKeysResult {
 	readonly keys: readonly HistoricalKeyEntry[] | null;
@@ -18,6 +19,7 @@ export function useHistoricalKeys(
 	endpoint: string | undefined,
 	issuerJwks: { keys: readonly Record<string, unknown>[] } | undefined,
 	expectedIssuer: string,
+	verifiedMetadata?: Record<string, Record<string, unknown>> | undefined,
 ): UseHistoricalKeysResult {
 	const [keys, setKeys] = useState<readonly HistoricalKeyEntry[] | null>(null);
 	const [loading, setLoading] = useState(false);
@@ -46,9 +48,17 @@ export function useHistoricalKeys(
 		setLoading(true);
 		setError(null);
 
-		const httpClient = startLookup(expectedIssuer, fetchKeys, [
-			{ url: new URL(endpoint), read: { entityId: expectedIssuer, operation: "history" } },
-		]);
+		const advertised = advertisedReads(expectedIssuer, verifiedMetadata).filter(
+			(e) => e.read.operation === "history" && e.url.href === endpoint,
+		);
+		const httpClient = startLookup(
+			expectedIssuer,
+			fetchKeys,
+			advertised.length
+				? advertised
+				: [{ url: new URL(endpoint), read: { entityId: expectedIssuer, operation: "history" } }],
+			controller.signal,
+		);
 		httpClient(endpoint, {
 			signal: controller.signal,
 			headers: { Accept: "application/jwk-set+jwt" },
@@ -61,7 +71,7 @@ export function useHistoricalKeys(
 					{
 						keys: issuerJwks.keys as JWKSet["keys"],
 					},
-					{ expectedIssuer, engine: engine },
+					{ expectedIssuer, ...federationCrypto() },
 				);
 				if (controller.signal.aborted) return;
 				if (result.ok) {
@@ -80,7 +90,7 @@ export function useHistoricalKeys(
 			.finally(() => {
 				if (!controller.signal.aborted) setLoading(false);
 			});
-	}, [endpoint, issuerJwks, expectedIssuer, startLookup]);
+	}, [endpoint, issuerJwks, expectedIssuer, verifiedMetadata, startLookup]);
 
 	return { keys, loading, error, signatureValid, fetch: fetchKeys };
 }

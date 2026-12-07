@@ -1,18 +1,16 @@
 /** Coordinate concurrent health checks for multiple entities. */
 
-import {
-	entityConfigurationUrl,
-	fetchEntityConfiguration,
-	MediaType,
-	validateEntityId,
-} from "@oidfed/core";
+import { validateEntityId } from "@oidfed/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { usePublicLookup } from "@/hooks/use-public-lookup";
 import { useSettings } from "@/hooks/use-settings";
-import { verifyConfiguration } from "@/lib/entity-configuration";
 import { extractFederationEntity } from "@/lib/jwt";
-import { ENDPOINT_EXPECTED_TYPES, probeEndpoint } from "@/lib/probe-endpoint";
-import { engine } from "../../../lib/crypto.js";
+import {
+	ENDPOINT_EXPECTED_TYPES,
+	type EndpointResult,
+	inspectHealthConfiguration,
+	probeEndpoint,
+} from "@/lib/probe-endpoint";
 
 export interface BatchHealthResult {
 	readonly error?: string;
@@ -68,41 +66,17 @@ export function useBatchHealth(): UseBatchHealthResult {
 						return;
 					}
 
-					const ecResult = await fetchEntityConfiguration(v.value, {
-						httpTimeoutMs,
+					const { config, result: configurationResult } = await inspectHealthConfiguration(
+						v.value,
 						httpClient,
-						signal: ctrl.signal,
-						engine: engine,
-					});
-					if (!ecResult.ok) {
-						map.set(entityId, { ok: 0, fail: 1, total: 1, error: ecResult.error.description });
-						return;
-					}
-
-					const decoded = await verifyConfiguration(ecResult.value, v.value);
-					if (!decoded.ok) {
-						map.set(entityId, { ok: 0, fail: 1, total: 1, error: decoded.error.description });
-						return;
-					}
-
-					const payload = decoded.value.payload as Record<string, unknown>;
+						httpTimeoutMs,
+						ctrl.signal,
+					);
+					const payload = config.payload as Record<string, unknown>;
 					const fedEntity = extractFederationEntity(payload);
 
 					// Probe well-known + declared endpoints
-					const wellKnownUrl = entityConfigurationUrl(v.value);
-					const probes = [
-						probeEndpoint(
-							".well-known",
-							wellKnownUrl,
-							MediaType.EntityStatement,
-							httpTimeoutMs,
-							"get-bare",
-							entityId,
-							httpClient,
-							ctrl.signal,
-						),
-					];
-
+					const probes: Promise<EndpointResult>[] = [Promise.resolve(configurationResult)];
 					for (const ep of ENDPOINT_EXPECTED_TYPES) {
 						const url = fedEntity[ep.key] as string | undefined;
 						if (url) {
@@ -116,6 +90,9 @@ export function useBatchHealth(): UseBatchHealthResult {
 									entityId,
 									httpClient,
 									ctrl.signal,
+									undefined,
+									fedEntity[`${ep.key}_auth_methods`],
+									config.payload.jwks,
 								),
 							);
 						}
@@ -125,7 +102,7 @@ export function useBatchHealth(): UseBatchHealthResult {
 					const okCount = probeResults.filter((r) => r.ok).length;
 					map.set(entityId, {
 						ok: okCount,
-						fail: probeResults.length - okCount,
+						fail: probeResults.filter((r) => r.outcome === "Failed").length,
 						total: probeResults.length,
 					});
 				} catch (error) {

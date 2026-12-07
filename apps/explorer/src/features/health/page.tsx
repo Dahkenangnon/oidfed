@@ -4,6 +4,7 @@ import {
 	Badge,
 	Button,
 	Input,
+	OidfedProgress,
 	Skeleton,
 	Tabs,
 	TabsContent,
@@ -11,7 +12,7 @@ import {
 	TabsTrigger,
 } from "@oidfed/ui";
 import { AlertTriangle, HeartPulse, RefreshCw, Search, X } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 import { usePageTitle } from "@/hooks/use-page-title";
 import { BatchHealthFromAuthorityPanel } from "./components/authority-batch-panel";
@@ -25,25 +26,31 @@ export function HealthCheckPage() {
 	const [searchParams, setSearchParams] = useSearchParams();
 	const initialEntity = searchParams.get("entity") ?? "";
 	const [entityId, setEntityId] = useState(initialEntity);
-	const [submitted, setSubmitted] = useState(false);
-	const { summary, results, loading, error, liveJwks, run } = useHealthCheck();
+	const initialSubject = searchParams.get("subject") ?? "";
+	const [subject, setSubject] = useState(initialSubject);
+	const submitted = Boolean(initialEntity);
+	const { summary, results, loading, error, liveJwks, run, cancel } = useHealthCheck();
 	const taKeyComparison = useTaKeyComparison(summary?.entityId ?? null, liveJwks);
 
+	useEffect(() => {
+		if (initialEntity) run(initialEntity, initialSubject);
+	}, [initialEntity, initialSubject, run]);
 	const handleSubmit = useCallback(
 		(e: React.FormEvent) => {
 			e.preventDefault();
 			const trimmed = entityId.trim();
 			if (trimmed) {
-				setSubmitted(true);
-				setSearchParams({ entity: trimmed });
-				run(trimmed);
+				if (trimmed === initialEntity && subject.trim() === initialSubject)
+					run(trimmed, subject.trim());
+				else
+					setSearchParams({ entity: trimmed, ...(subject.trim() && { subject: subject.trim() }) });
 			}
 		},
-		[entityId, run, setSearchParams],
+		[entityId, initialEntity, subject, initialSubject, run, setSearchParams],
 	);
 
 	const passCount = results.filter((r) => r.ok).length;
-	const failCount = results.filter((r) => !r.ok).length;
+	const failCount = results.filter((r) => r.outcome === "Failed").length;
 
 	return (
 		<div className="space-y-6">
@@ -51,7 +58,7 @@ export function HealthCheckPage() {
 				<div className="h-1 w-8 rounded-full bg-brand-500" />
 				<h1 className="text-2xl font-semibold tracking-tight">Health Check</h1>
 				<p className="text-sm text-muted-foreground">
-					Check each endpoint’s HTTP status and response media type.
+					Verify the Entity Configuration and test the public operations its metadata advertises.
 				</p>
 			</div>
 
@@ -81,6 +88,19 @@ export function HealthCheckPage() {
 								</button>
 							)}
 						</div>
+						<Input
+							aria-label="Subordinate Entity ID (optional)"
+							type="url"
+							placeholder="Subordinate Entity ID (optional)"
+							className="max-w-sm"
+							value={subject}
+							onChange={(e) => setSubject(e.target.value)}
+						/>
+						{loading && (
+							<Button type="button" variant="outline" onClick={cancel}>
+								Cancel
+							</Button>
+						)}
 						<Button type="submit" disabled={!entityId.trim() || loading}>
 							{loading ? (
 								<RefreshCw className="mr-2 size-4 animate-spin" />
@@ -104,7 +124,7 @@ export function HealthCheckPage() {
 
 					{loading && (
 						<div className="space-y-3">
-							<Skeleton className="h-20 w-full" />
+							<OidfedProgress>Checking federation endpoints…</OidfedProgress>
 							<Skeleton className="h-48 w-full" />
 						</div>
 					)}
@@ -164,7 +184,7 @@ export function HealthCheckPage() {
 										<div className="flex items-center gap-1.5">
 											<HeartPulse className="size-4 text-success-foreground" />
 											<span className="text-sm font-medium text-success-foreground">
-												{passCount} pass
+												{passCount}/{results.length} confirmed
 											</span>
 										</div>
 										{failCount > 0 && (
@@ -181,9 +201,14 @@ export function HealthCheckPage() {
 						</div>
 					)}
 
+					{results.length > 0 && !loading && (
+						<EndpointResultsTable
+							entity={initialEntity}
+							subject={initialSubject}
+							results={results}
+						/>
+					)}
 					{summary && !loading && <TaKeyComparisonCard comparison={taKeyComparison} />}
-
-					{results.length > 0 && !loading && <EndpointResultsTable results={results} />}
 
 					{submitted && !loading && !error && results.length === 0 && (
 						<p className="text-sm text-muted-foreground">No federation endpoints declared.</p>

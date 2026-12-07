@@ -153,7 +153,11 @@ export function ExpiryTable({ entries }: ExpiryTableProps) {
 									{entry.expired ? (
 										<span className="text-muted-foreground">—</span>
 									) : (
-										<span>{entry.daysRemaining}d</span>
+										<span>
+											{entry.daysRemaining === 1 && entry.expiresAt - Date.now() / 1000 < 86400
+												? "<1d"
+												: `${entry.daysRemaining}d`}
+										</span>
 									)}
 								</TableCell>
 								<TableCell>
@@ -167,7 +171,6 @@ export function ExpiryTable({ entries }: ExpiryTableProps) {
 		</div>
 	);
 }
-
 export function ExpiryLegend() {
 	return (
 		<div className="flex flex-wrap gap-2 text-xs text-muted-foreground">

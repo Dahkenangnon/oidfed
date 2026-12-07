@@ -2,7 +2,7 @@
 
 Inspect Entity Configurations, trust chains, metadata policies, trust marks, and subordinate listings in the browser. Enter the HTTPS Entity ID, including its path, in Entity Inspector. Hosted Explorer defaults to **Server-side relay** for eligible public reads. The relay receives the lookup URLs. Select **Browser only** in the topbar before fetching to contact endpoints directly. A mode change, including one made with a retry button, is remembered on this browser across routes and reloads. Explorer verifies the returned statements in the browser. A verified self-signature establishes control of the published keys. Use Trust Chain Explorer with an independently pinned anchor to establish federation trust.
 
-The current views cover the base federation workflows. There are no dedicated Extended Listing, Subordinate Events, Entity Collection, or wallet protocol views. Entity Inspector can display their published metadata; this does not run their protocol operations or add them to every health probe.
+Choose **Federation**, **OpenID Connect**, or **Wallet** in the sidebar. The profile tools use effective metadata from a validated chain to a pinned anchor. A successful directory lookup reports what the directory returned. Inspect a listed entity separately to verify its federation trust. See the [coverage and remaining work](coverage.md).
 
 Before following an advertised endpoint, the relay checks the Entity Configuration’s response media type with Core and verifies its identity, time claims, and self-signature. Health Check reports HTTP status and base media type for each endpoint it probes.
 
@@ -23,8 +23,11 @@ pnpm exec turbo run build --filter=@oidfed/explorer
 pnpm --filter @oidfed/explorer dev
 # → http://localhost:5173
 
-# Optional second terminal for public lookups without CORS
+# Second terminal for server-side relay mode
 pnpm --filter @oidfed/explorer dev:relay
+
+# After changing relay source or its shared dependencies, rebuild the watched worker
+pnpm --filter @oidfed/explorer build:relay
 
 # Type-check
 pnpm exec turbo run typecheck --filter=@oidfed/explorer
@@ -43,34 +46,31 @@ To test against the local dev federation, start it first; see [development guide
 
 Cloudflare Pages builds Explorer from the repository root on each push to `main`. The [Pages settings](../../../.github/maintainers/development.md#cloudflare-pages) list the build command, output directory, and production branch controls.
 
-The production build includes a Pages worker for `/api/federation/read`. It uses public Internet egress; do not attach a private network or forward credentials. The local worker restricts outbound connections to public addresses. Both reject redirects and cap each upstream response at 512 KiB. Each worker instance admits 16 concurrent operations and 90 requests per client per minute. Recognized private hostnames, settings imports, and Trust Mark status submissions use the browser path. Select Browser only before entering private entities with public-looking DNS names. With no saved preference, Explorer checks for the relay with a same-origin HEAD request containing no Entity ID. Static deployments default to Browser only.
+The production build includes a Pages worker for `/api/federation/read`. It uses public Internet egress; keep private networks outside its egress policy. The local worker restricts outbound connections to public addresses. Both reject redirects and cap each upstream response at 512 KiB. Each worker instance admits 16 concurrent operations and 90 requests per client per minute. Recognized private hostnames and settings imports use the browser path. Select Browser only before entering private entities with public-looking DNS names. With no saved preference, Explorer checks for the relay with a same-origin HEAD request containing no Entity ID. Static deployments default to Browser only.
 
 ## Routes
 
-The app uses hash routing. The paths below follow `/#` in a browser URL, for example `https://explore.oidfed.com/#/entity`. Encode an Entity Identifier when placing it in a path segment.
+Open a tool directly, for example `/entity?entity=<encoded Entity ID>`. Old hash bookmarks still open their tool. Both `/topology` and `/subordinates` lead to Browse Entities.
 
-| Path | Page |
-|------|------|
-| `/` | Home |
-| `/entity[/:entityId]` | Entity Inspector |
-| `/chain[/:entityId]` | Trust Chain Explorer |
-| `/resolve` | Query a Resolve Endpoint |
-| `/topology` | Topology Graph |
-| `/subordinates` | Subordinate Listing |
-| `/expiry` | Expiration Dashboard |
-| `/trust-marks` | Trust Mark Viewer |
-| `/policy` | Policy Simulator |
-| `/health` | Health Check |
-| `/diff` | Metadata Diff |
-| `/settings` | Settings |
+| Path | Tool |
+|---|---|
+| `/entity`, `/chain` | Inspect an Entity Configuration or resolve its chains |
+| `/chain/supplied` | Validate a chain offline with pinned keys and optional intermediate Entity Configurations |
+| `/directory`, `/wallet/directory` | Browse immediate subordinates, extended listings or entity collections |
+| `/evidence` | Validate an authority and inspect its signed statement or event history for a subject |
+| `/oidc`, `/oidc/compare` | Inspect effective role metadata or compare RP and OP trust |
+| `/wallet` | Inspect a participant's effective Wallet federation roles |
+| `/trust-marks`, `/resolve`, `/policy`, `/diff` | Inspect Trust Marks, query resolvers, simulate metadata policy or compare metadata |
+| `/health`, `/expiry`, `/settings` | Probe endpoints, inspect expiry or configure Explorer |
 
 ## Configuration
 
-Settings are stored in `localStorage` under `oidfed-explorer-settings`. Most fields are edited at `/#/settings`; expiry thresholds are edited on the dashboard:
+Settings are stored in `localStorage` under `oidfed-explorer-settings`. Most fields are edited at `/settings`; expiry thresholds are edited on the dashboard:
 
 | Setting | Description |
 |---------|-------------|
 | Trust anchors | List of TA entity IDs + optional JWKS (used by chain resolution and health checks) |
+| Federation statement algorithms | Optional ML-DSA variants for Entity Configurations and Subordinate Statements |
 | HTTP timeout | Request timeout in milliseconds |
 | Max chain depth | Maximum path length for trust chain resolution |
 | Theme | `light`, `dark`, or `system` |
@@ -110,10 +110,8 @@ All identifiers below use `https://<host>.ofed.test:8443`.
 | Trust Chain Explorer | `op-po` | Changes in the Policy Diff view |
 | Query a Resolve Endpoint | Resolver `ta-sa`, subject `op-sa`, anchor `ta-sa` | The authority's signed resolve response |
 | Query a Resolve Endpoint | Resolver `ta-gov-ma`, subject `op-ma`, both multi-anchor TAs | Resolution with multiple configured anchors |
-| Topology Graph | `ta-sa` or `ta-hi` | Four-node or seven-node hierarchy |
-| Topology Graph | `ta-x-xf` with `ta-y-xf` as an additional TA | The two federation structures and bridge |
-| Subordinate Listing | `ta-sa` | Three immediate subordinates: one OP and two RPs |
-| Subordinate Listing | `ta-hi` or `ia-edu-hi` | The TA's two Intermediates or an Intermediate's immediate subordinates |
+| Browse Entities | `ta-sa` | Three immediate subordinates: one OP and two RPs |
+| Browse Entities | `ta-hi` or `ia-edu-hi` | The TA's two Intermediates or an Intermediate's immediate subordinates |
 | Expiration Dashboard | `ta-hi` | Candidate-chain expiry for its immediate subordinates; this is not a recursive federation scan or a full validation report |
 | Health Check | `ta-sa` | Responses from its advertised endpoints; add pinned JWKS in Settings to compare TA keys |
 | Health Check, Batch | `ta-hi` | Fetch and probe immediate subordinates |
@@ -125,10 +123,46 @@ Policy Simulator accepts local JSON without network access. For an example, use 
 
 ## Trust Mark inspection limits
 
-In Entity Inspector, **Verify** checks the displayed mark type and subject. Each configured anchor gets its own result using its issuer list and delegation rules. Without an anchor, the badge reports signature and claims verification only. A mark with a delegation needs the owner's keys from an anchor policy.
-
-The Trust Mark Viewer checks the signature using keys fetched from the issuer's Entity Configuration. Its issuer trust result uses a validated chain and the configured anchor keys, or HTTPS discovery for anchors without a pin. For accreditation decisions, validate the issuer's chain with independently trusted keys and confirm the issuer is authorized for the Trust Mark type. [Trust Mark validation workflow](../../../docs/features/6.4.trust-mark-validation.md)
+The inspector shows signature and claims separately from authorization. For each configured anchor it checks that the issuer has a valid path, that the anchor permits this Trust Mark type, and that any required owner delegation verifies on that path. The result identifies pinned and HTTPS-discovered anchors. Use the status action to check the issuer’s current status.
 
 ## Troubleshooting
 
-Use **Retry lookup** to repeat discovery. If the chosen transport is unavailable, the retry notice identifies the URL and offers to switch modes. A readable HTTP error, an invalid signature, and an unavailable relay each have a separate diagnostic. If a private development endpoint is unreachable, check its DNS name, TLS certificate, and CORS response from the browser running Explorer.
+Use **Retry lookup** to repeat discovery. If the chosen transport is unavailable, the orange lookup mode menu in the top bar shows the failed URL and offers a retry using the other mode. A readable HTTP error, an invalid signature, and an unavailable relay each have a separate diagnostic. If a private development endpoint is unreachable, check its DNS name, TLS certificate, and CORS response from the browser running Explorer.
+
+## Protected endpoints
+
+Open **Client credentials** in the top bar, enter the client Entity ID and load a private signing JWK for a registered test identity. The key stays in tab memory. When a verified endpoint advertises `private_key_jwt`, Explorer offers to sign the request. Check the responder, endpoint, parameters and transport before approving. With the relay selected, the relay receives a short-lived assertion and the upstream response. Browser only sends the assertion directly and requires CORS. Forget the credentials or reload the tab to end the session.
+
+## Independent verification
+
+Resolve displays separate checks for the resolver signature, resolver trust and the returned subject path. A configured pin enables local comparison of effective metadata, disclosed Trust Marks and expiry. In Browse Entities, expand a row to verify a superior statement or validate a complete path. A directory capture compares membership of the same query and page.
+
+Export a verification report to retain signed evidence for a particular path. Reports can contain protected response data. Open **Validate a supplied chain** to replay a report at the current time using a matching local pin. Missing supporting evidence can leave a check unavailable.
+
+Wallet participant trust also accepts a signed Wallet Attestation or verifier Request Object for offline verification. Supply local chains and intermediate configurations as needed. For a signed Digital Credentials API request enter the origin supplied by the platform.
+
+### Repeat a Resolve check
+
+Enter entity types separated by spaces, including any deployment-specific types. An empty field requests all types. **Link to these inputs** preserves the subject, resolver, anchors and type selection. Version 2 reports retain all requested types. Replay accepts version 1 reports and applies their original filter.
+
+### Test a protected endpoint from the browser
+
+When a lookup requires authentication, open **Authentication required** in the top bar. Compare the advertised method, responder, exact endpoint and parameters. For a method accepting static credentials, choose **Browser only**, repeat the lookup, then approve the header or POST form fields for that request. For example, an endpoint advertising an API-key method may require `{"X-Api-Key":"…"}`. The endpoint must allow the Explorer origin and headers through CORS. The relay never transports these extension fields. An HTTP challenge alone does not authorize sending credentials.
+
+### Verify Wallet artifacts offline
+
+Open **Wallet participant trust → Verify a signed wallet artifact offline**. Choose an independently pinned anchor. Supply intermediate Entity Configurations and local chains under `configurations` and `chains`, keyed by full Entity ID.
+
+| Artifact | What to provide | What a successful check establishes |
+|---|---|---|
+| Wallet Attestation | Signed JWT and any required audience | Provider, signature, status when referenced, and evidence expiry |
+| Wallet Attestation and instance proof | Captured attestation and proof headers as a JSON object, expected client ID and receiving AS audience | Dedicated PoP or combined DPoP, with tab-local replay protection. For DPoP also supply the actual HTTP method, URI and any expected nonce. The receiving server makes its own authorization decision. |
+| Key Attestation | JWT, OpenID4VCI proof type, provider evidence or independently authorized storage signer JWKS | Signer and attested keys. Supply the issuer challenge to compare the nonce. The surrounding issuance proof requires a separate check. |
+| SD-JWT VC or JWT VC | Issuer-signed credential with a protected `trust_chain`. For SD-JWT, include the disclosures and trailing `~`. | The technical issuer and actual signing key match the current effective issuer metadata on the validated path. Holder binding, historical keys and presentation acceptance are outside this check. |
+| Signed verifier request or DC API request | Compact JWT and outer client ID where applicable. For multisigned DC API input supply the General JWS and the zero-based signature index. | The selected verifier signature and request constraints. For DC API, supply the origin from the platform independently of the request. |
+
+For a Wallet or Verifier Attestation referencing a Status List, include this additional member in the supporting evidence JSON. Supply the provider's local chain and inline protocol keys. Use the actual Unix retrieval time of the capture. Explorer verifies the token, checks the referenced entry, and limits reuse to the signed expiry, signed TTL and a maximum of five minutes after retrieval. Revocation and suspension both reject the attestation.
+
+```json
+{"status":{"attester":"https://provider.example","uri":"https://provider.example/status","jwt":"<signed Status List Token>","retrievedAt":1796600000}}
+```

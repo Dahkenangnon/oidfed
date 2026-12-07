@@ -53,6 +53,18 @@ describe("useResolveQuery audience binding", () => {
 					signer,
 					{ typ: JwtTyp.EntityStatement },
 				);
+				const leaf = await signEntityStatement(
+					{
+						iss: subject,
+						sub: subject,
+						iat: now,
+						exp: now + 3600,
+						jwks: { keys: [publicKey] },
+						authority_hints: [anchor],
+					},
+					signer,
+					{ typ: JwtTyp.EntityStatement },
+				);
 				const responseJwt = await signEntityStatement(
 					{
 						iss: resolver,
@@ -60,7 +72,7 @@ describe("useResolveQuery audience binding", () => {
 						iat: now,
 						exp: now + 3600,
 						metadata: { federation_entity: { organization_name: "Subject" } },
-						trust_chain: [subordinate],
+						trust_chain: [leaf, subordinate],
 						...(restricted ? { aud: "https://client.example.com" } : {}),
 					},
 					signer,
@@ -78,7 +90,10 @@ describe("useResolveQuery audience binding", () => {
 						url.pathname === "/resolve" &&
 						url.searchParams.get("deployment") === "test" &&
 						url.searchParams.get("sub") === subject &&
-						url.searchParams.get("trust_anchor") === anchor
+						url.searchParams.getAll("entity_type").join(",") ===
+							"federation_entity,custom_extension" &&
+						url.searchParams.getAll("trust_anchor").join(",") ===
+							[anchor, "https://alternate.example"].join(",")
 					) {
 						return new Response(responseJwt, {
 							headers: { "Content-Type": "application/resolve-response+jwt" },
@@ -88,7 +103,13 @@ describe("useResolveQuery audience binding", () => {
 				});
 				const { result } = renderHook(() => useResolveQuery());
 				act(() =>
-					result.current.query({ resolverEntityId: resolver, subject, trustAnchors: [anchor] }),
+					result.current.query({
+						resolverEntityId: resolver,
+						subject,
+						trustAnchors: [anchor, "https://alternate.example"],
+						combined: true,
+						entityTypes: ["federation_entity", "custom_extension"],
+					}),
 				);
 				await waitFor(() => expect(result.current.loading).toBe(false));
 				expect(result.current.error).toBeNull();

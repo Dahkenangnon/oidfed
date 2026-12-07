@@ -1,0 +1,25 @@
+/** Select OidFed artwork for the visible surface and motion preference. */
+
+.oidfed-wordmark {
+	display: inline-block;
+	width: 6rem;
+	aspect-ratio: 3 / 1;
+	background: url("../../assets/logos/horizontal-nav.webp") center / contain no-repeat;
+}
+
+.dark .oidfed-wordmark {
+	background-image: url("../../assets/logos/horizontal-dark-nav.webp");
+}
+
+.oidfed-loading-mark {
+	width: 1.75rem;
+	height: 1.75rem;
+	flex-shrink: 0;
+	background: url("../../assets/logos/animated.gif") center / contain no-repeat;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.oidfed-loading-mark {
+		background-image: url("/icon-192.png");
+	}
+}

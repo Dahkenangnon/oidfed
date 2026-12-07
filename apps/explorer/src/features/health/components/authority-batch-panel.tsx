@@ -1,14 +1,14 @@
 /** Load an authority’s subordinate list and run batch health checks on its members. */
 
-import { fetchEntityConfiguration, validateEntityId } from "@oidfed/core";
+import { fetchEntityConfiguration, fetchListSubordinates, validateEntityId } from "@oidfed/core";
 import { Button, Input } from "@oidfed/ui";
 import { AlertTriangle, RefreshCw, Search, X } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { usePublicLookup } from "@/hooks/use-public-lookup";
 import { useSettings } from "@/hooks/use-settings";
 import { verifyConfiguration } from "@/lib/entity-configuration";
 import { extractFederationEntity } from "@/lib/jwt";
-import { engine } from "../../../lib/crypto.js";
+import { federationCrypto } from "../../../lib/crypto.js";
 import { useBatchHealth } from "../hooks/use-batch-health";
 import { BatchHealthPanel } from "./batch-health-panel";
 
@@ -23,24 +23,35 @@ export function BatchHealthFromAuthorityPanel() {
 
 	const { results, progress, running, start, cancel } = useBatchHealth();
 
+	const active = useRef<AbortController | null>(null);
+	useEffect(() => () => active.current?.abort(), []);
 	const fetchSubordinates = useCallback(async () => {
 		const trimmed = authorityId.trim();
 		if (!trimmed) return;
 
+		active.current?.abort();
+		const controller = new AbortController();
+		active.current = controller;
 		setFetching(true);
 		setFetchError(null);
 		setSubordinateIds([]);
 		setNoListEndpoint(false);
 
 		try {
-			const httpClient = startLookup(trimmed, () => void fetchSubordinates());
+			const httpClient = startLookup(
+				trimmed,
+				() => void fetchSubordinates(),
+				undefined,
+				controller.signal,
+			);
 			const validated = validateEntityId(trimmed);
 			if (!validated.ok) throw new Error(validated.error.description);
 
 			const ecResult = await fetchEntityConfiguration(validated.value, {
 				httpClient,
+				signal: controller.signal,
 				httpTimeoutMs: settings.httpTimeoutMs,
-				engine: engine,
+				...federationCrypto(),
 			});
 			if (!ecResult.ok) throw new Error(ecResult.error.description);
 
@@ -52,21 +63,23 @@ export function BatchHealthFromAuthorityPanel() {
 			const listUrl = fedEntity.federation_list_endpoint as string | undefined;
 
 			if (!listUrl) {
-				setNoListEndpoint(true);
+				if (!controller.signal.aborted) setNoListEndpoint(true);
 				return;
 			}
 
-			const response = await httpClient(listUrl);
-			if (!response.ok) throw new Error(`List endpoint returned HTTP ${response.status}`);
-
-			const data: unknown = await response.json();
-			if (!Array.isArray(data)) throw new Error("List endpoint did not return a JSON array");
-
-			setSubordinateIds(data.filter((v): v is string => typeof v === "string"));
+			const listed = await fetchListSubordinates(listUrl, undefined, {
+				httpClient,
+				signal: controller.signal,
+				httpTimeoutMs: settings.httpTimeoutMs,
+				...federationCrypto(),
+			});
+			if (!listed.ok) throw new Error(listed.error.description);
+			if (!controller.signal.aborted) setSubordinateIds(listed.value);
 		} catch (err: unknown) {
-			setFetchError(err instanceof Error ? err.message : "Unknown error");
+			if (!controller.signal.aborted)
+				setFetchError(err instanceof Error ? err.message : "Unknown error");
 		} finally {
-			setFetching(false);
+			if (!controller.signal.aborted) setFetching(false);
 		}
 	}, [authorityId, settings.httpTimeoutMs, startLookup]);
 

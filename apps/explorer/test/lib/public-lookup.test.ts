@@ -23,7 +23,7 @@ function read(body: unknown, sender = origin) {
 		}),
 	);
 }
-async function statement(issuer = id) {
+async function statement(issuer = id, endpoints: Record<string, string> = {}) {
 	const { privateKey, publicKey } = await generateSigningKey("ES256");
 	const now = Math.floor(Date.now() / 1000);
 	return signEntityStatement(
@@ -33,7 +33,9 @@ async function statement(issuer = id) {
 			iat: now,
 			exp: now + 300,
 			jwks: { keys: [publicKey] },
-			metadata: { federation_entity: { federation_list_endpoint: `${id}/list?tenant=a` } },
+			metadata: {
+				federation_entity: { federation_list_endpoint: `${id}/list?tenant=a`, ...endpoints },
+			},
 		},
 		new SigningEntryFixture(privateKey),
 		{ typ: "entity-statement+jwt" },
@@ -41,6 +43,55 @@ async function statement(issuer = id) {
 }
 afterEach(() => vi.restoreAllMocks());
 describe("public federation lookup", () => {
+	it.each([
+		["extended", "federation_extended_list_endpoint", "from", "opaque/+ token", "application/json"],
+		[
+			"collection",
+			"federation_collection_endpoint",
+			"trust_anchor",
+			"https://anchor.example",
+			"application/json",
+		],
+		[
+			"events",
+			"federation_subordinate_events_endpoint",
+			"sub",
+			"https://leaf.example",
+			"application/entity-events-statement+jwt",
+		],
+	])(
+		"reads only the authenticated %s endpoint with its allowed parameter",
+		async (operation, field, key, value, contentType) => {
+			vi.stubGlobal("Uint8Array", new TextEncoder().encode("").constructor);
+			try {
+				const endpoint = `${id}/optional?tenant=1`;
+				const jwt = await statement(id, { [field]: endpoint });
+				const first = () =>
+					new Response(jwt, { headers: { "Content-Type": "application/entity-statement+jwt" } });
+				const transport = vi
+					.spyOn(globalThis, "fetch")
+					.mockResolvedValueOnce(first())
+					.mockResolvedValueOnce(
+						new Response("response", { headers: { "Content-Type": contentType } }),
+					);
+				const request = {
+					entityId: id,
+					operation,
+					expectedEndpoint: endpoint,
+					parameters: [[key, value]],
+				};
+				expect(await (await read(request)).json()).toMatchObject({ status: 200, body: "response" });
+				const url = new URL(String(transport.mock.calls[1]?.[0]));
+				expect(url.searchParams.get(key)).toBe(value);
+				expect(url.searchParams.get("tenant")).toBe("1");
+				transport.mockResolvedValueOnce(first());
+				expect((await read({ ...request, expectedEndpoint: `${id}/other` })).status).toBe(409);
+				expect(transport).toHaveBeenCalledTimes(3);
+			} finally {
+				vi.unstubAllGlobals();
+			}
+		},
+	);
 	it.each([
 		"application/entity-statement+jwt",
 		'application/entity-statement+jwt; charset="UTF-8"',
@@ -226,6 +277,37 @@ describe("public federation lookup", () => {
 		expect((await relay(request())).status).toBe(429);
 		expect(upstream).toHaveBeenCalledTimes(90);
 	});
+	it.each([{ algorithms: [] }, { algorithms: ["ML-DSA-44"] }])(
+		"scopes saved statement algorithms to relay endpoint verification (%j)",
+		async ({ algorithms }) => {
+			const previous = localStorage.getItem("oidfed-explorer-settings");
+			try {
+				localStorage.setItem(
+					"oidfed-explorer-settings",
+					JSON.stringify({ mlDsaAlgorithms: algorithms }),
+				);
+				const fetcher = vi
+					.spyOn(globalThis, "fetch")
+					.mockImplementation(async () =>
+						Response.json({ status: 404, contentType: "text/plain", body: "" }),
+					);
+				const endpoint = `${id}/list`;
+				const http = lookupClient(
+					true,
+					vi.fn(),
+					advertisedReads(id, { federation_entity: { federation_list_endpoint: endpoint } }),
+				);
+				await http(`${id}/.well-known/openid-federation`);
+				await http(endpoint);
+				const sent = fetcher.mock.calls.map(([, init]) => JSON.parse(String(init?.body)));
+				expect(sent[0]).toEqual({ entityId: id, operation: "configuration" });
+				expect(sent[1].mlDsaAlgorithms).toEqual(algorithms.length ? algorithms : undefined);
+			} finally {
+				if (previous === null) localStorage.removeItem("oidfed-explorer-settings");
+				else localStorage.setItem("oidfed-explorer-settings", previous);
+			}
+		},
+	);
 	it("announces relay support without making an upstream request", async () => {
 		const upstream = vi.spyOn(globalThis, "fetch");
 		const reply = await relay(new Request(`${origin}/api/federation/read`, { method: "HEAD" }));
@@ -302,5 +384,75 @@ describe("public federation lookup", () => {
 		);
 		expect(result).toMatchObject({ ok: false, status });
 		expect(result.error).toBeTruthy();
+	});
+});
+
+it("relays repeated Resolve entity types with the original fixed query", async () => {
+	vi.stubGlobal("Uint8Array", new TextEncoder().encode("").constructor);
+	try {
+		const endpoint = id + "/resolve?tenant=alpha",
+			jwt = await statement(id, { federation_resolve_endpoint: endpoint });
+		const fetcher = vi
+			.spyOn(globalThis, "fetch")
+			.mockResolvedValueOnce(
+				new Response(jwt, { headers: { "Content-Type": "application/entity-statement+jwt" } }),
+			)
+			.mockResolvedValueOnce(
+				new Response("signed response", {
+					headers: { "Content-Type": "application/resolve-response+jwt" },
+				}),
+			);
+		const result = await read({
+			entityId: id,
+			operation: "resolve",
+			expectedEndpoint: endpoint,
+			parameters: [
+				["sub", "https://subject.example"],
+				["trust_anchor", "https://anchor.example"],
+				["entity_type", "openid_credential_issuer"],
+				["entity_type", "custom_role"],
+			],
+		});
+		expect(result.status).toBe(200);
+		const url = new URL(String(fetcher.mock.calls[1]?.[0]));
+		expect(url.searchParams.getAll("entity_type")).toEqual([
+			"openid_credential_issuer",
+			"custom_role",
+		]);
+		expect(url.searchParams.get("tenant")).toBe("alpha");
+	} finally {
+		vi.unstubAllGlobals();
+	}
+});
+
+it("an earlier configuration read cannot restore a withdrawn endpoint", async () => {
+	const url = id + "/.well-known/openid-federation";
+	const previous = id + "/previous",
+		current = id + "/current";
+	const old = await statement(id, { federation_list_endpoint: previous });
+	const fresh = await statement(id, { federation_list_endpoint: current });
+	const first = Promise.withResolvers<Response>();
+	const envelope = (jwt: string) =>
+		Response.json({ status: 200, contentType: "application/entity-statement+jwt", body: jwt });
+	const transport = vi
+		.spyOn(globalThis, "fetch")
+		.mockReturnValueOnce(first.promise)
+		.mockResolvedValueOnce(envelope(fresh));
+	const http = lookupClient(true, vi.fn());
+	const pending = http(url);
+	await http(url);
+	first.resolve(envelope(old));
+	await pending;
+	transport
+		.mockResolvedValueOnce(new Response("[]"))
+		.mockResolvedValueOnce(
+			Response.json({ status: 200, contentType: "application/json", body: "[]" }),
+		);
+	await http(previous);
+	await http(current);
+	expect(String(transport.mock.calls[2]?.[0])).toBe(previous);
+	expect(JSON.parse(String(transport.mock.calls[3]?.[1]?.body))).toMatchObject({
+		operation: "list",
+		expectedEndpoint: current,
 	});
 });

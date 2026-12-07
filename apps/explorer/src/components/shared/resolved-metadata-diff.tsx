@@ -2,6 +2,7 @@
 
 import ReactDiffViewer from "react-diff-viewer-continued";
 import { useSettings } from "@/hooks/use-settings";
+import { metadataJson } from "@/lib/metadata-json";
 
 interface ResolvedMetadataDiffProps {
 	readonly originalMetadata: Record<string, unknown>;
@@ -19,15 +20,14 @@ export function ResolvedMetadataDiff({
 	const [settings] = useSettings();
 	const isDark =
 		settings.theme === "dark" ||
-		(settings.theme === "system" && window.matchMedia("(prefers-color-scheme: dark)").matches);
+		(settings.theme === "system" &&
+			window.matchMedia?.("(prefers-color-scheme: dark)")?.matches === true);
 
-	const original = JSON.stringify(originalMetadata, null, 2);
-	const resolved = JSON.stringify(resolvedMetadata, null, 2);
+	const original = metadataJson(originalMetadata);
+	const resolved = metadataJson(resolvedMetadata);
 
 	if (original === resolved) {
-		return (
-			<p className="text-sm text-muted-foreground">No metadata changes after policy application.</p>
-		);
+		return <p className="text-sm text-muted-foreground">The metadata matches.</p>;
 	}
 
 	return (

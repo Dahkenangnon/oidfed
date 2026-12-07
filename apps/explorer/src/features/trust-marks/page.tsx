@@ -1,8 +1,9 @@
 /** Coordinate Trust Mark inspection, retrieval, listing and status checks. */
 
-import { Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from "@oidfed/ui";
+import { OidfedProgress, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from "@oidfed/ui";
 import { AlertTriangle, BadgeCheck } from "lucide-react";
 import { useCallback, useState } from "react";
+import { useSearchParams } from "react-router";
 import { usePageTitle } from "@/hooks/use-page-title";
 import { TrustMarkDetail } from "./components/trust-mark-detail";
 import { TrustMarkFetchForm } from "./components/trust-mark-fetch-form";
@@ -19,7 +20,9 @@ interface FetchDefaults {
 export function TrustMarkViewerPage() {
 	usePageTitle("Trust Marks — OidFed Explorer");
 	const [activeJwt, setActiveJwt] = useState<string | null>(null);
-	const [activeTab, setActiveTab] = useState("paste");
+	const [params] = useSearchParams();
+	const mode = params.get("mode");
+	const [activeTab, setActiveTab] = useState(mode === "fetch" || mode === "list" ? mode : "paste");
 	const [fetchDefaults, setFetchDefaults] = useState<FetchDefaults | null>(null);
 	const { result, loading, error, inspect } = useTrustMarkInspect();
 
@@ -51,9 +54,8 @@ export function TrustMarkViewerPage() {
 				<h1 className="text-2xl font-semibold tracking-tight">Trust Mark Viewer</h1>
 				<p className="text-sm text-muted-foreground">
 					Inspect Trust Mark claims and delegation. Signature checks use keys fetched from the
-					issuer’s Entity Configuration. Chain discovery uses keys fetched from configured Trust
-					Anchors. Use independently trusted keys and issuer authorization for accreditation
-					decisions.
+					issuer’s Entity Configuration. With configured anchors, Explorer checks the issuer chain,
+					accreditation policy and any required delegation for each anchor.
 				</p>
 			</div>
 
@@ -65,7 +67,11 @@ export function TrustMarkViewerPage() {
 				</TabsList>
 
 				<TabsContent value="paste" className="mt-4">
-					<TrustMarkInput loading={loading} onSubmit={handleSubmit} />
+					<TrustMarkInput
+						initialSubject={params.get("subject") ?? ""}
+						loading={loading}
+						onSubmit={handleSubmit}
+					/>
 				</TabsContent>
 
 				<TabsContent value="fetch" className="mt-4">
@@ -76,18 +82,22 @@ export function TrustMarkViewerPage() {
 								: "empty"
 						}
 						onFetched={handleFetched}
-						initialIssuer={fetchDefaults?.issuer}
+						initialIssuer={fetchDefaults?.issuer ?? params.get("entity") ?? undefined}
 						initialTrustMarkType={fetchDefaults?.trustMarkType}
-						initialSub={fetchDefaults?.sub}
+						initialSub={fetchDefaults?.sub ?? params.get("subject") ?? undefined}
 					/>
 				</TabsContent>
 
 				<TabsContent value="list" className="mt-4">
-					<TrustMarkListPanel onSelect={handleListSelect} />
+					<TrustMarkListPanel
+						initialSubject={params.get("subject") ?? undefined}
+						initialIssuer={params.get("entity") ?? undefined}
+						onSelect={handleListSelect}
+					/>
 				</TabsContent>
 			</Tabs>
 
-			{!loading && !error && !result && (
+			{activeTab === "paste" && !loading && !error && !result && (
 				<div className="flex flex-col items-center justify-center rounded-lg border border-dashed py-16">
 					<div className="text-center space-y-2 text-muted-foreground">
 						<BadgeCheck className="size-10 mx-auto opacity-40 dark:opacity-30" />
@@ -100,7 +110,7 @@ export function TrustMarkViewerPage() {
 
 			{loading && (
 				<div className="space-y-3">
-					<Skeleton className="h-32 w-full" />
+					<OidfedProgress>Checking Trust Mark…</OidfedProgress>
 					<Skeleton className="h-20 w-full" />
 				</div>
 			)}

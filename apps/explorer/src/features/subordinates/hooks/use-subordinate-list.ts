@@ -1,137 +1,115 @@
 /** Retrieve and filter an authority’s subordinate listing. */
 
-import { fetchEntityConfiguration, validateEntityId } from "@oidfed/core";
-import { useCallback, useEffect, useState } from "react";
+import { fetchEntityConfiguration, fetchListSubordinates, validateEntityId } from "@oidfed/core";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { usePublicLookup } from "@/hooks/use-public-lookup";
 import { useSettings } from "@/hooks/use-settings";
 import { verifyConfiguration } from "@/lib/entity-configuration";
 import { extractFederationEntity } from "@/lib/jwt";
-import { engine } from "../../../lib/crypto.js";
+import { federationCrypto } from "../../../lib/crypto.js";
 
 export interface SubordinateFilters {
 	readonly entity_type?: string | undefined;
+	readonly trust_mark_type?: string | undefined;
 	readonly trust_marked?: boolean | undefined;
 	readonly intermediate?: boolean | undefined;
 }
 
-interface UseSubordinateListResult {
-	readonly entityIds: readonly string[];
-	readonly listEndpoint: string | null;
-	readonly loading: boolean;
-	readonly error: string | null;
-	readonly refetch: () => void;
+interface ListingObservation {
+	scope: { authority: string; endpoint: string; filters: SubordinateFilters };
+	ids: readonly string[];
+	observedAt: string;
 }
+const emptyList: readonly string[] = [];
 
-export function useSubordinateList(
-	authorityId: string | undefined,
-	filters: SubordinateFilters,
-): UseSubordinateListResult {
+export function useSubordinateList(authorityId: string | undefined, filters: SubordinateFilters) {
 	const [settings] = useSettings();
 	const startLookup = usePublicLookup();
-	const [entityIds, setEntityIds] = useState<readonly string[]>([]);
-	const [listEndpoint, setListEndpoint] = useState<string | null>(null);
-	const [loading, setLoading] = useState(false);
-	const [error, setError] = useState<string | null>(null);
-	const [fetchCount, setFetchCount] = useState(0);
-
-	const refetch = useCallback(() => setFetchCount((c) => c + 1), []);
-
-	// biome-ignore lint/correctness/useExhaustiveDependencies: fetchCount triggers refetch
+	const [attempt, setAttempt] = useState(0);
+	const refetch = useCallback(() => setAttempt((value) => value + 1), []);
+	const { entity_type, trust_marked, trust_mark_type, intermediate } = filters;
+	const query = useMemo(
+		() => ({
+			authorityId,
+			filters: { entity_type, trust_marked, trust_mark_type, intermediate },
+			timeout: settings.httpTimeoutMs,
+			algorithms: settings.mlDsaAlgorithms,
+			attempt,
+			startLookup,
+		}),
+		[
+			authorityId,
+			entity_type,
+			trust_marked,
+			trust_mark_type,
+			intermediate,
+			settings.httpTimeoutMs,
+			settings.mlDsaAlgorithms,
+			attempt,
+			startLookup,
+		],
+	);
+	const [completed, setCompleted] = useState<{
+		query: typeof query;
+		observation?: ListingObservation | undefined;
+		error?: string;
+	}>();
 	useEffect(() => {
-		setEntityIds([]);
-		setListEndpoint(null);
-		setLoading(false);
-		if (!authorityId) {
-			setEntityIds([]);
-			setListEndpoint(null);
-			setError(null);
-			return;
-		}
-
-		const validated = validateEntityId(authorityId);
-		if (!validated.ok) {
-			setError(validated.error.description);
-			return;
-		}
-
+		if (!query.authorityId) return;
 		const controller = new AbortController();
-		const httpClient = startLookup(authorityId, refetch);
-		setLoading(true);
-		setError(null);
-		setEntityIds([]);
-
-		async function execute() {
-			if (!validated.ok) return;
-
-			const ecResult = await fetchEntityConfiguration(validated.value, {
-				httpClient,
-				httpTimeoutMs: settings.httpTimeoutMs,
+		const authority = query.authorityId;
+		async function execute(): Promise<ListingObservation | undefined> {
+			const id = validateEntityId(authority);
+			if (!id.ok) throw new Error(id.error.description);
+			const crypto = federationCrypto(query.algorithms ?? []);
+			const options = {
+				...crypto,
+				httpTimeoutMs: query.timeout,
 				signal: controller.signal,
-				engine: engine,
-			});
-			if (!ecResult.ok) throw new Error(ecResult.error.description);
-
-			const decoded = await verifyConfiguration(ecResult.value, validated.value);
-			if (!decoded.ok) throw new Error(decoded.error.description);
-
-			const payload = decoded.value.payload as Record<string, unknown>;
-			const federationEntity = extractFederationEntity(payload);
-			const listUrl = federationEntity.federation_list_endpoint as string | undefined;
-
-			if (!listUrl) {
-				setListEndpoint(null);
-				setEntityIds([]);
-				return;
-			}
-
-			if (controller.signal.aborted) return;
-			setListEndpoint(listUrl);
-
-			// Build query params
-			const params = new URLSearchParams();
-			if (filters.entity_type) params.set("entity_type", filters.entity_type);
-			if (filters.trust_marked !== undefined)
-				params.set("trust_marked", String(filters.trust_marked));
-			if (filters.intermediate !== undefined)
-				params.set("intermediate", String(filters.intermediate));
-
-			const url = new URL(listUrl);
-			for (const [name, value] of params) url.searchParams.set(name, value);
-
-			const response = await httpClient(url, { signal: controller.signal });
-			if (!response.ok) {
-				throw new Error(`List endpoint returned HTTP ${response.status}`);
-			}
-
-			const data: unknown = await response.json();
-			if (!Array.isArray(data)) throw new Error("List endpoint did not return a JSON array");
-
-			const ids = data.filter((v): v is string => typeof v === "string");
-			if (!controller.signal.aborted) setEntityIds(ids);
+				httpClient: query.startLookup(authority, refetch, undefined, controller.signal),
+			};
+			const ec = await fetchEntityConfiguration(id.value, options);
+			if (!ec.ok) throw new Error(ec.error.description);
+			const checked = await verifyConfiguration(ec.value, id.value, undefined, crypto);
+			if (!checked.ok) throw new Error(checked.error.description);
+			const endpoint = extractFederationEntity(checked.value.payload).federation_list_endpoint;
+			if (typeof endpoint !== "string") return;
+			controller.signal.throwIfAborted();
+			const filters = query.filters;
+			const list = await fetchListSubordinates(
+				endpoint,
+				{
+					...(filters.entity_type && { entityType: filters.entity_type }),
+					...(filters.trust_mark_type && { trustMarkType: filters.trust_mark_type }),
+					...(filters.trust_marked !== undefined && { trustMarked: filters.trust_marked }),
+					...(filters.intermediate !== undefined && { intermediate: filters.intermediate }),
+				},
+				options,
+			);
+			if (!list.ok) throw new Error(list.error.description);
+			return {
+				scope: { authority, endpoint, filters },
+				ids: list.value,
+				observedAt: new Date().toISOString(),
+			};
 		}
-
-		execute()
-			.catch((err: unknown) => {
-				if (controller.signal.aborted) return;
-				setError(err instanceof Error ? err.message : "Unknown error");
+		void execute()
+			.then((observation) => {
+				if (!controller.signal.aborted) setCompleted({ query, observation });
 			})
-			.finally(() => {
-				if (!controller.signal.aborted) setLoading(false);
+			.catch((error) => {
+				if (!controller.signal.aborted)
+					setCompleted({ query, error: error instanceof Error ? error.message : "Listing failed" });
 			});
-
-		return () => {
-			controller.abort();
-		};
-	}, [
-		authorityId,
-		filters.entity_type,
-		filters.trust_marked,
-		filters.intermediate,
-		settings.httpTimeoutMs,
-		fetchCount,
+		return () => controller.abort();
+	}, [query, refetch]);
+	const current = completed?.query === query ? completed : undefined;
+	return {
+		observation: current?.observation,
+		entityIds: current?.observation?.ids ?? emptyList,
+		listEndpoint: current?.observation?.scope.endpoint ?? null,
+		loading: Boolean(authorityId && !current),
+		error: current?.error ?? null,
 		refetch,
-		startLookup,
-	]);
-
-	return { entityIds, listEndpoint, loading, error, refetch };
+	};
 }

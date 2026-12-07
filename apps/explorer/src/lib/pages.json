@@ -1,0 +1,19 @@
+{
+	"/": ["OidFed Explorer","Explore OpenID Federation trust chains, directories and metadata. Public lookups use a server-side relay by default, with browser-only access available for testing CORS."],
+	"/entity": ["Entity Inspector","Inspect an Entity Configuration, check its identity and self-signature, and compare its keys with a configured pin."],
+	"/directory": ["Browse Entities","List immediate subordinates or browse paginated Extended Listing and Entity Collection responses."],
+	"/chain": ["Trust Chain Explorer","Resolve federation paths and inspect their signatures, constraints, metadata policies and Trust Marks."],
+	"/chain/supplied": ["Validate a supplied chain","Verify a supplied chain against a pinned Trust Anchor using local evidence."],
+	"/evidence": ["Subordinate evidence","Verify an authority's signed Subordinate Statement or event history for a specific participant."],
+	"/oidc": ["OpenID Connect participant trust","Validate effective OpenID Connect and OAuth role metadata under a selected Trust Anchor."],
+	"/oidc/compare": ["Compare RP and OP trust","Compare a Relying Party and OpenID Provider under a common pinned anchor and inspect their advertised registration methods."],
+	"/wallet": ["Wallet participant trust","Check Wallet federation roles, issuer identifiers, effective metadata and Trust Mark evidence."],
+	"/wallet/directory": ["Discover wallet participants","Browse federation directories by wallet ecosystem role and Trust Mark type."],
+	"/trust-marks": ["Trust Mark Viewer","Inspect signed Trust Marks, issuer trust and status responses."],
+	"/resolve": ["Query a Resolve Endpoint","Inspect a federation resolver's response for a subject and Trust Anchor."],
+	"/diff": ["Metadata Diff","Compare effective metadata under two federation Trust Anchors."],
+	"/policy": ["Policy Simulator","Apply federation metadata policy operators to locally supplied JSON."],
+	"/health": ["Endpoint Health","Inspect advertised federation endpoints and compare published Trust Anchor keys."],
+	"/expiry": ["Expiration Dashboard","Inspect upcoming expiration dates for an authority's immediate subordinates."],
+	"/settings": ["Explorer Settings","Configure Trust Anchors, public verification keys and discovery settings for this browser."]
+}

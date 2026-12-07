@@ -6,7 +6,7 @@ import { usePublicLookup } from "@/hooks/use-public-lookup";
 import { useSettings } from "@/hooks/use-settings";
 import { verifyConfiguration } from "@/lib/entity-configuration";
 import { extractFederationEntity } from "@/lib/jwt";
-import { engine } from "../../../lib/crypto.js";
+import { federationCrypto } from "../../../lib/crypto.js";
 
 export interface EnrichedEntity {
 	readonly organizationName: string | null;
@@ -57,7 +57,7 @@ export function useSubordinateEnrichment(
 					httpClient,
 					httpTimeoutMs: settings.httpTimeoutMs,
 					signal: controller.signal,
-					engine: engine,
+					...federationCrypto(),
 				});
 				if (!ecResult.ok) throw new Error(ecResult.error.description);
 

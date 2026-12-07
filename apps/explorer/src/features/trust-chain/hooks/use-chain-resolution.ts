@@ -10,9 +10,10 @@ import {
 import { useCallback, useEffect, useState } from "react";
 import { usePublicLookup } from "@/hooks/use-public-lookup";
 import { useSettings } from "@/hooks/use-settings";
-import { engine } from "../../../lib/crypto.js";
+import { federationCrypto } from "../../../lib/crypto.js";
 
 interface UseChainResolutionResult {
+	readonly incomplete: boolean;
 	readonly chains: readonly TrustChain[];
 	readonly errors: readonly FederationError[];
 	readonly loading: boolean;
@@ -24,6 +25,7 @@ export function useChainResolution(
 	entityId: string | undefined,
 	trustAnchorSet: TrustAnchorSet | null,
 ): UseChainResolutionResult {
+	const [incomplete, setIncomplete] = useState(false);
 	const [chains, setChains] = useState<readonly TrustChain[]>([]);
 	const [errors, setErrors] = useState<readonly FederationError[]>([]);
 	const [loading, setLoading] = useState(false);
@@ -36,6 +38,7 @@ export function useChainResolution(
 
 	// biome-ignore lint/correctness/useExhaustiveDependencies: fetchCount triggers refetch
 	useEffect(() => {
+		setIncomplete(false);
 		if (!entityId || !trustAnchorSet) {
 			setLoading(false);
 			setChains([]);
@@ -64,10 +67,11 @@ export function useChainResolution(
 			maxChainDepth: settings.maxChainDepth,
 			httpClient: startLookup(entityId, refetch),
 			signal: controller.signal,
-			engine: engine,
+			...federationCrypto(),
 		})
 			.then((result) => {
 				if (controller.signal.aborted) return;
+				setIncomplete(result.incomplete === true);
 				setChains(result.chains);
 				setErrors(result.errors);
 
@@ -100,5 +104,5 @@ export function useChainResolution(
 		refetch,
 	]);
 
-	return { chains, errors, loading, error, refetch };
+	return { incomplete, chains, errors, loading, error, refetch };
 }

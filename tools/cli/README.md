@@ -1,3 +1,5 @@
+![@oidfed/cli](https://raw.githubusercontent.com/Dahkenangnon/oidfed/main/apps/shared/assets/banners/cli.png)
+
 # @oidfed/cli
 
 <p align="center">
@@ -6,10 +8,6 @@
   <a href="https://github.com/Dahkenangnon/oidfed/blob/main/tools/cli/LICENSE"><img alt="license" src="https://img.shields.io/npm/l/@oidfed/cli.svg" /></a>
   <a href="https://nodejs.org"><img alt="Node" src="https://img.shields.io/node/v/@oidfed/cli" /></a>
 </p>
-
-<div align="center">
-  <img src="https://raw.githubusercontent.com/Dahkenangnon/oidfed/main/apps/shared/assets/cli.png" alt="@oidfed/cli banner" width="600" />
-</div>
 
 <p align="center">
   <a href="https://www.npmjs.com/package/@oidfed/core">@oidfed/core</a> &nbsp;•&nbsp;

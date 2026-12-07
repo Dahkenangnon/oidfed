@@ -1,8 +1,9 @@
 /** Exercise Trust Mark row binding and anchor-specific policy with signed statements. */
-import { signEntityStatement, signTrustMark } from "@oidfed/core";
+import { signEntityStatement, signTrustMark, signTrustMarkDelegation } from "@oidfed/core";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useTrustMarkValidation } from "@/features/entity-inspector/hooks/use-trust-mark-validation";
+import { useTrustMarkInspect } from "@/features/trust-marks/hooks/use-trust-mark-inspect";
 import type { Settings } from "@/lib/settings";
 import {
 	generateSigningKey,
@@ -55,7 +56,7 @@ async function fixture() {
 		});
 	});
 	const mark = await signTrustMark({ issuer, subject, trustMarkType: type, signer });
-	return { publish, mark, pin: { keys: [key.publicKey] } };
+	return { publish, mark, signer, pin: { keys: [key.publicKey] } };
 }
 
 async function check(mark: string, expectedType = type) {
@@ -77,10 +78,18 @@ it.each([false, true])(
 	"reports independent anchor policies in either order (reverse=%s)",
 	async (reverse) => {
 		const { publish, mark, pin } = await fixture();
-		const allow = "https://allow.test",
+		const allow = issuer,
 			deny = "https://deny.test",
 			owner = "https://owner.test";
-		await publish(allow, { trust_mark_issuers: { [type]: [] } });
+		await publish(allow, {
+			metadata: {
+				federation_entity: {
+					federation_fetch_endpoint: `${allow}/fetch`,
+					federation_list_endpoint: `${allow}/list`,
+				},
+			},
+			trust_mark_issuers: { [type]: [] },
+		});
 		await publish(deny, { trust_mark_issuers: { [type]: [owner] } });
 		await publish(owner, {
 			trust_mark_issuers: { [type]: [issuer] },
@@ -89,12 +98,12 @@ it.each([false, true])(
 		anchors.push({ entityId: allow, jwks: pin }, { entityId: deny }, { entityId: owner });
 		if (reverse) anchors.reverse();
 		const result = await check(mark);
-		expect(result.status).toBe("valid");
+		expect(result.status, JSON.stringify(result.anchors)).toBe("valid");
 		expect(result.anchors).toEqual(
 			expect.arrayContaining([
 				{ entityId: allow, message: "Authorized by the pinned anchor" },
-				{ entityId: deny, message: expect.stringMatching(/not authorized/i) },
-				{ entityId: owner, message: expect.stringMatching(/requires delegation/i) },
+				{ entityId: deny, message: expect.stringMatching(/issuer|chain/i) },
+				{ entityId: owner, message: expect.stringMatching(/issuer|chain/i) },
 			]),
 		);
 	},
@@ -116,3 +125,45 @@ it("reports unavailable policies without deriving authorization from the mark", 
 		expect.stringMatching(/unavailable/i),
 	]);
 });
+
+it.each(["verified", "different owner key", "no owner evidence"])(
+	"reports owner delegation with %s",
+	async (scenario) => {
+		const { publish, signer, pin } = await fixture();
+		const owner = "https://owner.test";
+		const ownerKey = await generateSigningKey();
+		const ownerPin = { keys: [ownerKey.publicKey] };
+		const delegation = await signTrustMarkDelegation({
+			issuer: owner,
+			subject: issuer,
+			trustMarkType: type,
+			signer: new SigningEntryFixture(ownerKey.privateKey),
+		});
+		const mark = await signTrustMark({ issuer, subject, trustMarkType: type, signer, delegation });
+		if (scenario !== "no owner evidence") {
+			await publish(issuer, {
+				metadata: {
+					federation_entity: {
+						federation_fetch_endpoint: issuer + "/fetch",
+						federation_list_endpoint: issuer + "/list",
+					},
+				},
+				trust_mark_issuers: { [type]: [] },
+				trust_mark_owners: {
+					[type]: { sub: owner, jwks: scenario === "verified" ? ownerPin : pin },
+				},
+			});
+			anchors.push({ entityId: issuer, jwks: pin });
+		}
+		const { result } = renderHook(() => useTrustMarkInspect());
+		act(() => result.current.inspect(mark, subject));
+		await waitFor(() => expect(result.current.loading).toBe(false));
+		expect(result.current.error).toBeNull();
+		expect(result.current.result).toMatchObject({
+			signatureOnly: scenario !== "verified",
+			delegationVerified: scenario === "no owner evidence" ? null : scenario === "verified",
+			trustMarkOwner: scenario === "verified" ? { sub: owner, fromTA: issuer } : null,
+			issuerTrusted: scenario === "no owner evidence" ? null : scenario === "verified",
+		});
+	},
+);

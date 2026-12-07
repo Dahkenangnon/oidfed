@@ -11,8 +11,8 @@ interface BatchHealthPanelProps {
 }
 
 export function BatchHealthPanel({ results, progress, running }: BatchHealthPanelProps) {
-	const healthyCount = Array.from(results.values()).filter((r) => r.fail === 0).length;
-	const unhealthyCount = results.size - healthyCount;
+	const healthyCount = Array.from(results.values()).filter((r) => r.ok === r.total).length;
+	const unhealthyCount = Array.from(results.values()).filter((r) => r.fail > 0).length;
 	const progressPercent =
 		progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0;
 
@@ -23,14 +23,14 @@ export function BatchHealthPanel({ results, progress, running }: BatchHealthPane
 				{!running && results.size > 0 && (
 					<div className="flex items-center gap-2">
 						<Badge variant="outline" className="bg-success/10 text-success-foreground text-xs">
-							{healthyCount} healthy
+							{healthyCount} fully checked
 						</Badge>
 						{unhealthyCount > 0 && (
 							<Badge
 								variant="outline"
 								className="bg-destructive/10 text-destructive-foreground text-xs"
 							>
-								{unhealthyCount} unhealthy
+								{unhealthyCount} with failures
 							</Badge>
 						)}
 						<Badge variant="secondary" className="text-xs">
@@ -63,8 +63,10 @@ export function BatchHealthPanel({ results, progress, running }: BatchHealthPane
 								<span className="font-mono truncate flex-1">{entityId}</span>
 								{result.error && <span className="text-destructive">{result.error}</span>}
 								<div className="flex items-center gap-1.5 ml-2">
-									{result.fail === 0 ? (
+									{result.ok === result.total ? (
 										<CheckCircle className="size-3.5 text-success-foreground" />
+									) : result.fail === 0 ? (
+										"Partial"
 									) : (
 										<XCircle className="size-3.5 text-destructive-foreground" />
 									)}

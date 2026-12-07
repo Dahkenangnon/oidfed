@@ -143,7 +143,7 @@ export function TrustMarksPanel({ trustMarks, entityId }: TrustMarksPanelProps) 
 			<CardHeader>
 				<CardTitle className="flex items-center gap-2 text-sm">
 					<ShieldCheck className="size-4" />
-					Trust Marks ({trustMarks.length})
+					Trust Marks held ({trustMarks.length})
 				</CardTitle>
 			</CardHeader>
 			<CardContent>

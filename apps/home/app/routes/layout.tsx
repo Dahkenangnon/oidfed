@@ -2,6 +2,7 @@ import { GitHubIcon, OidfedLogo } from "@oidfed/ui";
 import { ArrowRight, Menu, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useMatch } from "react-router";
+import footerLogo from "../../../shared/assets/logos/footer-dark.webp";
 import { InstallCommand } from "../components/copy-button";
 import { ThemeToggle } from "../components/theme-toggle";
 import { DOCS, EXPLORER, FEDERATIONS, LEARN, REPOSITORY } from "../lib/links";
@@ -114,7 +115,7 @@ function SiteHeader() {
 					className={`flex min-h-16 items-center justify-between gap-5 ${shell}`}
 				>
 					<Link to="/" aria-label="OidFed home" className="shrink-0">
-						<OidfedLogo label="oidfed" markClassName="size-8" labelClassName="text-lg" />
+						<OidfedLogo />
 					</Link>
 
 					<nav aria-label="Primary" className="hidden items-center gap-5 lg:flex xl:gap-7">
@@ -232,7 +233,7 @@ function SiteFooter() {
 				</div>
 				<div className="site-footer-signature text-center">
 					<Link to="/" aria-label="OidFed home" className="site-footer-wordmark">
-						OidFed
+						<img src={footerLogo} alt="" width="1280" height="427" loading="lazy" decoding="async" />
 					</Link>
 				</div>
 				<div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border pt-3">

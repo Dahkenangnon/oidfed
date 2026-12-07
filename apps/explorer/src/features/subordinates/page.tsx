@@ -5,7 +5,6 @@ import { Badge, Button, Input, Skeleton } from "@oidfed/ui";
 import { AlertTriangle, Clock, HeartPulse, List, RefreshCw, Search, Square, X } from "lucide-react";
 import { useCallback, useState } from "react";
 import { useSearchParams } from "react-router";
-import { usePageTitle } from "@/hooks/use-page-title";
 import { NoTrustAnchorsWarning } from "../../components/shared/trust-anchor-warning";
 import { useTrustAnchorSet } from "../../hooks/use-trust-anchor-set";
 import { BatchHealthPanel } from "../health/components/batch-health-panel";
@@ -13,20 +12,20 @@ import { useBatchHealth } from "../health/hooks/use-batch-health";
 import { BatchExpiryPanel } from "./components/batch-expiry-panel";
 import { SubordinateFiltersPanel } from "./components/subordinate-filters";
 import { SubordinateList } from "./components/subordinate-list";
+import { DirectoryCapture } from "./directory-capture";
 import { useBatchExpiry } from "./hooks/use-batch-expiry";
 import { useSubordinateEnrichment } from "./hooks/use-subordinate-enrichment";
 import type { SubordinateFilters } from "./hooks/use-subordinate-list";
 import { useSubordinateList } from "./hooks/use-subordinate-list";
 
 export function SubordinateListingPage() {
-	usePageTitle("Subordinates — OidFed Explorer");
 	const [searchParams, setSearchParams] = useSearchParams();
 	const initialEntity = searchParams.get("entity") ?? "";
 	const [authorityId, setAuthorityId] = useState(initialEntity);
 	const [submittedId, setSubmittedId] = useState<string | undefined>(initialEntity || undefined);
 	const [filters, setFilters] = useState<SubordinateFilters>({});
 
-	const { entityIds, listEndpoint, loading, error, refetch } = useSubordinateList(
+	const { observation, entityIds, listEndpoint, loading, error, refetch } = useSubordinateList(
 		submittedId,
 		filters,
 	);
@@ -47,7 +46,11 @@ export function SubordinateListingPage() {
 			const trimmed = authorityId.trim();
 			if (trimmed) {
 				setSubmittedId(trimmed);
-				setSearchParams({ entity: trimmed });
+				setSearchParams((previous) => {
+					const next = new URLSearchParams(previous);
+					next.set("entity", trimmed);
+					return next;
+				});
 			}
 		},
 		[authorityId, setSearchParams],
@@ -61,14 +64,6 @@ export function SubordinateListingPage() {
 
 	return (
 		<div className="space-y-6">
-			<div className="space-y-1">
-				<div className="h-1 w-8 rounded-full bg-brand-500" />
-				<h1 className="text-2xl font-semibold tracking-tight">Subordinate Listing</h1>
-				<p className="text-sm text-muted-foreground">
-					Browse subordinates of any authority via the federation list endpoint
-				</p>
-			</div>
-
 			<form onSubmit={handleSubmit} className="flex flex-wrap gap-2">
 				<div className="relative flex-1">
 					<Input
@@ -140,6 +135,9 @@ export function SubordinateListingPage() {
 				</div>
 			)}
 
+			{listEndpoint && !loading && !error && !hasEntities && (
+				<p>No immediate subordinates match these filters.</p>
+			)}
 			{listEndpoint && !loading && (
 				<div className="flex items-center gap-2">
 					<span className="text-xs text-muted-foreground">List endpoint:</span>
@@ -162,6 +160,7 @@ export function SubordinateListingPage() {
 						submittedId,
 						filters.entity_type,
 						filters.trust_marked,
+						filters.trust_mark_type,
 						filters.intermediate,
 						[...entityIds].sort(),
 					])}
@@ -175,11 +174,15 @@ export function SubordinateListingPage() {
 				</p>
 			))}
 			{!loading && (
-				<SubordinateList
-					entityIds={entityIds}
-					enrichment={enrichment}
-					enrichmentLoading={enrichmentLoading}
-				/>
+				<>
+					{observation && <DirectoryCapture {...observation} />}
+					<SubordinateList
+						authority={submittedId}
+						entityIds={entityIds}
+						enrichment={enrichment}
+						enrichmentLoading={enrichmentLoading}
+					/>
+				</>
 			)}
 		</div>
 	);

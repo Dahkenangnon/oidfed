@@ -4,12 +4,17 @@ import { useCallback, useState } from "react";
 
 /**
  * A `useState`-like hook backed by localStorage.
- * Reads from localStorage on mount; writes on every `set`.
+ * An explicit initial override takes precedence over localStorage on mount; writes on every `set`.
  *
  * Key convention: `oidfed-explorer-<feature>-<field>`.
  */
-export function useLocalStorage<T>(key: string, initialValue: T): [T, (value: T) => void] {
+export function useLocalStorage<T>(
+	key: string,
+	initialValue: T,
+	override?: T,
+): [T, (value: T) => void] {
 	const [stored, setStored] = useState<T>(() => {
+		if (override !== undefined) return override;
 		try {
 			const item = localStorage.getItem(key);
 			return item !== null ? (JSON.parse(item) as T) : initialValue;

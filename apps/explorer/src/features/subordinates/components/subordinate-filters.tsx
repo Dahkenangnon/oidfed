@@ -1,6 +1,6 @@
 /** Edit the filters sent to a Subordinate Listing endpoint. */
 
-import { Button, Checkbox, Input, Label } from "@oidfed/ui";
+import { Button, Input, Label } from "@oidfed/ui";
 import { useCallback, useState } from "react";
 import type { SubordinateFilters } from "../hooks/use-subordinate-list";
 
@@ -10,6 +10,7 @@ interface SubordinateFiltersProps {
 
 export function SubordinateFiltersPanel({ onChange }: SubordinateFiltersProps) {
 	const [entityType, setEntityType] = useState("");
+	const [markType, setMarkType] = useState("");
 	const [trustMarked, setTrustMarked] = useState<boolean | undefined>(undefined);
 	const [intermediate, setIntermediate] = useState<boolean | undefined>(undefined);
 
@@ -17,12 +18,14 @@ export function SubordinateFiltersPanel({ onChange }: SubordinateFiltersProps) {
 		onChange({
 			entity_type: entityType.trim() || undefined,
 			trust_marked: trustMarked,
+			trust_mark_type: markType.trim() || undefined,
 			intermediate,
 		});
-	}, [entityType, trustMarked, intermediate, onChange]);
+	}, [entityType, markType, trustMarked, intermediate, onChange]);
 
 	const handleReset = useCallback(() => {
 		setEntityType("");
+		setMarkType("");
 		setTrustMarked(undefined);
 		setIntermediate(undefined);
 		onChange({});
@@ -43,27 +46,38 @@ export function SubordinateFiltersPanel({ onChange }: SubordinateFiltersProps) {
 					/>
 				</div>
 
-				<div className="flex items-center gap-3 pt-6">
-					<Checkbox
-						id="filter-trust-marked"
-						checked={trustMarked === true}
-						onCheckedChange={(checked) => setTrustMarked(checked === true ? true : undefined)}
-					/>
-					<Label htmlFor="filter-trust-marked" className="cursor-pointer">
-						Trust-marked only
-					</Label>
-				</div>
-
-				<div className="flex items-center gap-3 pt-6">
-					<Checkbox
-						id="filter-intermediate"
-						checked={intermediate === true}
-						onCheckedChange={(checked) => setIntermediate(checked === true ? true : undefined)}
-					/>
-					<Label htmlFor="filter-intermediate" className="cursor-pointer">
-						Intermediates only
-					</Label>
-				</div>
+				<label>
+					Trust Mark type
+					<Input value={markType} onChange={(e) => setMarkType(e.target.value)} />
+				</label>
+				<label>
+					Trust marked
+					<select
+						className="block rounded border bg-background p-2"
+						value={String(trustMarked ?? "")}
+						onChange={(e) =>
+							setTrustMarked(e.target.value === "" ? undefined : e.target.value === "true")
+						}
+					>
+						<option value="">Any</option>
+						<option value="true">Yes</option>
+						<option value="false">No</option>
+					</select>
+				</label>
+				<label>
+					Intermediate
+					<select
+						className="block rounded border bg-background p-2"
+						value={String(intermediate ?? "")}
+						onChange={(e) =>
+							setIntermediate(e.target.value === "" ? undefined : e.target.value === "true")
+						}
+					>
+						<option value="">Any</option>
+						<option value="true">Yes</option>
+						<option value="false">No</option>
+					</select>
+				</label>
 			</div>
 
 			<div className="flex gap-2">

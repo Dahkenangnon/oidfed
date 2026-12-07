@@ -1,9 +1,12 @@
 /** Wrap Explorer routes with shared navigation and layout controls. */
 
-import { OidfedLogo, Separator, SidebarProvider, SidebarTrigger } from "@oidfed/ui";
+import { Separator, SidebarProvider, SidebarTrigger } from "@oidfed/ui";
 import { Link, Outlet, useLocation } from "react-router";
 import { BrowserAccessHelp } from "@/components/shared/browser-access-help";
-import { LookupNotices, PublicLookupBoundary } from "@/hooks/use-public-lookup";
+import { ClientCredentials } from "@/components/shared/client-credentials";
+import { ExplorerBrand } from "@/components/shared/explorer-brand";
+import { PublicLookupBoundary } from "@/hooks/use-public-lookup";
+import { useRouteMetadata } from "@/hooks/use-route-metadata";
 import { AppSidebar } from "./app-sidebar";
 import { ThemeToggle } from "./theme-toggle";
 
@@ -14,6 +17,7 @@ function getSidebarDefault(): boolean {
 
 export function RootLayout() {
 	const location = useLocation();
+	useRouteMetadata(location.pathname);
 	return (
 		<SidebarProvider defaultOpen={getSidebarDefault()} className="h-svh overflow-hidden">
 			<AppSidebar />
@@ -23,14 +27,10 @@ export function RootLayout() {
 						<SidebarTrigger className="md:hidden" />
 						<Separator orientation="vertical" className="h-4 md:hidden" />
 						<Link to="/" className="md:hidden" aria-label="@oidfed Explorer — home">
-							<OidfedLogo
-								label="OidFed Explorer"
-								markClassName="size-7"
-								labelClassName="text-[14px]"
-							/>
+							<ExplorerBrand />
 						</Link>
-						<LookupNotices />
-						<div className="ml-auto">
+						<div className="ml-auto flex flex-wrap items-center gap-2">
+							<ClientCredentials />
 							<BrowserAccessHelp />
 						</div>
 						<ThemeToggle />
@@ -43,8 +43,8 @@ export function RootLayout() {
 				</PublicLookupBoundary>
 				<footer className="shrink-0 border-t px-4 py-2 md:px-6 lg:px-8">
 					<p className="text-center text-xs leading-snug text-muted-foreground">
-						The relay sees lookup URLs and parameters. Keep credentials and private keys out of
-						lookups.{" "}
+						The relay sees lookup URLs and parameters. Authenticated relay requests also disclose
+						the assertion and response. Private keys stay in your tab.{" "}
 						<a
 							href="https://github.com/Dahkenangnon/oidfed/tree/main/apps/explorer"
 							className="underline underline-offset-2 hover:text-foreground"

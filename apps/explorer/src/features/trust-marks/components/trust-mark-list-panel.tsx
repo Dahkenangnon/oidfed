@@ -6,16 +6,26 @@ import { useLocalStorage } from "@/hooks/use-local-storage";
 import { useTrustMarkList } from "../hooks/use-trust-mark-list";
 
 interface TrustMarkListPanelProps {
+	readonly initialSubject?: string | undefined;
+	readonly initialIssuer?: string | undefined;
 	readonly onSelect: (issuer: string, trustMarkType: string, sub: string) => void;
 }
 
-export function TrustMarkListPanel({ onSelect }: TrustMarkListPanelProps) {
-	const [issuer, setIssuer] = useLocalStorage("oidfed-explorer-trust-mark-list-issuer", "");
+export function TrustMarkListPanel({
+	onSelect,
+	initialIssuer,
+	initialSubject,
+}: TrustMarkListPanelProps) {
+	const [issuer, setIssuer] = useLocalStorage(
+		"oidfed-explorer-trust-mark-list-issuer",
+		"",
+		initialIssuer,
+	);
 	const [trustMarkType, setTrustMarkType] = useLocalStorage(
 		"oidfed-explorer-trust-mark-list-type",
 		"",
 	);
-	const [sub, setSub] = useLocalStorage("oidfed-explorer-trust-mark-list-sub", "");
+	const [sub, setSub] = useLocalStorage("oidfed-explorer-trust-mark-list-sub", "", initialSubject);
 	const { items, loading, error, fetchList } = useTrustMarkList();
 
 	const isValid = issuer.trim().length > 0 && trustMarkType.trim().length > 0;

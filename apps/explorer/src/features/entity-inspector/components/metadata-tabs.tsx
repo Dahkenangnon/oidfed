@@ -47,7 +47,7 @@ function InfoValue({ field, value }: { readonly field: string; readonly value: u
 				href={value}
 				target="_blank"
 				rel="noopener noreferrer"
-				className="text-brand-600 dark:text-brand-400 hover:underline truncate"
+				className="text-brand-600 dark:text-brand-400 hover:underline break-all"
 			>
 				{value}
 			</a>
@@ -65,7 +65,7 @@ function InfoValue({ field, value }: { readonly field: string; readonly value: u
 		);
 	}
 	return (
-		<span className="truncate">{typeof value === "string" ? value : JSON.stringify(value)}</span>
+		<span className="break-words">{typeof value === "string" ? value : JSON.stringify(value)}</span>
 	);
 }
 
@@ -83,7 +83,7 @@ function MetadataInfoCard({ data }: { readonly data: Record<string, unknown> }) 
 			</CardHeader>
 			<CardContent className="space-y-1.5">
 				{entries.map(([key, val]) => (
-					<div key={key} className="flex items-start gap-2 text-sm">
+					<div key={key} className="grid gap-1 text-sm sm:grid-cols-[10rem_minmax(0,1fr)]">
 						<span className="text-muted-foreground font-mono text-xs min-w-[160px] pt-0.5">
 							{key}
 						</span>
@@ -106,15 +106,17 @@ export function MetadataTabs({ metadata }: MetadataTabsProps) {
 
 	return (
 		<Tabs defaultValue={defaultTab}>
-			<TabsList>
-				{types.map((type) => (
-					<TabsTrigger key={type} value={type}>
-						<Badge variant="outline" className="mr-1.5">
-							{ENTITY_TYPE_LABELS[type] ?? type}
-						</Badge>
-					</TabsTrigger>
-				))}
-			</TabsList>
+			<div className="max-w-full overflow-x-auto">
+				<TabsList aria-label="Entity type metadata">
+					{types.map((type) => (
+						<TabsTrigger key={type} value={type}>
+							<Badge variant="outline" className="mr-1.5">
+								{ENTITY_TYPE_LABELS[type] ?? type}
+							</Badge>
+						</TabsTrigger>
+					))}
+				</TabsList>
+			</div>
 			{types.map((type) => {
 				const data = metadata[type] as Record<string, unknown>;
 				return (

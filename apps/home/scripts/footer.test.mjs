@@ -26,3 +26,16 @@ test("public pages retain footer navigation and licenses", async () => {
 		assert.match(content, /This site: MIT/);
 	}
 });
+
+test("the public footer loads a compact wordmark on demand", async () => {
+	const html = await footer("");
+	const image = html.match(/<img\b[^>]*footer-dark[^>]*>/)?.[0];
+	assert.ok(image);
+	assert.match(image, /loading="lazy"/);
+	assert.match(image, /alt=""/);
+	const path = image.match(/src="([^"]+)"/)?.[1];
+	assert.ok(path?.startsWith("/assets/"));
+	const bytes = await readFile(new URL("../build/client"+path,import.meta.url));
+	assert.equal(bytes.toString("ascii",8,12),"WEBP");
+	assert.ok(bytes.length < 100 * 1024);
+});

@@ -1,11 +1,22 @@
 /** Coordinate Trust Chain discovery, validation and inspection. */
 
 import type { TrustChain } from "@oidfed/core";
-import { Badge, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from "@oidfed/ui";
+import {
+	Badge,
+	OidfedProgress,
+	Skeleton,
+	Tabs,
+	TabsContent,
+	TabsList,
+	TabsTrigger,
+} from "@oidfed/ui";
 import { CheckCircle, Link, XCircle } from "lucide-react";
 import { useMemo, useState } from "react";
+import { Link as RouterLink, useSearchParams } from "react-router";
+import { CaptureReport } from "@/components/shared/verification-report";
 import { usePageTitle } from "@/hooks/use-page-title";
 import { useRouteEntityId } from "@/hooks/use-route-entity-id";
+import { toolUrl } from "@/lib/navigation";
 import { ResolvedMetadataDiff } from "../../components/shared/resolved-metadata-diff";
 import { NoTrustAnchorsWarning } from "../../components/shared/trust-anchor-warning";
 import { useTrustAnchorSet } from "../../hooks/use-trust-anchor-set";
@@ -28,16 +39,19 @@ import { usePolicyLevelDiff } from "./hooks/use-policy-level-diff";
 export function TrustChainPage() {
 	usePageTitle("Trust Chain — OidFed Explorer");
 	const entityId = useRouteEntityId();
+	const [params] = useSearchParams();
 
 	const {
 		trustAnchorSet,
 		anchorsWithoutJwks,
 		failedAnchors,
 		loading: loadingAnchors,
-	} = useTrustAnchorSet();
+	} = useTrustAnchorSet(params.get("anchor"));
 	const {
 		chains,
 		loading: loadingChains,
+		incomplete,
+		errors: discoveryErrors,
 		error,
 		refetch,
 	} = useChainResolution(entityId, trustAnchorSet);
@@ -69,24 +83,6 @@ export function TrustChainPage() {
 		return [...claims];
 	}, [validationDetails]);
 
-	const constraintViolations = useMemo(() => {
-		if (!validationDetails?.chain) return [];
-		const violations: string[] = [];
-		const stmts = validationDetails.chain.statements;
-		const intermediates = stmts.length - 2;
-		for (const stmt of stmts) {
-			const c = stmt.payload.constraints as Record<string, unknown> | undefined;
-			if (!c) continue;
-			const maxPath = c.max_path_length as number | undefined;
-			if (maxPath !== undefined && intermediates > maxPath) {
-				violations.push(
-					`max_path_length violated: ${intermediates} intermediate(s) > max ${maxPath} (from ${String(stmt.payload.iss)})`,
-				);
-			}
-		}
-		return violations;
-	}, [validationDetails]);
-
 	// Extract original leaf metadata from the EC (first element is always the leaf's own)
 	const originalMetadata = useMemo(() => {
 		if (!validationDetails?.chain) return {};
@@ -113,10 +109,36 @@ export function TrustChainPage() {
 						: "Pinned in Settings."}
 				</p>
 			)}
+			{(incomplete || (chains.length > 0 && discoveryErrors.length > 0)) && (
+				<details open className="text-sm">
+					<summary>Some discovery paths could not be evaluated</summary>
+					{[...new Set(discoveryErrors.map((issue) => issue.description))].map((message) => (
+						<p key={message}>{message}</p>
+					))}
+				</details>
+			)}
 			{trustAnchorSet && failedAnchors.length > 0 && (
 				<p className="text-sm" role="status">
 					Unavailable anchors: {failedAnchors.map((a) => a.entityId).join(", ")}
 				</p>
+			)}
+			<RouterLink
+				className="text-sm underline"
+				to={toolUrl("/chain/supplied", entityId, params.get("anchor"))}
+			>
+				Validate a supplied chain offline
+			</RouterLink>
+			{selectedChain && (
+				<CaptureReport
+					key={JSON.stringify(selectedChain.statements)}
+					evidence={{
+						kind: "chain",
+						subject: selectedChain.entityId,
+						anchor: selectedChain.trustAnchorId,
+						chain: [...selectedChain.statements],
+						configurations: Object.fromEntries(selectedChain.entityConfigurations ?? []),
+					}}
+				/>
 			)}
 			<ChainForm initialEntityId={entityId} loading={loading} onRefetch={refetch} />
 
@@ -127,22 +149,28 @@ export function TrustChainPage() {
 				/>
 			)}
 
-			{!loading && !error && chains.length === 0 && (
-				<div className="flex flex-col items-center justify-center rounded-lg border border-dashed py-16">
-					<div className="text-center space-y-2 text-muted-foreground">
-						<Link className="size-10 mx-auto opacity-40 dark:opacity-30" />
-						<p className="text-sm">
-							{entityId
-								? "No chain to the available anchors."
-								: "Enter an Entity ID to discover its trust chains."}
-						</p>
+			{!loadingAnchors &&
+				!loading &&
+				!error &&
+				(!entityId || trustAnchorSet) &&
+				chains.length === 0 && (
+					<div className="flex flex-col items-center justify-center rounded-lg border border-dashed py-16">
+						<div className="text-center space-y-2 text-muted-foreground">
+							<Link className="size-10 mx-auto opacity-40 dark:opacity-30" />
+							<p className="text-sm">
+								{entityId
+									? incomplete
+										? "Discovery stopped before a chain was found."
+										: "No chain to the available anchors."
+									: "Enter an Entity ID to discover its trust chains."}
+							</p>
+						</div>
 					</div>
-				</div>
-			)}
+				)}
 
 			{loading && (
 				<div className="space-y-4">
-					<Skeleton className="h-8 w-48" />
+					<OidfedProgress>Resolving trust chains…</OidfedProgress>
 					<Skeleton className="h-64 w-full" />
 				</div>
 			)}
@@ -168,7 +196,7 @@ export function TrustChainPage() {
 
 					{validationDetails && !validating && (
 						<div className="flex items-center gap-2">
-							{validationDetails.valid && constraintViolations.length === 0 ? (
+							{validationDetails.valid ? (
 								<Badge className="gap-1.5 bg-success/15 text-success-foreground border border-success/60 hover:bg-success/15">
 									<CheckCircle className="size-3.5" />
 									Chain Valid
@@ -179,9 +207,6 @@ export function TrustChainPage() {
 									Chain Invalid
 								</Badge>
 							)}
-							{constraintViolations.length > 0 && (
-								<span className="text-xs text-muted-foreground">— see Constraints tab</span>
-							)}
 							{!validationDetails.valid && (
 								<span className="text-xs text-muted-foreground">— see Timeline tab</span>
 							)}
@@ -190,7 +215,7 @@ export function TrustChainPage() {
 
 					{validating && (
 						<div className="space-y-2">
-							<Skeleton className="h-6 w-32" />
+							<OidfedProgress>Validating trust chain…</OidfedProgress>
 							<Skeleton className="h-48 w-full" />
 						</div>
 					)}
@@ -258,10 +283,7 @@ export function TrustChainPage() {
 
 							<TabsContent value="constraints" className="mt-4">
 								{validationDetails.chain ? (
-									<ConstraintPanel
-										statements={validationDetails.chain.statements}
-										violations={constraintViolations}
-									/>
+									<ConstraintPanel statements={validationDetails.chain.statements} />
 								) : (
 									<p className="text-sm text-muted-foreground">
 										Chain validation required for constraints view.

@@ -1,6 +1,5 @@
 /** Keep relay consent, retries and transport diagnostics scoped to a lookup and its route. */
 
-import { Button } from "@oidfed/ui";
 import {
 	createContext,
 	type ReactNode,
@@ -11,6 +10,7 @@ import {
 	useRef,
 	useState,
 } from "react";
+import { credentialSession } from "@/lib/endpoint-credentials";
 import { lookupClient } from "@/lib/lookup-client";
 
 import {
@@ -50,40 +50,10 @@ export function PublicLookupBoundary({ children }: { children: ReactNode }) {
 	);
 }
 
-export function LookupNotices() {
+export function useLookupNotices() {
 	const mode = useLookupMode();
-	const notices = [...useContext(NoticeContext)].filter(
+	return [...useContext(NoticeContext)].filter(
 		([, notice]) => notice.mode === mode && !notice.signal.aborted,
-	);
-	if (!notices.length) return null;
-	return (
-		<div className="order-last max-h-[30svh] min-w-0 basis-full overflow-auto md:order-none md:flex-1 md:basis-0">
-			{Array.from(notices, ([owner, { url, scope, retry, label }]) => (
-				<div key={owner} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1 text-xs">
-					<div role="status" className="min-w-0 flex-1 basis-40">
-						<span className="font-medium">
-							{mode === "browser"
-								? "Browser could not read this endpoint"
-								: "Server-side relay unavailable"}
-						</span>
-						<code className="block truncate text-muted-foreground" title={url}>
-							{url}
-						</code>
-						<span className="text-muted-foreground">
-							Switching also saves your choice for future lookups.
-						</span>
-					</div>
-					<Button
-						size="sm"
-						variant="outline"
-						title={`Switch mode and repeat the lookup for ${scope}`}
-						onClick={retry}
-					>
-						{label}
-					</Button>
-				</div>
-			))}
-		</div>
 	);
 }
 
@@ -92,7 +62,7 @@ export function usePublicLookup() {
 	return useOwnedPublicLookup(useId());
 }
 
-/** Expose the same consent action beside the error for this lookup only. */
+/** Tell this lookup’s error view when a retry is available in the lookup mode menu. */
 export function usePublicLookupWithRetry() {
 	const owner = useId();
 	const startLookup = useOwnedPublicLookup(owner);
@@ -100,7 +70,7 @@ export function usePublicLookupWithRetry() {
 	const notice = useContext(NoticeContext).get(owner);
 	return {
 		startLookup,
-		retryNotice: notice?.mode === mode && !notice.signal.aborted ? notice : undefined,
+		canRetryInOtherMode: notice?.mode === mode && !notice.signal.aborted,
 	};
 }
 
@@ -110,6 +80,7 @@ function useOwnedPublicLookup(owner: string) {
 	useEffect(() => {
 		return () => {
 			generation.current++;
+			credentialSession.release(owner);
 			update(owner);
 		};
 	}, [owner, update]);
@@ -145,6 +116,7 @@ function useOwnedPublicLookup(owner: string) {
 				advertised,
 				operationSignal,
 				modeSignal,
+				{ owner, retry, active: () => !signal.aborted && generation.current === current },
 			);
 		},
 		[owner, update],
