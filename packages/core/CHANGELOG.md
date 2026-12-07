@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [3.1.1] - 2026-12-07
+
+### Bug Fixes
+
+* tolerate UTF-8 response charset (#178) ([1bc3cb9](https://github.com/Dahkenangnon/oidfed/commit/1bc3cb9521571ee4f71624421bd2da55d54c64b6))
+
+
 ## [3.1.0] - 2026-12-05
 
 ### Features
