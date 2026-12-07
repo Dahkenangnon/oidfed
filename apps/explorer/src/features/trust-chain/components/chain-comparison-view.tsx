@@ -51,7 +51,7 @@ export function ChainComparisonView({
 						{chains.map((c, i) => (
 							// biome-ignore lint/suspicious/noArrayIndexKey: chains have no stable unique ID
 							<option key={`a-${i}`} value={i}>
-								Chain {i + 1} — {c.statements.length} stmts via {new URL(c.trustAnchorId).hostname}
+								Chain {i + 1} — {c.statements.length} stmts via {c.trustAnchorId}
 							</option>
 						))}
 					</select>
@@ -70,7 +70,7 @@ export function ChainComparisonView({
 						{chains.map((c, i) => (
 							// biome-ignore lint/suspicious/noArrayIndexKey: chains have no stable unique ID
 							<option key={`b-${i}`} value={i}>
-								Chain {i + 1} — {c.statements.length} stmts via {new URL(c.trustAnchorId).hostname}
+								Chain {i + 1} — {c.statements.length} stmts via {c.trustAnchorId}
 							</option>
 						))}
 					</select>

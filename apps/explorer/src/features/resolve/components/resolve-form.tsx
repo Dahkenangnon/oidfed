@@ -3,6 +3,7 @@
 import { Button, Input, Label } from "@oidfed/ui";
 import { Plus, RefreshCw, Search, X } from "lucide-react";
 import { useCallback, useState } from "react";
+import { useSearchParams } from "react-router";
 import { useLocalStorage } from "@/hooks/use-local-storage";
 import type { ResolveQueryParams } from "../hooks/use-resolve-query";
 
@@ -57,26 +58,30 @@ function ClearableInput({
 	);
 }
 
-function extractHostname(entityId: string): string {
-	try {
-		return new URL(entityId).hostname;
-	} catch {
-		return entityId;
-	}
-}
-
 export function ResolveForm({ loading, onSubmit }: ResolveFormProps) {
+	const [params] = useSearchParams();
 	const [resolverEntityId, setResolverEntityId] = useLocalStorage(
 		"oidfed-explorer-resolve-resolverEntityId",
 		"",
+		params.get("entity") ?? undefined,
 	);
-	const [subject, setSubject] = useLocalStorage("oidfed-explorer-resolve-subject", "");
+	const [subject, setSubject] = useLocalStorage(
+		"oidfed-explorer-resolve-subject",
+		"",
+		params.get("subject") ?? undefined,
+	);
+	const [combined, setCombined] = useState(params.get("combined") === "1");
 	const [taInput, setTaInput] = useState("");
 	const [trustAnchors, setTrustAnchors] = useLocalStorage<readonly string[]>(
 		"oidfed-explorer-resolve-trustAnchors",
 		[],
+		params.get("anchor") ? params.getAll("anchor") : undefined,
 	);
-	const [entityType, setEntityType] = useLocalStorage("oidfed-explorer-resolve-entityType", "");
+	const [entityType, setEntityType] = useLocalStorage(
+		"oidfed-explorer-resolve-entityType",
+		"",
+		params.has("entity_type") ? params.getAll("entity_type").join(" ") : undefined,
+	);
 
 	const canSubmit =
 		resolverEntityId.trim() && subject.trim() && trustAnchors.length > 0 && !loading;
@@ -105,12 +110,18 @@ export function ResolveForm({ loading, onSubmit }: ResolveFormProps) {
 				resolverEntityId: resolverEntityId.trim(),
 				subject: subject.trim(),
 				trustAnchors,
-				entityType: entityType.trim() || undefined,
+				combined,
+				entityTypes: [...new Set(entityType.trim().split(/\s+/u).filter(Boolean))],
 			});
 		},
-		[resolverEntityId, subject, trustAnchors, entityType, canSubmit, onSubmit],
+		[resolverEntityId, subject, trustAnchors, combined, entityType, canSubmit, onSubmit],
 	);
 
+	const link = new URLSearchParams({ entity: resolverEntityId.trim(), subject: subject.trim() });
+	for (const anchor of trustAnchors) link.append("anchor", anchor);
+	for (const type of new Set(entityType.trim().split(/\s+/u).filter(Boolean)))
+		link.append("entity_type", type);
+	if (combined) link.set("combined", "1");
 	return (
 		<form onSubmit={handleSubmit} className="space-y-4">
 			<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -173,7 +184,7 @@ export function ResolveForm({ loading, onSubmit }: ResolveFormProps) {
 								key={ta}
 								className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-1 text-xs font-mono"
 							>
-								{extractHostname(ta)}
+								{ta}
 								<button
 									type="button"
 									onClick={() => removeTA(ta)}
@@ -189,13 +200,23 @@ export function ResolveForm({ loading, onSubmit }: ResolveFormProps) {
 
 			<ClearableInput
 				id="resolve-type"
-				label="Entity type filter (optional)"
-				placeholder="e.g. openid_provider"
+				label="Entity types (space-separated, optional)"
+				placeholder="openid_credential_issuer oauth_authorization_server"
 				value={entityType}
 				onChange={setEntityType}
 				type="text"
 			/>
 
+			{trustAnchors.length > 1 && (
+				<label className="block text-sm">
+					<input
+						type="checkbox"
+						checked={combined}
+						onChange={(e) => setCombined(e.target.checked)}
+					/>{" "}
+					Send all anchors in one request
+				</label>
+			)}
 			<Button type="submit" disabled={!canSubmit}>
 				{loading ? (
 					<RefreshCw className="mr-2 size-4 animate-spin" />
@@ -204,6 +225,11 @@ export function ResolveForm({ loading, onSubmit }: ResolveFormProps) {
 				)}
 				Resolve{trustAnchors.length > 1 ? ` (${trustAnchors.length} TAs)` : ""}
 			</Button>
+			{canSubmit && (
+				<a className="ml-3 text-sm underline" href={`/resolve?${link}`}>
+					Link to these inputs
+				</a>
+			)}
 		</form>
 	);
 }

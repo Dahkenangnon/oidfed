@@ -108,8 +108,16 @@ function ClaimsCard({ payload }: { readonly payload: TrustMarkPayload }) {
 function VerificationCard({
 	validationResult,
 	validationError,
-}: Pick<TrustMarkInspectResult, "validationResult" | "validationError">) {
-	const status = validationResult !== null ? "pass" : validationError !== null ? "fail" : "pending";
+	signatureOnly,
+}: Pick<TrustMarkInspectResult, "validationResult" | "validationError" | "signatureOnly">) {
+	const status =
+		validationResult !== null
+			? "pass"
+			: validationError !== null
+				? "fail"
+				: signatureOnly
+					? "warn"
+					: "pending";
 
 	return (
 		<Card>
@@ -119,7 +127,14 @@ function VerificationCard({
 			<CardContent className="space-y-2">
 				<ValidationBadge
 					status={status}
-					label={validationResult !== null ? "Valid" : (validationError ?? "Unknown")}
+					label={
+						validationResult !== null
+							? "Signature and claims verified"
+							: (validationError ??
+								(signatureOnly
+									? "Issuer signature verified. Anchored validation is incomplete."
+									: "Unknown"))
+					}
 				/>
 				{validationResult && (
 					<div className="text-xs text-muted-foreground space-y-0.5">
@@ -181,6 +196,9 @@ function DelegationCard({
 					)}
 				</div>
 
+				{delegationVerified === null && (
+					<p>Owner delegation has not been independently verified.</p>
+				)}
 				{delegationVerified !== null && (
 					<div className="space-y-1">
 						<ValidationBadge
@@ -207,12 +225,26 @@ function DelegationCard({
 export function TrustMarkDetail({ result, jwt }: TrustMarkDetailProps) {
 	return (
 		<div className="space-y-4">
-			<ClaimsCard payload={result.payload} />
 			<VerificationCard
 				validationResult={result.validationResult}
 				validationError={result.validationError}
+				signatureOnly={result.signatureOnly}
 			/>
 
+			{result.authorizations.map((row) => (
+				<p className="break-all text-sm" key={row.anchor}>
+					<strong>{row.anchor}</strong> · {row.message}
+				</p>
+			))}
+			<IssuerTrustCard
+				issuerTrusted={result.issuerTrusted}
+				issuerChainError={result.issuerChainError}
+				trustedByTA={result.trustedByTA}
+			/>
+			<details>
+				<summary>Trust Mark claims</summary>
+				<ClaimsCard payload={result.payload} />
+			</details>
 			<StatusCheckCard issuerEntityId={result.payload.iss} trustMarkJwt={jwt} />
 
 			{result.delegation && (
@@ -224,20 +256,10 @@ export function TrustMarkDetail({ result, jwt }: TrustMarkDetailProps) {
 				/>
 			)}
 
-			<IssuerTrustCard
-				issuerTrusted={result.issuerTrusted}
-				issuerChainError={result.issuerChainError}
-				trustedByTA={result.trustedByTA}
-			/>
-
-			<Card>
-				<CardHeader>
-					<CardTitle className="text-sm">Raw JWT</CardTitle>
-				</CardHeader>
-				<CardContent>
-					<JwtViewer jwt={jwt} contentType="application/trust-mark+jwt" />
-				</CardContent>
-			</Card>
+			<details className="rounded border p-3">
+				<summary>Raw JWT</summary>
+				<JwtViewer jwt={jwt} contentType="application/trust-mark+jwt" />
+			</details>
 		</div>
 	);
 }

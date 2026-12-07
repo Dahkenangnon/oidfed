@@ -17,7 +17,7 @@ function describeChainSimple(chain: {
 	readonly statements: readonly string[];
 	readonly trustAnchorId: string;
 }): string {
-	return `${chain.statements.length} statements via ${new URL(chain.trustAnchorId).hostname}`;
+	return `${chain.statements.length} statements via ${chain.trustAnchorId}`;
 }
 
 export function ChainSelector({ chains, selectedIndex, onSelect }: ChainSelectorProps) {

@@ -1,15 +1,17 @@
 /** Assemble configured anchor keys and report anchors that could not be loaded. */
 
 import {
-	decodeEntityStatement,
-	type EntityId,
 	fetchEntityConfiguration,
+	type JWKSet,
+	JWKSetSchema,
 	type TrustAnchorSet,
 	validateEntityId,
 } from "@oidfed/core";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { usePublicLookup } from "@/hooks/use-public-lookup";
 import { useSettings } from "@/hooks/use-settings";
-import { engine } from "../lib/crypto.js";
+import { verifyConfiguration } from "@/lib/entity-configuration";
+import { federationCrypto } from "../lib/crypto.js";
 
 interface FailedAnchor {
 	readonly entityId: string;
@@ -24,100 +26,119 @@ interface UseTrustAnchorSetResult {
 	readonly loading: boolean;
 }
 
-export function useTrustAnchorSet(): UseTrustAnchorSetResult {
+export function useTrustAnchorSet(selectedAnchor?: string | null): UseTrustAnchorSetResult {
 	const [settings] = useSettings();
-	const [trustAnchorSet, setTrustAnchorSet] = useState<TrustAnchorSet | null>(null);
-	const [anchorsWithoutJwks, setAnchorsWithoutJwks] = useState<readonly string[]>([]);
-	const [failedAnchors, setFailedAnchors] = useState<readonly FailedAnchor[]>([]);
-	const [loading, setLoading] = useState(false);
-
-	const { trustAnchors } = settings;
-	const hasTrustAnchors = trustAnchors.length > 0;
-
+	const startLookup = usePublicLookup();
+	const [retry, setRetry] = useState(0);
+	const query = useMemo(
+		() => ({
+			anchors: selectedAnchor
+				? settings.trustAnchors.filter((a) => a.entityId === selectedAnchor)
+				: settings.trustAnchors,
+			crypto: federationCrypto(settings.mlDsaAlgorithms ?? []),
+			timeout: settings.httpTimeoutMs,
+			retry,
+			startLookup,
+		}),
+		[
+			selectedAnchor,
+			settings.trustAnchors,
+			settings.mlDsaAlgorithms,
+			settings.httpTimeoutMs,
+			retry,
+			startLookup,
+		],
+	);
+	const [completed, setCompleted] = useState<{
+		query: typeof query;
+		result: UseTrustAnchorSetResult;
+	}>();
 	useEffect(() => {
-		if (trustAnchors.length === 0) {
-			setTrustAnchorSet(null);
-			setAnchorsWithoutJwks([]);
-			return;
-		}
-
+		const trustAnchors = query.anchors;
+		if (!trustAnchors.length) return;
 		const controller = new AbortController();
-		setLoading(true);
 
+		const httpClient = query.startLookup(
+			trustAnchors
+				.filter((a) => !a.jwks)
+				.map((a) => a.entityId)
+				.join(", "),
+			() => setRetry((n) => n + 1),
+			undefined,
+			controller.signal,
+		);
 		async function resolve() {
-			const map = new Map<
-				EntityId,
-				Readonly<{ jwks: { keys: readonly Record<string, unknown>[] } }>
-			>();
+			const map = new Map<string, { jwks: JWKSet }>();
 			const failed: FailedAnchor[] = [];
 
 			for (const ta of trustAnchors) {
 				if (controller.signal.aborted) return;
 
-				// If JWKS is already provided in settings, use it directly
-				if (ta.jwks && typeof ta.jwks === "object") {
-					const jwks = ta.jwks as { keys: readonly Record<string, unknown>[] };
-					if (Array.isArray(jwks.keys) && jwks.keys.length > 0) {
-						map.set(ta.entityId as EntityId, { jwks });
-						continue;
-					}
-				}
-
-				// Otherwise, fetch the entity configuration to get JWKS
 				const validated = validateEntityId(ta.entityId);
 				if (!validated.ok) {
 					failed.push({ entityId: ta.entityId, reason: "invalid-id" });
 					continue;
 				}
 
-				const ecResult = await fetchEntityConfiguration(validated.value, {
-					httpTimeoutMs: settings.httpTimeoutMs,
-					signal: controller.signal,
-					engine: engine,
-				});
-				if (!ecResult.ok) {
+				if (ta.jwks !== undefined) {
+					const pin = JWKSetSchema.safeParse(ta.jwks);
+					if (pin.success && pin.data.keys.length) map.set(ta.entityId, { jwks: pin.data });
+					else failed.push({ entityId: ta.entityId, reason: "no-jwks" });
+					continue;
+				}
+				try {
+					const ecResult = await fetchEntityConfiguration(validated.value, {
+						httpClient,
+						httpTimeoutMs: query.timeout,
+						signal: controller.signal,
+						...query.crypto,
+					});
+					if (!ecResult.ok) {
+						failed.push({ entityId: ta.entityId, reason: "fetch-failed" });
+						continue;
+					}
+
+					const decoded = await verifyConfiguration(
+						ecResult.value,
+						ta.entityId,
+						undefined,
+						query.crypto,
+					);
+					if (!decoded.ok) {
+						failed.push({ entityId: ta.entityId, reason: "decode-failed" });
+						continue;
+					}
+
+					map.set(ta.entityId, { jwks: decoded.value.payload.jwks });
+				} catch {
 					failed.push({ entityId: ta.entityId, reason: "fetch-failed" });
-					continue;
 				}
-
-				const decoded = decodeEntityStatement(ecResult.value);
-				if (!decoded.ok) {
-					failed.push({ entityId: ta.entityId, reason: "decode-failed" });
-					continue;
-				}
-
-				const payload = decoded.value.payload as Record<string, unknown>;
-				const jwks = payload.jwks as { keys: readonly Record<string, unknown>[] } | undefined;
-				if (!jwks || !Array.isArray(jwks.keys) || jwks.keys.length === 0) {
-					failed.push({ entityId: ta.entityId, reason: "no-jwks" });
-					continue;
-				}
-
-				map.set(ta.entityId as EntityId, { jwks });
 			}
 
 			if (controller.signal.aborted) return;
 
-			setFailedAnchors(failed);
-			setAnchorsWithoutJwks(failed.map((f) => f.entityId));
-			if (map.size === 0) {
-				setTrustAnchorSet(null);
-			} else {
-				setTrustAnchorSet(map as unknown as TrustAnchorSet);
-			}
-			setLoading(false);
+			return {
+				trustAnchorSet: map.size ? map : null,
+				failedAnchors: failed,
+				anchorsWithoutJwks: trustAnchors
+					.filter((a) => a.jwks === undefined && map.has(a.entityId))
+					.map((a) => a.entityId),
+				hasTrustAnchors: true,
+				loading: false,
+			};
 		}
-
-		resolve().catch(() => {
-			if (!controller.signal.aborted) {
-				setLoading(false);
-			}
+		void resolve().then((result) => {
+			if (result && !controller.signal.aborted) setCompleted({ query, result });
 		});
-
-		return () => {
-			controller.abort();
-		};
-	}, [trustAnchors, settings.httpTimeoutMs]);
-
-	return { trustAnchorSet, hasTrustAnchors, anchorsWithoutJwks, failedAnchors, loading };
+		return () => controller.abort();
+	}, [query]);
+	if (completed?.query === query) return completed.result;
+	const hasTrustAnchors = query.anchors.length > 0;
+	return {
+		trustAnchorSet: null,
+		hasTrustAnchors,
+		anchorsWithoutJwks: [],
+		failedAnchors: [],
+		loading: hasTrustAnchors,
+	};
 }

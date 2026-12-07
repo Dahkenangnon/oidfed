@@ -5,8 +5,9 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
 	plugins: [react(), tailwindcss()],
+	server: { proxy: { "/api/federation/": {target: "http://127.0.0.1:8793"} } },
 	resolve: {
-		alias: { "@": resolve(__dirname, "src") },
+		alias: { "@": resolve(import.meta.dirname, "src") },
 	},
 	build: {
 		outDir: "dist",

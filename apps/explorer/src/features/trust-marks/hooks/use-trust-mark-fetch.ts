@@ -1,9 +1,11 @@
 /** Request a Trust Mark from its issuer and track the response. */
 
-import { decodeEntityStatement, fetchEntityConfiguration, validateEntityId } from "@oidfed/core";
+import { fetchEntityConfiguration, validateEntityId } from "@oidfed/core";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { usePublicLookup } from "@/hooks/use-public-lookup";
 import { useSettings } from "@/hooks/use-settings";
-import { engine } from "../../../lib/crypto.js";
+import { verifyConfiguration } from "@/lib/entity-configuration";
+import { federationCrypto } from "../../../lib/crypto.js";
 
 interface UseTrustMarkFetchResult {
 	readonly jwt: string | null;
@@ -14,6 +16,7 @@ interface UseTrustMarkFetchResult {
 
 export function useTrustMarkFetch(): UseTrustMarkFetchResult {
 	const [settings] = useSettings();
+	const startLookup = usePublicLookup();
 	const [jwt, setJwt] = useState<string | null>(null);
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
@@ -33,6 +36,9 @@ export function useTrustMarkFetch(): UseTrustMarkFetchResult {
 
 			const { httpTimeoutMs } = settings;
 
+			const httpClient = startLookup(issuerEntityId, () =>
+				fetchTrustMark(issuerEntityId, trustMarkType, sub),
+			);
 			async function execute() {
 				const validated = validateEntityId(issuerEntityId);
 				if (!validated.ok) {
@@ -40,15 +46,16 @@ export function useTrustMarkFetch(): UseTrustMarkFetchResult {
 				}
 
 				const ecResult = await fetchEntityConfiguration(validated.value, {
+					httpClient,
 					httpTimeoutMs,
 					signal: controller.signal,
-					engine: engine,
+					...federationCrypto(),
 				});
 				if (!ecResult.ok) {
 					throw new Error(`Failed to fetch issuer EC: ${ecResult.error.description}`);
 				}
 
-				const decodedEc = decodeEntityStatement(ecResult.value);
+				const decodedEc = await verifyConfiguration(ecResult.value, validated.value);
 				if (!decodedEc.ok) {
 					throw new Error(`Failed to decode issuer EC: ${decodedEc.error.description}`);
 				}
@@ -66,7 +73,7 @@ export function useTrustMarkFetch(): UseTrustMarkFetchResult {
 				url.searchParams.set("trust_mark_type", trustMarkType);
 				url.searchParams.set("sub", sub);
 
-				const response = await fetch(url.toString(), {
+				const response = await httpClient(url.toString(), {
 					signal: controller.signal,
 				});
 
@@ -90,7 +97,7 @@ export function useTrustMarkFetch(): UseTrustMarkFetchResult {
 					if (!controller.signal.aborted) setLoading(false);
 				});
 		},
-		[settings],
+		[settings, startLookup],
 	);
 
 	return { jwt, loading, error, fetchTrustMark };

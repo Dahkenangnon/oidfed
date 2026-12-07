@@ -1,3 +1,5 @@
+![@oidfed/core](https://raw.githubusercontent.com/Dahkenangnon/oidfed/main/apps/shared/assets/banners/core.png)
+
 # @oidfed/core
 
 <p align="center">
@@ -7,10 +9,6 @@
   <a href="https://packagephobia.com/result?p=@oidfed/core"><img alt="install size" src="https://packagephobia.com/badge?p=@oidfed/core" /></a>
   <a href="https://github.com/Dahkenangnon/oidfed/blob/main/scripts/coverage-check.sh"><img alt="coverage" src="https://img.shields.io/badge/coverage-%E2%89%A590%25-brightgreen" /></a>
 </p>
-
-<div align="center">
-  <img src="https://raw.githubusercontent.com/Dahkenangnon/oidfed/main/apps/shared/assets/core.png" alt="@oidfed/core banner" width="600" />
-</div>
 
 <p align="center">
   <b>@oidfed/core</b> &nbsp;•&nbsp;

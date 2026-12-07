@@ -1,10 +1,10 @@
 /** Browse an authority’s subordinates and inspect their metadata and expiry. */
 
+import type { TrustAnchorSet } from "@oidfed/core";
 import { Badge, Button, Input, Skeleton } from "@oidfed/ui";
 import { AlertTriangle, Clock, HeartPulse, List, RefreshCw, Search, Square, X } from "lucide-react";
 import { useCallback, useState } from "react";
 import { useSearchParams } from "react-router";
-import { usePageTitle } from "@/hooks/use-page-title";
 import { NoTrustAnchorsWarning } from "../../components/shared/trust-anchor-warning";
 import { useTrustAnchorSet } from "../../hooks/use-trust-anchor-set";
 import { BatchHealthPanel } from "../health/components/batch-health-panel";
@@ -12,25 +12,25 @@ import { useBatchHealth } from "../health/hooks/use-batch-health";
 import { BatchExpiryPanel } from "./components/batch-expiry-panel";
 import { SubordinateFiltersPanel } from "./components/subordinate-filters";
 import { SubordinateList } from "./components/subordinate-list";
+import { DirectoryCapture } from "./directory-capture";
 import { useBatchExpiry } from "./hooks/use-batch-expiry";
 import { useSubordinateEnrichment } from "./hooks/use-subordinate-enrichment";
 import type { SubordinateFilters } from "./hooks/use-subordinate-list";
 import { useSubordinateList } from "./hooks/use-subordinate-list";
 
 export function SubordinateListingPage() {
-	usePageTitle("Subordinates — OidFed Explorer");
 	const [searchParams, setSearchParams] = useSearchParams();
 	const initialEntity = searchParams.get("entity") ?? "";
 	const [authorityId, setAuthorityId] = useState(initialEntity);
 	const [submittedId, setSubmittedId] = useState<string | undefined>(initialEntity || undefined);
 	const [filters, setFilters] = useState<SubordinateFilters>({});
 
-	const { entityIds, listEndpoint, loading, error, refetch } = useSubordinateList(
+	const { observation, entityIds, listEndpoint, loading, error, refetch } = useSubordinateList(
 		submittedId,
 		filters,
 	);
 
-	const { enrichment, loading: enrichmentLoading } = useSubordinateEnrichment(entityIds);
+	const { failures, enrichment, loading: enrichmentLoading } = useSubordinateEnrichment(entityIds);
 
 	const {
 		trustAnchorSet,
@@ -40,16 +40,17 @@ export function SubordinateListingPage() {
 		loading: loadingAnchors,
 	} = useTrustAnchorSet();
 
-	const batchHealth = useBatchHealth();
-	const batchExpiry = useBatchExpiry();
-
 	const handleSubmit = useCallback(
 		(e: React.FormEvent) => {
 			e.preventDefault();
 			const trimmed = authorityId.trim();
 			if (trimmed) {
 				setSubmittedId(trimmed);
-				setSearchParams({ entity: trimmed });
+				setSearchParams((previous) => {
+					const next = new URLSearchParams(previous);
+					next.set("entity", trimmed);
+					return next;
+				});
 			}
 		},
 		[authorityId, setSearchParams],
@@ -63,14 +64,6 @@ export function SubordinateListingPage() {
 
 	return (
 		<div className="space-y-6">
-			<div className="space-y-1">
-				<div className="h-1 w-8 rounded-full bg-brand-500" />
-				<h1 className="text-2xl font-semibold tracking-tight">Subordinate Listing</h1>
-				<p className="text-sm text-muted-foreground">
-					Browse subordinates of any authority via the federation list endpoint
-				</p>
-			</div>
-
 			<form onSubmit={handleSubmit} className="flex flex-wrap gap-2">
 				<div className="relative flex-1">
 					<Input
@@ -142,49 +135,15 @@ export function SubordinateListingPage() {
 				</div>
 			)}
 
+			{listEndpoint && !loading && !error && !hasEntities && (
+				<p>No immediate subordinates match these filters.</p>
+			)}
 			{listEndpoint && !loading && (
 				<div className="flex items-center gap-2">
 					<span className="text-xs text-muted-foreground">List endpoint:</span>
 					<Badge variant="outline" className="font-mono text-xs">
 						{listEndpoint}
 					</Badge>
-				</div>
-			)}
-
-			{hasEntities && (
-				<div className="flex flex-wrap gap-2">
-					<Button
-						variant="outline"
-						size="sm"
-						onClick={() => batchHealth.start(entityIds)}
-						disabled={batchHealth.running}
-					>
-						<HeartPulse className="mr-1.5 size-3.5" />
-						Health Check
-					</Button>
-					{batchHealth.running && (
-						<Button variant="outline" size="sm" onClick={batchHealth.cancel}>
-							<Square className="mr-1.5 size-3.5" />
-							Stop
-						</Button>
-					)}
-					<Button
-						variant="outline"
-						size="sm"
-						onClick={() => {
-							if (trustAnchorSet) batchExpiry.start(entityIds, trustAnchorSet);
-						}}
-						disabled={batchExpiry.running || !trustAnchorSet}
-					>
-						<Clock className="mr-1.5 size-3.5" />
-						Expiry Scan
-					</Button>
-					{batchExpiry.running && (
-						<Button variant="outline" size="sm" onClick={batchExpiry.cancel}>
-							<Square className="mr-1.5 size-3.5" />
-							Stop
-						</Button>
-					)}
 				</div>
 			)}
 
@@ -195,6 +154,86 @@ export function SubordinateListingPage() {
 				/>
 			)}
 
+			{hasEntities && (
+				<ListingScans
+					key={JSON.stringify([
+						submittedId,
+						filters.entity_type,
+						filters.trust_marked,
+						filters.trust_mark_type,
+						filters.intermediate,
+						[...entityIds].sort(),
+					])}
+					entityIds={entityIds}
+					trustAnchorSet={trustAnchorSet}
+				/>
+			)}
+			{failures.map((message) => (
+				<p className="text-sm" key={message}>
+					{message}
+				</p>
+			))}
+			{!loading && (
+				<>
+					{observation && <DirectoryCapture {...observation} />}
+					<SubordinateList
+						authority={submittedId}
+						entityIds={entityIds}
+						enrichment={enrichment}
+						enrichmentLoading={enrichmentLoading}
+					/>
+				</>
+			)}
+		</div>
+	);
+}
+
+/** Own batch results and retries for the currently displayed listing. */
+function ListingScans({
+	entityIds,
+	trustAnchorSet,
+}: {
+	entityIds: readonly string[];
+	trustAnchorSet: TrustAnchorSet | null;
+}) {
+	const batchHealth = useBatchHealth();
+	const batchExpiry = useBatchExpiry();
+	return (
+		<>
+			<div className="flex flex-wrap gap-2">
+				<Button
+					variant="outline"
+					size="sm"
+					onClick={() => batchHealth.start(entityIds)}
+					disabled={batchHealth.running}
+				>
+					<HeartPulse className="mr-1.5 size-3.5" />
+					Health Check
+				</Button>
+				{batchHealth.running && (
+					<Button variant="outline" size="sm" onClick={batchHealth.cancel}>
+						<Square className="mr-1.5 size-3.5" />
+						Stop
+					</Button>
+				)}
+				<Button
+					variant="outline"
+					size="sm"
+					onClick={() => {
+						if (trustAnchorSet) batchExpiry.start(entityIds, trustAnchorSet);
+					}}
+					disabled={batchExpiry.running || !trustAnchorSet}
+				>
+					<Clock className="mr-1.5 size-3.5" />
+					Expiry Scan
+				</Button>
+				{batchExpiry.running && (
+					<Button variant="outline" size="sm" onClick={batchExpiry.cancel}>
+						<Square className="mr-1.5 size-3.5" />
+						Stop
+					</Button>
+				)}
+			</div>
 			{(batchHealth.running || batchHealth.results.size > 0) && (
 				<BatchHealthPanel
 					results={batchHealth.results}
@@ -203,6 +242,11 @@ export function SubordinateListingPage() {
 				/>
 			)}
 
+			{batchExpiry.failures.map((message) => (
+				<p className="text-sm" key={message}>
+					{message}
+				</p>
+			))}
 			{(batchExpiry.running || batchExpiry.entries.length > 0) && (
 				<BatchExpiryPanel
 					entries={batchExpiry.entries}
@@ -210,14 +254,6 @@ export function SubordinateListingPage() {
 					running={batchExpiry.running}
 				/>
 			)}
-
-			{!loading && (
-				<SubordinateList
-					entityIds={entityIds}
-					enrichment={enrichment}
-					enrichmentLoading={enrichmentLoading}
-				/>
-			)}
-		</div>
+		</>
 	);
 }

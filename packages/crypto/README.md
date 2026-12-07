@@ -1,3 +1,5 @@
+![@oidfed/crypto](https://raw.githubusercontent.com/Dahkenangnon/oidfed/main/apps/shared/assets/banners/crypto.png)
+
 # @oidfed/crypto
 
 Use `@oidfed/crypto` to sign and verify compact JWS and manage the keys those operations use. Choose Web Crypto, the optional JOSE adapter, or your own implementation. Your application controls where private keys are kept and how signing runs.

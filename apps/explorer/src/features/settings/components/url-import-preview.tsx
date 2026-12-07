@@ -23,8 +23,8 @@ import {
 interface UrlImportPreviewProps {
 	readonly importUrl: string;
 	readonly currentSettings: Settings;
-	readonly onApplyMerge: (next: Settings) => void;
-	readonly onApplyReplace: (next: Settings) => void;
+	readonly onApplyMerge: (next: Settings) => Promise<boolean> | boolean;
+	readonly onApplyReplace: (next: Settings) => Promise<boolean> | boolean;
 	readonly onDismiss: () => void;
 }
 
@@ -108,19 +108,19 @@ export function UrlImportPreview({
 									fetched={state.fetched}
 									current={currentSettings}
 									confirmReplace={confirmReplace}
-									onMerge={() => {
+									onMerge={async () => {
 										const next = mergeSettings(currentSettings, state.fetched.settings);
 										const { toAdd } = diffAnchors(
 											currentSettings.trustAnchors,
 											state.fetched.settings.trustAnchors,
 										);
-										onApplyMerge(next);
+										if ((await onApplyMerge(next)) === false) return;
 										setState({ status: "applied", mode: "merge", added: toAdd.length });
 									}}
 									onAskReplace={() => setConfirmReplace(true)}
 									onCancelReplace={() => setConfirmReplace(false)}
-									onConfirmReplace={() => {
-										onApplyReplace(state.fetched.settings);
+									onConfirmReplace={async () => {
+										if ((await onApplyReplace(state.fetched.settings)) === false) return;
 										setState({
 											status: "applied",
 											mode: "replace",
@@ -208,7 +208,16 @@ function PreviewBody({
 		fetched.settings.trustAnchors,
 	);
 	const scalarDiff = computeScalarDiff(current, fetched.settings);
-	const nothingNew = toAdd.length === 0 && scalarDiff.length === 0;
+	const additions = fetched.settings.trustAnchors.some(
+		(a) =>
+			a.jwks !== undefined &&
+			current.trustAnchors.some((b) => b.entityId === a.entityId && b.jwks === undefined),
+	);
+	const nothingNew =
+		!additions &&
+		!fetched.settings.trustAnchors.some((a) => a.jwks !== undefined) &&
+		toAdd.length === 0 &&
+		scalarDiff.length === 0;
 
 	return (
 		<div className="space-y-4">
@@ -231,9 +240,9 @@ function PreviewBody({
 						{alreadyPresent.map((a) => (
 							<li key={a.entityId} className="flex items-start gap-2 text-muted-foreground">
 								<span className="mt-0.5 inline-block rounded-sm bg-muted px-1 text-[10px] font-semibold tracking-wide">
-									SKIP
+									EXISTING
 								</span>
-								<span className="break-all line-through opacity-60">{a.entityId}</span>
+								<span className="break-all ">{a.entityId}</span>
 							</li>
 						))}
 					</ul>
@@ -290,7 +299,7 @@ function PreviewBody({
 				<div className="flex flex-wrap items-center gap-2">
 					<Button
 						onClick={onMerge}
-						disabled={toAdd.length === 0}
+						disabled={toAdd.length === 0 && !additions}
 						className="bg-brand-500 hover:bg-brand-600"
 					>
 						{toAdd.length === 0

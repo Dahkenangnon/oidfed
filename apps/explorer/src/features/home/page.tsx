@@ -42,17 +42,14 @@ export function HomePage() {
 
 					{/* Body */}
 					<p className="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-muted-foreground text-balance">
-						Resolve trust chains, inspect entity configurations, verify trust marks, and browse
-						federation topology — live, in your browser.
+						Inspect Entity Configurations, browse federation participants, verify Trust Marks, and
+						validate trust chains against your chosen Trust Anchor.
 					</p>
 
 					{/* How to start */}
 					<p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-muted-foreground/80">
-						Paste an Entity ID into the{" "}
-						<code className="rounded-sm bg-muted px-1.5 py-0.5 font-mono text-[13px] tracking-tight text-foreground">
-							Entity Inspector
-						</code>{" "}
-						to begin, or pick a tool from the sidebar.
+						Start with a public HTTPS Entity ID. Lookups use the server-side relay by default.
+						Choose Browser only in the top bar to test direct access from your browser.
 					</p>
 
 					{/* CTAs */}

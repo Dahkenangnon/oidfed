@@ -53,8 +53,8 @@ function getSidebarDefault(): boolean {
 
 function SidebarLayout() {
 	const location = useLocation();
-	const { state, toggleSidebar } = useSidebar();
-	const isCollapsed = state === "collapsed";
+	const { state, isMobile, toggleSidebar } = useSidebar();
+	const isCollapsed = !isMobile && state === "collapsed";
 	const currentSlug = location.pathname.split("/").pop();
 
 	return (
@@ -65,7 +65,7 @@ function SidebarLayout() {
 						<SidebarMenuItem>
 							<div className="flex items-center gap-1">
 								<SidebarMenuButton size="lg" render={<Link to="/" />} className="flex-1">
-									<OidfedLogo label="OidFed Learn" markClassName="size-8" />
+									<OidfedLogo app="Learn" compact={isCollapsed} />
 								</SidebarMenuButton>
 								{!isCollapsed && (
 									<Tooltip>

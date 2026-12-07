@@ -144,11 +144,11 @@ export function PolicySimulatorPage() {
 			)}
 
 			{mergeResult?.ok === true && applyResult?.ok === true && (
-				<Tabs defaultValue="merged">
+				<Tabs defaultValue="diff">
 					<TabsList>
+						<TabsTrigger value="diff">Changes</TabsTrigger>
 						<TabsTrigger value="merged">Merged Policy</TabsTrigger>
 						<TabsTrigger value="resolved">Resolved Metadata</TabsTrigger>
-						<TabsTrigger value="diff">Diff</TabsTrigger>
 					</TabsList>
 
 					<TabsContent value="merged" className="mt-4">

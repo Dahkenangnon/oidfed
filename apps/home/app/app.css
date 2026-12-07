@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "../../shared/ui/src/brand.css";
 @source "../../shared/ui/src";
 @import "@fontsource-variable/inter";
 @custom-variant dark (&:is(.dark *));
@@ -269,16 +270,7 @@
 
 	.site-footer-wordmark {
 		display: inline-block;
-		color: #edd5ff;
-		font-family: var(--font-heading);
-		font-size: clamp(4.25rem, 21vw, 17rem);
-		font-weight: 760;
-		line-height: 0.9;
-		letter-spacing: -0.04em;
-	}
-
-	.site-footer-wordmark:hover {
-		color: #fff4f0;
+		width: min(64vw, 40rem);
 	}
 
 	.shiki {

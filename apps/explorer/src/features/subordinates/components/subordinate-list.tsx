@@ -5,10 +5,12 @@ import { useEffect, useState } from "react";
 import { CopyButton } from "@/components/shared/copy-button";
 import { EntityLink } from "@/components/shared/entity-link";
 import type { EnrichedEntity } from "../hooks/use-subordinate-enrichment";
+import { Relationship } from "../relationship";
 
 const PAGE_SIZE = 20;
 
 interface SubordinateListProps {
+	readonly authority?: string | undefined;
 	readonly entityIds: readonly string[];
 	readonly enrichment?: ReadonlyMap<string, EnrichedEntity> | undefined;
 	readonly enrichmentLoading?: boolean | undefined;
@@ -16,6 +18,7 @@ interface SubordinateListProps {
 
 export function SubordinateList({
 	entityIds,
+	authority,
 	enrichment,
 	enrichmentLoading,
 }: SubordinateListProps) {
@@ -46,45 +49,49 @@ export function SubordinateList({
 				)}
 			</div>
 
-			<div className="rounded-lg border divide-y">
-				{pageIds.map((id) => {
-					const info = enrichment?.get(id);
-					const isLoading = enrichmentLoading && !info;
-
-					return (
-						<div
-							key={id}
-							className="flex items-center justify-between gap-3 px-4 py-2.5 hover:bg-muted/30"
-						>
-							<div className="flex flex-col gap-0.5 min-w-0 flex-1">
-								<div className="flex items-center gap-2">
-									<EntityLink entityId={id} />
-									{info?.organizationName && (
-										<span className="text-xs text-muted-foreground truncate">
-											{info.organizationName}
-										</span>
-									)}
-									{isLoading && <Skeleton className="h-3.5 w-24" />}
-								</div>
-								{info && (
-									<div className="flex items-center gap-1.5">
-										{info.entityTypes.map((type) => (
-											<Badge key={type} variant="outline" className="text-[10px] px-1.5 py-0">
-												{type}
-											</Badge>
-										))}
-										{info.trustMarkCount > 0 && (
-											<Badge variant="secondary" className="text-[10px] px-1.5 py-0">
-												{info.trustMarkCount} TM
-											</Badge>
+			<div className="overflow-x-auto rounded-lg border">
+				<table className="w-full text-left text-sm">
+					<thead className="bg-muted/60">
+						<tr>
+							<th scope="col" className="px-3 py-2">
+								Entity ID
+							</th>
+							<th scope="col" className="px-3 py-2">
+								Published entity types
+							</th>
+							<th scope="col" className="px-3 py-2">
+								Published Trust Marks
+							</th>
+						</tr>
+					</thead>
+					<tbody>
+						{pageIds.map((id) => {
+							const info = enrichment?.get(id);
+							return (
+								<tr key={id} className="border-t align-top">
+									<td className="break-all px-3 py-2">
+										<EntityLink entityId={id} />
+										<CopyButton value={id} />
+										<Relationship subject={id} authority={authority} />
+										{info?.organizationName && (
+											<p className="text-xs text-muted-foreground">{info.organizationName}</p>
 										)}
-									</div>
-								)}
-							</div>
-							<CopyButton value={id} />
-						</div>
-					);
-				})}
+									</td>
+									<td className="px-3 py-2">
+										{info ? (
+											info.entityTypes.join(", ") || "None"
+										) : enrichmentLoading ? (
+											<Skeleton className="h-4 w-16" />
+										) : (
+											"Unavailable"
+										)}
+									</td>
+									<td className="px-3 py-2">{info?.trustMarkCount ?? "—"}</td>
+								</tr>
+							);
+						})}
+					</tbody>
+				</table>
 			</div>
 
 			{totalPages > 1 && (

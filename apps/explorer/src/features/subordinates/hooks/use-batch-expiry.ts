@@ -1,15 +1,17 @@
 /** Check expiration for a batch of listed subordinates. */
 
 import { resolveTrustChains, type TrustAnchorSet, validateEntityId } from "@oidfed/core";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ExpiryEntry, ScanProgress } from "@/features/expiry/hooks/use-expiry-scan";
 import { getExpiryStatus } from "@/features/expiry/hooks/use-expiry-scan";
+import { usePublicLookup } from "@/hooks/use-public-lookup";
 import { useSettings } from "@/hooks/use-settings";
-import { engine } from "../../../lib/crypto.js";
+import { federationCrypto } from "../../../lib/crypto.js";
 
 export { getExpiryStatus };
 
 interface UseBatchExpiryResult {
+	readonly failures: readonly string[];
 	readonly entries: readonly ExpiryEntry[];
 	readonly progress: ScanProgress | null;
 	readonly running: boolean;
@@ -21,25 +23,37 @@ const CONCURRENCY = 4;
 
 export function useBatchExpiry(): UseBatchExpiryResult {
 	const [settings] = useSettings();
+	const startLookup = usePublicLookup();
+	const [failures, setFailures] = useState<string[]>([]);
 	const [entries, setEntries] = useState<readonly ExpiryEntry[]>([]);
 	const [progress, setProgress] = useState<ScanProgress | null>(null);
 	const [running, setRunning] = useState(false);
-	const [controller, setController] = useState<AbortController | null>(null);
+	const active = useRef<AbortController | null>(null);
+	useEffect(() => () => active.current?.abort(), []);
 
 	const cancel = useCallback(() => {
-		controller?.abort();
-	}, [controller]);
+		active.current?.abort();
+		setRunning(false);
+	}, []);
 
 	const start = useCallback(
 		(entityIds: readonly string[], trustAnchorSet: TrustAnchorSet) => {
 			const ctrl = new AbortController();
-			setController(ctrl);
+			active.current?.abort();
+			active.current = ctrl;
+			const httpClient = startLookup(
+				entityIds.join(", "),
+				() => start(entityIds, trustAnchorSet),
+				undefined,
+				ctrl.signal,
+			);
 			setRunning(true);
 			setEntries([]);
+			setFailures([]);
 			setProgress({ total: entityIds.length, done: 0 });
 
 			const { httpTimeoutMs, maxChainDepth } = settings;
-			const nowSeconds = Math.floor(Date.now() / 1000);
+
 			const results: ExpiryEntry[] = [];
 			let done = 0;
 
@@ -47,15 +61,24 @@ export function useBatchExpiry(): UseBatchExpiryResult {
 				if (ctrl.signal.aborted) return;
 				try {
 					const v = validateEntityId(entityId);
-					if (!v.ok) return;
+					if (!v.ok) throw new Error(v.error.description);
 					const chainResult = await resolveTrustChains(v.value, trustAnchorSet, {
 						httpTimeoutMs,
+						httpClient,
 						maxChainDepth,
 						signal: ctrl.signal,
-						engine: engine,
+						...federationCrypto(),
 					});
+					if (!chainResult.chains.length)
+						throw new Error(
+							chainResult.errors[0]?.description ?? "No chain to a configured anchor",
+						);
+					if (ctrl.signal.aborted) return;
+					if (chainResult.incomplete)
+						setFailures((items) => [...items, `${entityId}: discovery incomplete`]);
+					const nowSeconds = Math.floor(Date.now() / 1000);
 					for (const chain of chainResult.chains) {
-						const daysRemaining = Math.floor((chain.expiresAt - nowSeconds) / 86400);
+						const daysRemaining = Math.ceil((chain.expiresAt - nowSeconds) / 86400);
 						results.push({
 							entityId,
 							trustAnchorId: chain.trustAnchorId,
@@ -64,11 +87,15 @@ export function useBatchExpiry(): UseBatchExpiryResult {
 							expired: chain.expiresAt <= nowSeconds,
 						});
 					}
-				} catch {
-					// skip individual failures
+				} catch (error) {
+					if (!ctrl.signal.aborted)
+						setFailures((previous) => [
+							...previous,
+							`${entityId}: ${error instanceof Error ? error.message : "Lookup failed"}`,
+						]);
 				} finally {
 					done++;
-					setProgress({ total: entityIds.length, done });
+					if (!ctrl.signal.aborted) setProgress({ total: entityIds.length, done });
 				}
 			}
 
@@ -87,8 +114,8 @@ export function useBatchExpiry(): UseBatchExpiryResult {
 				if (!ctrl.signal.aborted) setRunning(false);
 			});
 		},
-		[settings],
+		[settings, startLookup],
 	);
 
-	return { entries, progress, running, start, cancel };
+	return { failures, entries, progress, running, start, cancel };
 }

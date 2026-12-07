@@ -21,7 +21,7 @@
  */
 
 import type { Settings } from "@/lib/settings";
-import { SettingsSchema } from "@/lib/settings";
+import { parseImportedSettings } from "./anchor-pins";
 
 export interface FetchedSettings {
 	readonly settings: Settings;
@@ -106,7 +106,7 @@ export async function fetchSettings(
 					kind: "network",
 					message:
 						`Network error fetching settings — likely CORS. The host must serve ` +
-						`Access-Control-Allow-Origin: * (or include explore.oidfed.com). (${msg})`,
+						`Access-Control-Allow-Origin: * (or allow ${window.location.origin}). (${msg})`,
 				},
 			};
 		}
@@ -133,20 +133,20 @@ export async function fetchSettings(
 			};
 		}
 
-		const parsed = SettingsSchema.safeParse(raw);
-		if (!parsed.success) {
+		try {
+			return {
+				ok: true,
+				value: { settings: parseImportedSettings(raw), source: validated.value.toString() },
+			};
+		} catch {
 			return {
 				ok: false,
 				error: {
 					kind: "schema",
-					message: `Document does not match the settings schema: ${parsed.error.issues
-						.map((i) => `${i.path.join(".") || "<root>"}: ${i.message}`)
-						.join("; ")}`,
+					message: "Document does not match the settings schema or contains invalid anchor keys.",
 				},
 			};
 		}
-
-		return { ok: true, value: { settings: parsed.data, source: validated.value.toString() } };
 	} finally {
 		clearTimeout(timer);
 		if (options.signal) options.signal.removeEventListener("abort", onAbort);
@@ -174,7 +174,7 @@ export function diffAnchors(
 		if (existing.has(anchor.entityId)) {
 			alreadyPresent.push({ entityId: anchor.entityId });
 		} else {
-			toAdd.push({ entityId: anchor.entityId });
+			toAdd.push(anchor);
 		}
 	}
 	return { toAdd, alreadyPresent };
@@ -191,6 +191,15 @@ export function mergeSettings(current: Settings, incoming: Settings): Settings {
 	const { toAdd } = diffAnchors(current.trustAnchors, incoming.trustAnchors);
 	return {
 		...current,
-		trustAnchors: [...current.trustAnchors, ...toAdd],
+		trustAnchors: [
+			...current.trustAnchors.map((anchor) =>
+				anchor.jwks === undefined
+					? (incoming.trustAnchors.find(
+							(a) => a.entityId === anchor.entityId && a.jwks !== undefined,
+						) ?? anchor)
+					: anchor,
+			),
+			...toAdd,
+		],
 	};
 }

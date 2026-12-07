@@ -269,7 +269,7 @@ export const organizationJsonLd: Record<string, unknown> = {
 	"@id": "https://oidfed.com/#organization",
 	name: "@oidfed",
 	url: "https://oidfed.com",
-	logo: "https://oidfed.com/favicon.svg",
+	logo: "https://oidfed.com/icon-512.png",
 	sameAs: [
 		"https://github.com/Dahkenangnon/oidfed",
 		"https://www.npmjs.com/org/oidfed",

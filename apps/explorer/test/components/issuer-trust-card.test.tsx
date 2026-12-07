@@ -17,9 +17,11 @@ describe("IssuerTrustCard", () => {
 			</MemoryRouter>,
 		);
 
-		expect(screen.getByText("Issuer chain discovery")).toBeTruthy();
-		expect(screen.getByText("Chain found")).toBeTruthy();
-		expect(screen.getByRole("button", { name: "https://ta.example" })).toBeTruthy();
+		expect(screen.getByText("Issuer authorization")).toBeTruthy();
+		expect(screen.getByText("Authorization verified")).toBeTruthy();
+		expect(screen.getByRole("link", { name: "https://ta.example" }).getAttribute("href")).toBe(
+			"/entity?entity=https%3A%2F%2Fta.example",
+		);
 	});
 
 	it("reports an unavailable chain and shows its diagnostic", () => {
@@ -31,7 +33,7 @@ describe("IssuerTrustCard", () => {
 			/>,
 		);
 
-		expect(screen.getByText("Chain unavailable")).toBeTruthy();
+		expect(screen.getByText("Authorization unconfirmed")).toBeTruthy();
 		expect(screen.getByText("Unable to fetch the issuer")).toBeTruthy();
 	});
 

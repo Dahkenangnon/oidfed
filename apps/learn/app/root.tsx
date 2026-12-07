@@ -1,3 +1,4 @@
+import { OidfedProgress } from "@oidfed/ui";
 import {
 	isRouteErrorResponse,
 	Links,
@@ -5,6 +6,7 @@ import {
 	Outlet,
 	Scripts,
 	ScrollRestoration,
+	useNavigation,
 } from "react-router";
 
 import type { Route } from "./+types/root";
@@ -12,8 +14,8 @@ import "./app.css";
 
 export const links: Route.LinksFunction = () => [
 	{ rel: "author", href: "https://github.com/Dahkenangnon" },
-	{ rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
-	{ rel: "apple-touch-icon", href: "/icon-512.png" },
+	{ rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+	{ rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
 	{ rel: "manifest", href: "/site.webmanifest" },
 ];
 
@@ -37,7 +39,17 @@ export function Layout({ children }: { children: React.ReactNode }) {
 }
 
 export default function App() {
-	return <Outlet />;
+	const navigation = useNavigation();
+	return (
+		<>
+			<Outlet />
+			{navigation.state === "loading" && (
+				<OidfedProgress className="pointer-events-none fixed right-4 bottom-4 z-50 rounded-md border bg-background px-3 py-1 shadow-sm">
+					Loading page…
+				</OidfedProgress>
+			)}
+		</>
+	);
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {

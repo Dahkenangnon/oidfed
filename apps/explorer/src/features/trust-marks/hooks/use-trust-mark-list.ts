@@ -1,9 +1,11 @@
 /** Query a Trust Mark issuer for marked entities. */
 
-import { decodeEntityStatement, fetchEntityConfiguration, validateEntityId } from "@oidfed/core";
+import { fetchEntityConfiguration, validateEntityId } from "@oidfed/core";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { usePublicLookup } from "@/hooks/use-public-lookup";
 import { useSettings } from "@/hooks/use-settings";
-import { engine } from "../../../lib/crypto.js";
+import { verifyConfiguration } from "@/lib/entity-configuration";
+import { federationCrypto } from "../../../lib/crypto.js";
 
 interface UseTrustMarkListResult {
 	readonly items: string[] | null;
@@ -18,6 +20,7 @@ interface UseTrustMarkListResult {
 
 export function useTrustMarkList(): UseTrustMarkListResult {
 	const [settings] = useSettings();
+	const startLookup = usePublicLookup();
 	const [items, setItems] = useState<string[] | null>(null);
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
@@ -37,6 +40,9 @@ export function useTrustMarkList(): UseTrustMarkListResult {
 
 			const { httpTimeoutMs } = settings;
 
+			const httpClient = startLookup(issuerEntityId, () =>
+				fetchList(issuerEntityId, trustMarkType, sub),
+			);
 			async function execute() {
 				const validated = validateEntityId(issuerEntityId);
 				if (!validated.ok) {
@@ -44,15 +50,16 @@ export function useTrustMarkList(): UseTrustMarkListResult {
 				}
 
 				const ecResult = await fetchEntityConfiguration(validated.value, {
+					httpClient,
 					httpTimeoutMs,
 					signal: controller.signal,
-					engine: engine,
+					...federationCrypto(),
 				});
 				if (!ecResult.ok) {
 					throw new Error(`Failed to fetch issuer EC: ${ecResult.error.description}`);
 				}
 
-				const decodedEc = decodeEntityStatement(ecResult.value);
+				const decodedEc = await verifyConfiguration(ecResult.value, validated.value);
 				if (!decodedEc.ok) {
 					throw new Error(`Failed to decode issuer EC: ${decodedEc.error.description}`);
 				}
@@ -70,7 +77,7 @@ export function useTrustMarkList(): UseTrustMarkListResult {
 				url.searchParams.set("trust_mark_type", trustMarkType);
 				if (sub) url.searchParams.set("sub", sub);
 
-				const response = await fetch(url.toString(), {
+				const response = await httpClient(url.toString(), {
 					signal: controller.signal,
 				});
 
@@ -101,7 +108,7 @@ export function useTrustMarkList(): UseTrustMarkListResult {
 					if (!controller.signal.aborted) setLoading(false);
 				});
 		},
-		[settings],
+		[settings, startLookup],
 	);
 
 	return { items, loading, error, fetchList };

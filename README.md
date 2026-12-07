@@ -1,3 +1,5 @@
+![OidFed](./apps/shared/assets/banners/root.png)
+
 # oidfed
 
 Build OpenID Federation trust infrastructure in JavaScript and TypeScript. Choose a federation host for each Entity Identifier. A Trust Anchor, an Intermediate Authority, or a Leaf takes on the entity's federation responsibilities and publishes its signed Entity Configuration.

@@ -2,8 +2,10 @@
 
 import type { HistoricalKeyEntry, JWKSet } from "@oidfed/core";
 import { verifyHistoricalKeysResponse } from "@oidfed/core";
-import { useCallback, useRef, useState } from "react";
-import { engine } from "../../../lib/crypto.js";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { usePublicLookup } from "@/hooks/use-public-lookup";
+import { advertisedReads } from "@/lib/public-operations";
+import { federationCrypto } from "../../../lib/crypto.js";
 
 interface UseHistoricalKeysResult {
 	readonly keys: readonly HistoricalKeyEntry[] | null;
@@ -17,6 +19,7 @@ export function useHistoricalKeys(
 	endpoint: string | undefined,
 	issuerJwks: { keys: readonly Record<string, unknown>[] } | undefined,
 	expectedIssuer: string,
+	verifiedMetadata?: Record<string, Record<string, unknown>> | undefined,
 ): UseHistoricalKeysResult {
 	const [keys, setKeys] = useState<readonly HistoricalKeyEntry[] | null>(null);
 	const [loading, setLoading] = useState(false);
@@ -24,6 +27,8 @@ export function useHistoricalKeys(
 	const [signatureValid, setSignatureValid] = useState<boolean | null>(null);
 	const abortRef = useRef<AbortController | null>(null);
 
+	const startLookup = usePublicLookup();
+	useEffect(() => () => abortRef.current?.abort(), []);
 	const fetchKeys = useCallback(() => {
 		if (!endpoint || !issuerJwks) return;
 
@@ -31,14 +36,33 @@ export function useHistoricalKeys(
 		const controller = new AbortController();
 		abortRef.current = controller;
 
+		if (!URL.canParse(endpoint)) {
+			setError("Invalid advertised key endpoint");
+			setKeys(null);
+			setSignatureValid(null);
+			setLoading(false);
+			return;
+		}
+		setKeys(null);
+		setSignatureValid(null);
 		setLoading(true);
 		setError(null);
 
-		globalThis
-			.fetch(endpoint, {
-				signal: controller.signal,
-				headers: { Accept: "application/jwk-set+jwt" },
-			})
+		const advertised = advertisedReads(expectedIssuer, verifiedMetadata).filter(
+			(e) => e.read.operation === "history" && e.url.href === endpoint,
+		);
+		const httpClient = startLookup(
+			expectedIssuer,
+			fetchKeys,
+			advertised.length
+				? advertised
+				: [{ url: new URL(endpoint), read: { entityId: expectedIssuer, operation: "history" } }],
+			controller.signal,
+		);
+		httpClient(endpoint, {
+			signal: controller.signal,
+			headers: { Accept: "application/jwk-set+jwt" },
+		})
 			.then(async (res) => {
 				if (!res.ok) throw new Error(`HTTP ${res.status}: ${res.statusText}`);
 				const jwt = await res.text();
@@ -47,7 +71,7 @@ export function useHistoricalKeys(
 					{
 						keys: issuerJwks.keys as JWKSet["keys"],
 					},
-					{ expectedIssuer, engine: engine },
+					{ expectedIssuer, ...federationCrypto() },
 				);
 				if (controller.signal.aborted) return;
 				if (result.ok) {
@@ -66,7 +90,7 @@ export function useHistoricalKeys(
 			.finally(() => {
 				if (!controller.signal.aborted) setLoading(false);
 			});
-	}, [endpoint, issuerJwks, expectedIssuer]);
+	}, [endpoint, issuerJwks, expectedIssuer, verifiedMetadata, startLookup]);
 
 	return { keys, loading, error, signatureValid, fetch: fetchKeys };
 }

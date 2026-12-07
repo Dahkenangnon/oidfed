@@ -2,6 +2,7 @@
 
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "../../shared/ui/src/brand.css";
 @source "../../shared/ui/src";
 @import "@fontsource-variable/inter";
 @custom-variant dark (&:is(.dark *));

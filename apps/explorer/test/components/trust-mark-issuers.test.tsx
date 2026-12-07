@@ -26,7 +26,7 @@ describe("TrustMarkIssuersPanel", () => {
 		expect(container.innerHTML).toBe("");
 	});
 
-	it("renders issuers table", () => {
+	it("groups authorized issuers under their Trust Mark type", () => {
 		render(
 			<TrustMarkIssuersPanel
 				trustMarkIssuers={{
@@ -34,12 +34,12 @@ describe("TrustMarkIssuersPanel", () => {
 				}}
 			/>,
 		);
-		expect(screen.getAllByText("Authorized Issuers").length).toBeGreaterThan(0);
+		expect(screen.getByText("Authorized issuers")).toBeDefined();
 		expect(screen.getByText("https://example.com/tm/certified")).toBeDefined();
 		expect(screen.getByText("https://ta.example.com")).toBeDefined();
 	});
 
-	it("renders owners table", () => {
+	it("displays the owner and key count for an owner-only type", () => {
 		render(
 			<TrustMarkIssuersPanel
 				trustMarkOwners={{
@@ -50,21 +50,22 @@ describe("TrustMarkIssuersPanel", () => {
 				}}
 			/>,
 		);
-		expect(screen.getByText("Trust Mark Owners")).toBeDefined();
+		expect(screen.getByText("Trust Mark owner")).toBeDefined();
 		expect(screen.getByText("https://owner.example.com")).toBeDefined();
-		expect(screen.getByText("2 keys")).toBeDefined();
+		expect(screen.getByText(/2 keys/)).toBeDefined();
 	});
 
-	it("renders both sections when both props provided", () => {
+	it("counts one type when it declares both an issuer and an owner", () => {
 		render(
 			<TrustMarkIssuersPanel
 				trustMarkIssuers={{ "type-a": ["https://issuer.test"] }}
 				trustMarkOwners={{
-					"type-b": { sub: "https://owner.test", jwks: { keys: [{ kty: "EC" }] } },
+					"type-a": { sub: "https://owner.test", jwks: { keys: [{ kty: "EC" }] } },
 				}}
 			/>,
 		);
-		expect(screen.getAllByText("Authorized Issuers").length).toBeGreaterThan(0);
-		expect(screen.getAllByText("Trust Mark Owners").length).toBeGreaterThan(0);
+		expect(screen.getByText("Authorized issuers")).toBeDefined();
+		expect(screen.getByText("Trust Mark owner")).toBeDefined();
+		expect(screen.getByText("· 1 type")).toBeDefined();
 	});
 });

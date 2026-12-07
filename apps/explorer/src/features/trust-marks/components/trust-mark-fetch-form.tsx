@@ -21,7 +21,8 @@ export function TrustMarkFetchForm({
 }: TrustMarkFetchFormProps) {
 	const [issuer, setIssuer] = useLocalStorage(
 		"oidfed-explorer-trust-mark-fetch-issuer",
-		initialIssuer ?? "",
+		"",
+		initialIssuer,
 	);
 	const [trustMarkType, setTrustMarkType] = useLocalStorage(
 		"oidfed-explorer-trust-mark-fetch-type",

@@ -1,18 +1,19 @@
 /** Coordinate concurrent health checks for multiple entities. */
 
-import {
-	decodeEntityStatement,
-	fetchEntityConfiguration,
-	MediaType,
-	validateEntityId,
-} from "@oidfed/core";
-import { useCallback, useState } from "react";
+import { validateEntityId } from "@oidfed/core";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { usePublicLookup } from "@/hooks/use-public-lookup";
 import { useSettings } from "@/hooks/use-settings";
 import { extractFederationEntity } from "@/lib/jwt";
-import { ENDPOINT_EXPECTED_TYPES, probeEndpoint } from "@/lib/probe-endpoint";
-import { engine } from "../../../lib/crypto.js";
+import {
+	ENDPOINT_EXPECTED_TYPES,
+	type EndpointResult,
+	inspectHealthConfiguration,
+	probeEndpoint,
+} from "@/lib/probe-endpoint";
 
 export interface BatchHealthResult {
+	readonly error?: string;
 	readonly ok: number;
 	readonly fail: number;
 	readonly total: number;
@@ -30,19 +31,24 @@ const CONCURRENCY = 4;
 
 export function useBatchHealth(): UseBatchHealthResult {
 	const [settings] = useSettings();
+	const startLookup = usePublicLookup();
 	const [results, setResults] = useState<ReadonlyMap<string, BatchHealthResult>>(new Map());
 	const [progress, setProgress] = useState({ done: 0, total: 0 });
 	const [running, setRunning] = useState(false);
-	const [controller, setController] = useState<AbortController | null>(null);
+	const active = useRef<AbortController | null>(null);
+	useEffect(() => () => active.current?.abort(), []);
 
 	const cancel = useCallback(() => {
-		controller?.abort();
-	}, [controller]);
+		active.current?.abort();
+		setRunning(false);
+	}, []);
 
 	const start = useCallback(
 		(entityIds: readonly string[]) => {
+			const httpClient = startLookup(entityIds.join(", "), () => start(entityIds));
 			const ctrl = new AbortController();
-			setController(ctrl);
+			active.current?.abort();
+			active.current = ctrl;
 			setRunning(true);
 			setResults(new Map());
 			setProgress({ done: 0, total: entityIds.length });
@@ -56,42 +62,21 @@ export function useBatchHealth(): UseBatchHealthResult {
 				try {
 					const v = validateEntityId(entityId);
 					if (!v.ok) {
-						map.set(entityId, { ok: 0, fail: 1, total: 1 });
+						map.set(entityId, { ok: 0, fail: 1, total: 1, error: v.error.description });
 						return;
 					}
 
-					const ecResult = await fetchEntityConfiguration(v.value, {
+					const { config, result: configurationResult } = await inspectHealthConfiguration(
+						v.value,
+						httpClient,
 						httpTimeoutMs,
-						signal: ctrl.signal,
-						engine: engine,
-					});
-					if (!ecResult.ok) {
-						map.set(entityId, { ok: 0, fail: 1, total: 1 });
-						return;
-					}
-
-					const decoded = decodeEntityStatement(ecResult.value);
-					if (!decoded.ok) {
-						map.set(entityId, { ok: 0, fail: 1, total: 1 });
-						return;
-					}
-
-					const payload = decoded.value.payload as Record<string, unknown>;
+						ctrl.signal,
+					);
+					const payload = config.payload as Record<string, unknown>;
 					const fedEntity = extractFederationEntity(payload);
 
 					// Probe well-known + declared endpoints
-					const wellKnownUrl = `${entityId}/.well-known/openid-federation`;
-					const probes = [
-						probeEndpoint(
-							".well-known",
-							wellKnownUrl,
-							MediaType.EntityStatement,
-							httpTimeoutMs,
-							"get-bare",
-							entityId,
-						),
-					];
-
+					const probes: Promise<EndpointResult>[] = [Promise.resolve(configurationResult)];
 					for (const ep of ENDPOINT_EXPECTED_TYPES) {
 						const url = fedEntity[ep.key] as string | undefined;
 						if (url) {
@@ -103,6 +88,11 @@ export function useBatchHealth(): UseBatchHealthResult {
 									httpTimeoutMs,
 									ep.strategy,
 									entityId,
+									httpClient,
+									ctrl.signal,
+									undefined,
+									fedEntity[`${ep.key}_auth_methods`],
+									config.payload.jwks,
 								),
 							);
 						}
@@ -112,14 +102,19 @@ export function useBatchHealth(): UseBatchHealthResult {
 					const okCount = probeResults.filter((r) => r.ok).length;
 					map.set(entityId, {
 						ok: okCount,
-						fail: probeResults.length - okCount,
+						fail: probeResults.filter((r) => r.outcome === "Failed").length,
 						total: probeResults.length,
 					});
-				} catch {
-					map.set(entityId, { ok: 0, fail: 1, total: 1 });
+				} catch (error) {
+					map.set(entityId, {
+						ok: 0,
+						fail: 1,
+						total: 1,
+						error: error instanceof Error ? error.message : "Lookup failed",
+					});
 				} finally {
 					done++;
-					setProgress({ done, total: entityIds.length });
+					if (!ctrl.signal.aborted) setProgress({ done, total: entityIds.length });
 				}
 			}
 
@@ -138,7 +133,7 @@ export function useBatchHealth(): UseBatchHealthResult {
 				if (!ctrl.signal.aborted) setRunning(false);
 			});
 		},
-		[settings],
+		[settings, startLookup],
 	);
 
 	return { results, progress, running, start, cancel };

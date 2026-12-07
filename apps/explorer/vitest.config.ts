@@ -17,9 +17,9 @@ export default defineProject({
 	},
 	resolve: {
 		alias: {
-			"@": resolve(__dirname, "src"),
-			"@oidfed/core": resolve(__dirname, "../../packages/core/src/index.ts"),
-			"@oidfed/ui": resolve(__dirname, "../shared/ui/src/index.ts"),
+			"@": resolve(import.meta.dirname, "src"),
+			"@oidfed/core": resolve(import.meta.dirname, "../../packages/core/src/index.ts"),
+			"@oidfed/ui": resolve(import.meta.dirname, "../shared/ui/src/index.ts"),
 		},
 	},
 });

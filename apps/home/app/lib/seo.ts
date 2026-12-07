@@ -88,7 +88,7 @@ export const organizationJsonLd: Record<string, unknown> = {
 	name: SITE_NAME,
 	alternateName: "@oidfed",
 	url: DOMAIN,
-	logo: `${DOMAIN}/favicon.svg`,
+	logo: `${DOMAIN}/icon-512.png`,
 	description: "Open-source libraries and learning resources for OpenID Federation.",
 	founder: {
 		"@type": "Person",

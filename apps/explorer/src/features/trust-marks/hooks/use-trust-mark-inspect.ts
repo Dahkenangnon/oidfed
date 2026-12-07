@@ -1,14 +1,10 @@
 /** Decode a Trust Mark and gather its verification details. */
 
 import {
-	decodeEntityStatement,
 	fetchEntityConfiguration,
-	isErr,
-	isOk,
 	type JWKSet,
 	JWKSetSchema,
-	resolveTrustChains,
-	type TrustAnchorSet,
+	JwtTyp,
 	type TrustMarkDelegationPayload,
 	TrustMarkDelegationPayloadSchema,
 	type TrustMarkPayload,
@@ -16,21 +12,28 @@ import {
 	type ValidatedTrustMark,
 	validateEntityId,
 	validateTrustMark,
+	validateTrustMarkWithIssuer,
 	verifyEntityStatement,
+	verifyTrustMarkDelegation,
 } from "@oidfed/core";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { usePublicLookup } from "@/hooks/use-public-lookup";
 import { useSettings } from "@/hooks/use-settings";
+import { anchoredIssuerEvidence } from "@/lib/anchored-mark";
+import { verifyConfiguration } from "@/lib/entity-configuration";
 import { decodeJwtPart } from "@/lib/jwt";
-import { engine } from "../../../lib/crypto.js";
+import { federationCrypto } from "../../../lib/crypto.js";
 
 export interface TrustMarkInspectResult {
 	readonly payload: TrustMarkPayload;
 	readonly validationResult: ValidatedTrustMark | null;
 	readonly validationError: string | null;
+	readonly signatureOnly: boolean;
 	readonly delegation: TrustMarkDelegationPayload | null;
 	readonly delegationVerified: boolean | null;
 	readonly delegationError: string | null;
 	readonly trustMarkOwner: { sub: string; fromTA: string } | null;
+	readonly authorizations: readonly { anchor: string; message: string }[];
 	readonly issuerTrusted: boolean | null;
 	readonly issuerChainError: string | null;
 	readonly trustedByTA: string | null;
@@ -45,12 +48,20 @@ interface UseTrustMarkInspectResult {
 
 export function useTrustMarkInspect(): UseTrustMarkInspectResult {
 	const [settings] = useSettings();
+	const startLookup = usePublicLookup();
 	const [result, setResult] = useState<TrustMarkInspectResult | null>(null);
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 
+	const active = useRef<AbortController | null>(null);
+	useEffect(() => () => active.current?.abort(), []);
+
 	const inspect = useCallback(
 		(jwt: string, expectedSubject: string) => {
+			active.current?.abort();
+			const controller = new AbortController();
+			active.current = controller;
+			const { signal } = controller;
 			setLoading(true);
 			setError(null);
 			setResult(null);
@@ -81,16 +92,22 @@ export function useTrustMarkInspect(): UseTrustMarkInspectResult {
 				if (!validated.ok)
 					throw new Error(`Invalid issuer entity ID: ${validated.error.description}`);
 
-				const controller = new AbortController();
+				const httpClient = startLookup(
+					validated.value,
+					() => inspect(jwt, expectedSubject),
+					undefined,
+					signal,
+				);
 				const ecResult = await fetchEntityConfiguration(validated.value, {
 					httpTimeoutMs,
-					signal: controller.signal,
-					engine: engine,
+					httpClient,
+					signal,
+					...federationCrypto(),
 				});
 				if (!ecResult.ok)
 					throw new Error(`Failed to fetch issuer EC: ${ecResult.error.description}`);
 
-				const decodedEc = decodeEntityStatement(ecResult.value);
+				const decodedEc = await verifyConfiguration(ecResult.value, validated.value);
 				if (!decodedEc.ok)
 					throw new Error(`Failed to decode issuer EC: ${decodedEc.error.description}`);
 
@@ -102,23 +119,11 @@ export function useTrustMarkInspect(): UseTrustMarkInspectResult {
 				}
 				const issuerJwks: JWKSet = jwksParsed.data;
 
-				// Validate trust mark — use { [type]: [] } so any issuer is accepted (signature-only check)
-				const trustMarkIssuers: Record<string, string[]> = {
-					[payload.trust_mark_type]: [],
-				};
-
-				const validationResult = await validateTrustMark(normalized, trustMarkIssuers, issuerJwks, {
-					expectedSubject,
-					engine: engine,
-				});
-
+				const options = { httpTimeoutMs, httpClient, signal, ...federationCrypto() };
 				let validatedMark: ValidatedTrustMark | null = null;
 				let validationError: string | null = null;
-				if (isOk(validationResult)) {
-					validatedMark = validationResult.value;
-				} else if (isErr(validationResult)) {
-					validationError = validationResult.error.description;
-				}
+				let signatureOnly = false;
+				let delegationError: string | null = null;
 
 				// Decode delegation if present
 				let delegation: TrustMarkDelegationPayload | null = null;
@@ -133,113 +138,92 @@ export function useTrustMarkInspect(): UseTrustMarkInspectResult {
 					}
 				}
 
-				// T4: Verify delegation against TA's trust_mark_owners
-				let delegationVerified: boolean | null = null;
-				let delegationError: string | null = null;
-				let trustMarkOwner: { sub: string; fromTA: string } | null = null;
-
-				if (delegation && settings.trustAnchors.length > 0) {
-					delegationVerified = false;
-					for (const ta of settings.trustAnchors) {
-						try {
-							const taEntityId = validateEntityId(ta.entityId);
-							if (!taEntityId.ok) continue;
-							const taResult = await fetchEntityConfiguration(taEntityId.value, {
-								httpTimeoutMs,
-								engine: engine,
-							});
-							if (!taResult.ok) continue;
-							const taDecoded = decodeEntityStatement(taResult.value);
-							if (!taDecoded.ok) continue;
-							const taPayload = taDecoded.value.payload as Record<string, unknown>;
-							const owners = taPayload.trust_mark_owners as
-								| Record<string, { sub: string; jwks: unknown }>
-								| undefined;
-							const owner = owners?.[payload.trust_mark_type];
-							if (!owner) continue;
-							if (delegation.iss !== owner.sub) continue;
-							if (delegation.sub !== payload.iss) {
-								delegationError = `Delegation sub '${delegation.sub}' does not match trust mark iss '${payload.iss}'`;
-								continue;
-							}
-
-							// Verify delegation JWT signature against owner's JWKS
-							const ownerJwksParsed = JWKSetSchema.safeParse(owner.jwks);
-							if (!ownerJwksParsed.success) {
-								delegationError = "Owner JWKS in TA is invalid";
-								continue;
-							}
-
-							const delegationVerifyResult = await verifyEntityStatement(
-								payload.delegation as string,
-								ownerJwksParsed.data,
-								{ engine: engine },
-							);
-							if (delegationVerifyResult.ok) {
-								delegationVerified = true;
-								trustMarkOwner = { sub: owner.sub, fromTA: ta.entityId };
-								delegationError = null;
-								break;
-							}
-							delegationError = `Delegation signature verification failed: ${delegationVerifyResult.error.description}`;
-						} catch {
-							// skip unreachable TAs
-						}
-					}
-					if (!delegationVerified && !delegationError) {
-						delegationError = "No matching trust_mark_owners entry found in configured TAs";
-					}
-				}
-
-				// T5: Issuer trust chain verification
-				let issuerTrusted: boolean | null = null;
-				let issuerChainError: string | null = null;
+				const authorizations: { anchor: string; message: string }[] = [];
 				let trustedByTA: string | null = null;
-
-				if (settings.trustAnchors.length > 0) {
+				let trustMarkOwner: { sub: string; fromTA: string } | null = null;
+				for (const anchor of settings.trustAnchors) {
+					signal.throwIfAborted();
 					try {
-						const trustAnchors = new Map() as unknown as TrustAnchorSet;
-						for (const ta of settings.trustAnchors) {
-							const taId = validateEntityId(ta.entityId);
-							if (!taId.ok) continue;
-
-							const taResult = await fetchEntityConfiguration(taId.value, {
-								httpTimeoutMs,
-								engine: engine,
-							});
-							if (!taResult.ok) continue;
-							const taDecoded = decodeEntityStatement(taResult.value);
-							if (!taDecoded.ok) continue;
-							const taJwksParsed = JWKSetSchema.safeParse(
-								(taDecoded.value.payload as Record<string, unknown>).jwks,
-							);
-							if (!taJwksParsed.success) continue;
-							(trustAnchors as unknown as Map<string, JWKSet>).set(ta.entityId, taJwksParsed.data);
-						}
-
-						const chainResult = await resolveTrustChains(validated.value, trustAnchors, {
-							httpTimeoutMs,
-							engine: engine,
+						const evidence = await anchoredIssuerEvidence(
+							payload.iss,
+							payload.trust_mark_type,
+							anchor,
+							options,
+						);
+						const expected = {
+							...options,
+							expectedSubject,
+							expectedTrustMarkType: payload.trust_mark_type,
+						};
+						const checked = evidence.ok
+							? await validateTrustMarkWithIssuer(normalized, evidence.value, expected)
+							: evidence;
+						const source = anchor.jwks === undefined ? "HTTPS-discovered" : "pinned";
+						authorizations.push({
+							anchor: anchor.entityId,
+							message: checked.ok
+								? `Authorized by the ${source} anchor`
+								: checked.error.description,
 						});
-						if (chainResult.chains.length > 0) {
-							issuerTrusted = true;
-							const firstChain = chainResult.chains[0];
-							if (firstChain) {
-								trustedByTA = firstChain.trustAnchorId as string;
+						if (checked.ok) {
+							trustedByTA ??= anchor.entityId;
+							validatedMark ??= checked.value;
+							if (checked.value.delegation)
+								trustMarkOwner ??= {
+									sub: checked.value.delegation.issuer,
+									fromTA: anchor.entityId,
+								};
+						} else if (payload.delegation && evidence.ok && !trustMarkOwner) {
+							const owner = evidence.value.trustMarkOwners[payload.trust_mark_type];
+							if (owner) {
+								const delegated = await verifyTrustMarkDelegation(payload.delegation, owner, {
+									...options,
+									expectedTrustMarkIssuer: payload.iss,
+									expectedTrustMarkType: payload.trust_mark_type,
+								});
+								if (!delegated.ok) delegationError = delegated.error.description;
 							}
-						} else {
-							issuerTrusted = false;
-							issuerChainError = "No valid trust chain found to any configured TA";
 						}
-					} catch (e) {
-						issuerTrusted = false;
-						issuerChainError = e instanceof Error ? e.message : "Trust chain resolution failed";
+					} catch (error) {
+						authorizations.push({
+							anchor: anchor.entityId,
+							message: error instanceof Error ? error.message : "Anchor unavailable",
+						});
 					}
 				}
-
+				const issuerTrusted = settings.trustAnchors.length ? trustedByTA !== null : null;
+				const issuerChainError = null;
+				if (!validatedMark) {
+					if (payload.delegation) {
+						// Without an anchored decision, report only what the issuer's keys establish.
+						const signature = await verifyEntityStatement(normalized, issuerJwks, {
+							...options,
+							artifact: "trust-mark",
+							expectedTyp: JwtTyp.TrustMark,
+						});
+						signatureOnly = signature.ok;
+						if (!signature.ok) validationError = signature.error.description;
+						else if (expectedSubject !== payload.sub)
+							validationError = "Trust Mark subject does not match the expected entity.";
+					} else {
+						const checked = await validateTrustMark(
+							normalized,
+							{ [payload.trust_mark_type]: [] },
+							issuerJwks,
+							{ ...options, expectedSubject },
+						);
+						if (checked.ok) validatedMark = checked.value;
+						else validationError = checked.error.description;
+					}
+				}
+				if (trustMarkOwner) delegationError = null;
+				const delegationVerified = trustMarkOwner ? true : delegationError ? false : null;
+				if (signal.aborted) return;
 				setResult({
+					authorizations,
 					payload,
 					validationResult: validatedMark,
+					signatureOnly,
 					validationError,
 					delegation,
 					delegationVerified,
@@ -253,13 +237,13 @@ export function useTrustMarkInspect(): UseTrustMarkInspectResult {
 
 			execute()
 				.catch((err: unknown) => {
-					setError(err instanceof Error ? err.message : "Unknown error");
+					if (!signal.aborted) setError(err instanceof Error ? err.message : "Unknown error");
 				})
 				.finally(() => {
-					setLoading(false);
+					if (!signal.aborted) setLoading(false);
 				});
 		},
-		[settings],
+		[settings, startLookup],
 	);
 
 	return { result, loading, error, inspect };

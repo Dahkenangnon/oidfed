@@ -1,16 +1,16 @@
 /** Run expiration scans and display results against configurable thresholds. */
 
-import { Badge, Button, Input, Progress, Skeleton } from "@oidfed/ui";
+import { Button, Input, OidfedProgress, Progress, Skeleton } from "@oidfed/ui";
 import { AlertTriangle, Clock, Download, Search, Settings2, Square, X } from "lucide-react";
 import Papa from "papaparse";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
 import { usePageTitle } from "@/hooks/use-page-title";
 import { useSettings } from "@/hooks/use-settings";
 import { NoTrustAnchorsWarning } from "../../components/shared/trust-anchor-warning";
 import { useTrustAnchorSet } from "../../hooks/use-trust-anchor-set";
 import { ExpiryFilterBar } from "./components/expiry-filter-bar";
-import { ExpiryLegend, ExpiryTable } from "./components/expiry-table";
+import { ExpiryTable } from "./components/expiry-table";
 import { ExpiryThresholdEditor } from "./components/expiry-threshold-editor";
 import { type ExpiryStatus, getExpiryStatus, useExpiryScan } from "./hooks/use-expiry-scan";
 
@@ -21,7 +21,7 @@ export function ExpirationDashboardPage() {
 	const [searchParams, setSearchParams] = useSearchParams();
 	const initialEntity = searchParams.get("entity") ?? "";
 	const [authorityId, setAuthorityId] = useState(initialEntity);
-	const [submittedId, setSubmittedId] = useState<string | undefined>(initialEntity || undefined);
+	const submittedId = initialEntity;
 	const [settings] = useSettings();
 	const [thresholdEditorOpen, setThresholdEditorOpen] = useState(false);
 
@@ -41,30 +41,22 @@ export function ExpirationDashboardPage() {
 
 	const { entries, progress, loading, error, scan, abort } = useExpiryScan();
 
+	useEffect(() => {
+		if (initialEntity && trustAnchorSet) scan(initialEntity, trustAnchorSet);
+	}, [initialEntity, trustAnchorSet, scan]);
 	const handleSubmit = useCallback(
 		(e: React.FormEvent) => {
 			e.preventDefault();
 			const trimmed = authorityId.trim();
 			if (!trimmed || !trustAnchorSet) return;
-			setSubmittedId(trimmed);
-			setSearchParams({ entity: trimmed });
-			scan(trimmed, trustAnchorSet);
+			if (trimmed === initialEntity) scan(trimmed, trustAnchorSet);
+			else setSearchParams({ entity: trimmed });
 		},
-		[authorityId, trustAnchorSet, scan, setSearchParams],
+		[authorityId, initialEntity, trustAnchorSet, scan, setSearchParams],
 	);
 
 	const thresholds = settings.expirationWarningDays;
 
-	// Summary counts by status
-	const summary = useMemo(() => {
-		const counts = { expired: 0, critical: 0, warning: 0, soon: 0, ok: 0 };
-		for (const entry of entries) {
-			counts[getExpiryStatus(entry.daysRemaining, thresholds)]++;
-		}
-		return counts;
-	}, [entries, thresholds]);
-
-	// Filtered entries
 	const filteredEntries = useMemo(() => {
 		const lowerSearch = searchText.toLowerCase();
 		return entries.filter((entry) => {
@@ -212,7 +204,7 @@ export function ExpirationDashboardPage() {
 
 			{loading && !progress && (
 				<div className="space-y-2">
-					<Skeleton className="h-4 w-48" />
+					<OidfedProgress>Loading subordinate entities…</OidfedProgress>
 					<Skeleton className="h-2 w-full" />
 				</div>
 			)}
@@ -220,7 +212,9 @@ export function ExpirationDashboardPage() {
 			{error && (
 				<div className="rounded-lg border border-destructive/50 bg-destructive/10 p-4 flex items-start gap-3">
 					<AlertTriangle className="size-4 text-destructive-foreground shrink-0 mt-0.5" />
-					<p className="text-sm text-destructive-foreground">{error}</p>
+					<p className="whitespace-pre-line break-words text-sm text-destructive-foreground">
+						{error}
+					</p>
 				</div>
 			)}
 
@@ -231,46 +225,6 @@ export function ExpirationDashboardPage() {
 							<span className="text-sm text-muted-foreground">
 								{entries.length} chain{entries.length !== 1 ? "s" : ""}
 							</span>
-							{summary.expired > 0 && (
-								<button type="button" onClick={() => handleToggleStatus("expired")}>
-									<Badge
-										variant="outline"
-										className={`cursor-pointer bg-muted text-muted-foreground text-xs ${!activeStatuses.has("expired") ? "opacity-30" : ""}`}
-									>
-										{summary.expired} expired
-									</Badge>
-								</button>
-							)}
-							{summary.critical > 0 && (
-								<button type="button" onClick={() => handleToggleStatus("critical")}>
-									<Badge
-										variant="outline"
-										className={`cursor-pointer bg-destructive/10 text-destructive-foreground text-xs ${!activeStatuses.has("critical") ? "opacity-30" : ""}`}
-									>
-										{summary.critical} critical
-									</Badge>
-								</button>
-							)}
-							{summary.warning > 0 && (
-								<button type="button" onClick={() => handleToggleStatus("warning")}>
-									<Badge
-										variant="outline"
-										className={`cursor-pointer bg-warning/10 text-warning-foreground text-xs ${!activeStatuses.has("warning") ? "opacity-30" : ""}`}
-									>
-										{summary.warning} warning
-									</Badge>
-								</button>
-							)}
-							{summary.ok > 0 && (
-								<button type="button" onClick={() => handleToggleStatus("ok")}>
-									<Badge
-										variant="outline"
-										className={`cursor-pointer bg-success/10 text-success-foreground text-xs ${!activeStatuses.has("ok") ? "opacity-30" : ""}`}
-									>
-										{summary.ok} ok
-									</Badge>
-								</button>
-							)}
 						</div>
 						<div className="flex flex-wrap gap-2">
 							<Button variant="outline" size="sm" onClick={exportCsv}>
@@ -293,15 +247,13 @@ export function ExpirationDashboardPage() {
 						filteredCount={filteredEntries.length}
 					/>
 
-					<ExpiryLegend />
 					<ExpiryTable entries={filteredEntries} />
 				</>
 			)}
 
-			{submittedId && !loading && !error && entries.length === 0 && (
+			{submittedId && progress?.total === 0 && !loading && !error && entries.length === 0 && (
 				<p className="text-sm text-muted-foreground">
-					No trust chains resolved. Check that the authority has subordinates and trust anchors are
-					configured.
+					The authority listed no immediate subordinates.
 				</p>
 			)}
 		</div>

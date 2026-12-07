@@ -1,7 +1,6 @@
 /** Query the issuer for the status of a Trust Mark. */
 
 import {
-	decodeEntityStatement,
 	fetchEntityConfiguration,
 	fetchTrustMarkStatus,
 	type JWKSet,
@@ -9,8 +8,10 @@ import {
 	validateEntityId,
 } from "@oidfed/core";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { usePublicLookup } from "@/hooks/use-public-lookup";
 import { useSettings } from "@/hooks/use-settings";
-import { engine } from "../../../lib/crypto.js";
+import { verifyConfiguration } from "@/lib/entity-configuration";
+import { federationCrypto } from "../../../lib/crypto.js";
 
 export interface TrustMarkStatusResult {
 	readonly active: boolean;
@@ -26,6 +27,7 @@ interface UseTrustMarkStatusResult {
 }
 
 export function useTrustMarkStatus(): UseTrustMarkStatusResult {
+	const startLookup = usePublicLookup();
 	const [settings] = useSettings();
 	const [result, setResult] = useState<TrustMarkStatusResult | null>(null);
 	const [loading, setLoading] = useState(false);
@@ -45,6 +47,12 @@ export function useTrustMarkStatus(): UseTrustMarkStatusResult {
 			setResult(null);
 
 			const { httpTimeoutMs } = settings;
+			const httpClient = startLookup(
+				issuerEntityId,
+				() => check(issuerEntityId, trustMarkJwt),
+				undefined,
+				controller.signal,
+			);
 
 			async function execute() {
 				// Validate issuer entity ID
@@ -56,14 +64,15 @@ export function useTrustMarkStatus(): UseTrustMarkStatusResult {
 				// Fetch issuer EC to get status endpoint and JWKS
 				const ecResult = await fetchEntityConfiguration(validated.value, {
 					httpTimeoutMs,
+					httpClient,
 					signal: controller.signal,
-					engine: engine,
+					...federationCrypto(),
 				});
 				if (!ecResult.ok) {
 					throw new Error(`Failed to fetch issuer EC: ${ecResult.error.description}`);
 				}
 
-				const decodedEc = decodeEntityStatement(ecResult.value);
+				const decodedEc = await verifyConfiguration(ecResult.value, validated.value);
 				if (!decodedEc.ok) {
 					throw new Error(`Failed to decode issuer EC: ${decodedEc.error.description}`);
 				}
@@ -89,8 +98,9 @@ export function useTrustMarkStatus(): UseTrustMarkStatusResult {
 				const verified = await fetchTrustMarkStatus(statusEndpoint, trustMarkJwt, issuerJwks, {
 					expectedIssuer: issuerEntityId,
 					httpTimeoutMs,
+					httpClient,
 					signal: controller.signal,
-					engine: engine,
+					...federationCrypto(),
 				});
 				if (!verified.ok)
 					throw new Error(`Failed to verify status response: ${verified.error.description}`);
@@ -114,7 +124,7 @@ export function useTrustMarkStatus(): UseTrustMarkStatusResult {
 					if (!controller.signal.aborted) setLoading(false);
 				});
 		},
-		[settings],
+		[settings, startLookup],
 	);
 
 	return { result, loading, error, check };

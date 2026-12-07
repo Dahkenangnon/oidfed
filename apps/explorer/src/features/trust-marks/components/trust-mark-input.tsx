@@ -7,6 +7,7 @@ import { useCallback, useState } from "react";
 import { useLocalStorage } from "@/hooks/use-local-storage";
 
 interface TrustMarkInputProps {
+	readonly initialSubject?: string;
 	readonly loading?: boolean;
 	readonly onSubmit: (jwt: string, expectedSubject: string) => void;
 }
@@ -19,9 +20,9 @@ function isJwtLike(value: string): boolean {
 	return value.split(".").length === 3;
 }
 
-export function TrustMarkInput({ loading, onSubmit }: TrustMarkInputProps) {
+export function TrustMarkInput({ initialSubject = "", loading, onSubmit }: TrustMarkInputProps) {
 	const [value, setValue] = useLocalStorage("oidfed-explorer-trust-mark-input-value", "");
-	const [subject, setSubject] = useState("");
+	const [subject, setSubject] = useState(initialSubject);
 	const subjectValid = isValidEntityId(subject);
 	const normalized = normalizeJwt(value);
 	const hasContent = normalized.length > 0;

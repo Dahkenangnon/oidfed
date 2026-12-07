@@ -1,10 +1,12 @@
 /** Load additional entity details for a subordinate listing. */
 
-import { decodeEntityStatement, fetchEntityConfiguration, validateEntityId } from "@oidfed/core";
+import { fetchEntityConfiguration, validateEntityId } from "@oidfed/core";
 import { useEffect, useState } from "react";
+import { usePublicLookup } from "@/hooks/use-public-lookup";
 import { useSettings } from "@/hooks/use-settings";
+import { verifyConfiguration } from "@/lib/entity-configuration";
 import { extractFederationEntity } from "@/lib/jwt";
-import { engine } from "../../../lib/crypto.js";
+import { federationCrypto } from "../../../lib/crypto.js";
 
 export interface EnrichedEntity {
 	readonly organizationName: string | null;
@@ -13,6 +15,7 @@ export interface EnrichedEntity {
 }
 
 interface UseSubordinateEnrichmentResult {
+	readonly failures: readonly string[];
 	readonly enrichment: ReadonlyMap<string, EnrichedEntity>;
 	readonly loading: boolean;
 }
@@ -23,10 +26,15 @@ export function useSubordinateEnrichment(
 	entityIds: readonly string[],
 ): UseSubordinateEnrichmentResult {
 	const [settings] = useSettings();
+	const startLookup = usePublicLookup();
+	const [failures, setFailures] = useState<string[]>([]);
+	const [retry, setRetry] = useState(0);
 	const [enrichment, setEnrichment] = useState<ReadonlyMap<string, EnrichedEntity>>(new Map());
 	const [loading, setLoading] = useState(false);
 
+	// biome-ignore lint/correctness/useExhaustiveDependencies: Retry repeats enrichment.
 	useEffect(() => {
+		setFailures([]);
 		if (entityIds.length === 0) {
 			setEnrichment(new Map());
 			setLoading(false);
@@ -34,6 +42,7 @@ export function useSubordinateEnrichment(
 		}
 
 		const controller = new AbortController();
+		const httpClient = startLookup(entityIds.join(", "), () => setRetry((n) => n + 1));
 		const results = new Map<string, EnrichedEntity>();
 		setLoading(true);
 		setEnrichment(new Map());
@@ -42,17 +51,18 @@ export function useSubordinateEnrichment(
 			if (controller.signal.aborted) return;
 			try {
 				const v = validateEntityId(entityId);
-				if (!v.ok) return;
+				if (!v.ok) throw new Error(v.error.description);
 
 				const ecResult = await fetchEntityConfiguration(v.value, {
+					httpClient,
 					httpTimeoutMs: settings.httpTimeoutMs,
 					signal: controller.signal,
-					engine: engine,
+					...federationCrypto(),
 				});
-				if (!ecResult.ok) return;
+				if (!ecResult.ok) throw new Error(ecResult.error.description);
 
-				const decoded = decodeEntityStatement(ecResult.value);
-				if (!decoded.ok) return;
+				const decoded = await verifyConfiguration(ecResult.value, v.value);
+				if (!decoded.ok) throw new Error(decoded.error.description);
 
 				const payload = decoded.value.payload as Record<string, unknown>;
 				const fedEntity = extractFederationEntity(payload);
@@ -60,12 +70,16 @@ export function useSubordinateEnrichment(
 
 				const orgName = (fedEntity.organization_name as string | undefined) ?? null;
 				const entityTypes = metadata ? Object.keys(metadata) : [];
-				const trustMarks = fedEntity.trust_marks;
+				const trustMarks = payload.trust_marks;
 				const trustMarkCount = Array.isArray(trustMarks) ? trustMarks.length : 0;
 
 				results.set(entityId, { organizationName: orgName, entityTypes, trustMarkCount });
-			} catch {
-				// skip failures silently
+			} catch (error) {
+				if (!controller.signal.aborted)
+					setFailures((previous) => [
+						...previous,
+						`${entityId}: ${error instanceof Error ? error.message : "Lookup failed"}`,
+					]);
 			}
 		}
 
@@ -87,7 +101,7 @@ export function useSubordinateEnrichment(
 		return () => {
 			controller.abort();
 		};
-	}, [entityIds, settings.httpTimeoutMs]);
+	}, [entityIds, settings.httpTimeoutMs, retry, startLookup]);
 
-	return { enrichment, loading };
+	return { failures, enrichment, loading };
 }

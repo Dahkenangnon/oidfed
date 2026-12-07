@@ -4,7 +4,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { useSignedJwks } from "@/features/entity-inspector/hooks/use-signed-jwks";
 import { engine } from "@/lib/crypto";
 
-vi.mock("@oidfed/core", () => ({
+vi.mock("@oidfed/core", async (original) => ({
+	...(await original<typeof import("@oidfed/core")>()),
 	verifySignedJwkSet: vi.fn().mockResolvedValue({
 		ok: true,
 		value: {
@@ -56,7 +57,11 @@ describe("useSignedJwks", () => {
 		expect(verifySignedJwkSet).toHaveBeenCalledWith(
 			expect.any(String),
 			{ keys: [{ kty: "EC" }] },
-			{ engine, expectedIssuer: "https://op.test", expectedOwner: "https://op.test" },
+			expect.objectContaining({
+				engine,
+				expectedIssuer: "https://op.test",
+				expectedOwner: "https://op.test",
+			}),
 		);
 	});
 

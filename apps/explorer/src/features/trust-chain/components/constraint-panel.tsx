@@ -2,15 +2,14 @@
 
 import type { ParsedEntityStatement } from "@oidfed/core";
 import { Badge } from "@oidfed/ui";
-import { AlertTriangle, CheckCircle, XCircle } from "lucide-react";
+import { CheckCircle, XCircle } from "lucide-react";
 import { JsonTree } from "@/components/shared/json-tree";
 
 interface ConstraintPanelProps {
 	readonly statements: readonly ParsedEntityStatement[];
-	readonly violations?: readonly string[];
 }
 
-export function ConstraintPanel({ statements, violations = [] }: ConstraintPanelProps) {
+export function ConstraintPanel({ statements }: ConstraintPanelProps) {
 	const constraintStatements = statements.filter(
 		(s) => s.payload.constraints && typeof s.payload.constraints === "object",
 	);
@@ -23,20 +22,8 @@ export function ConstraintPanel({ statements, violations = [] }: ConstraintPanel
 
 	return (
 		<div className="space-y-4">
-			{violations.length > 0 && (
-				<div className="rounded-lg border border-destructive/50 bg-destructive/10 p-3 flex items-start gap-2">
-					<AlertTriangle className="size-4 text-destructive-foreground shrink-0 mt-0.5" />
-					<div className="space-y-1">
-						<p className="text-sm font-medium text-destructive-foreground">Constraint violations</p>
-						{violations.map((v) => (
-							<p key={v} className="text-xs text-destructive-foreground/80">
-								{v}
-							</p>
-						))}
-					</div>
-				</div>
-			)}
 			{constraintStatements.map((stmt, i) => {
+				const intermediates = Math.max(0, statements.indexOf(stmt) - 1);
 				const constraints = stmt.payload.constraints as Record<string, unknown>;
 				const maxPathLength = constraints.max_path_length as number | undefined;
 				const naming = constraints.naming_constraints as Record<string, unknown> | undefined;
@@ -61,9 +48,9 @@ export function ConstraintPanel({ statements, violations = [] }: ConstraintPanel
 									{maxPathLength}
 								</Badge>
 								<span className="text-xs text-muted-foreground">
-									(chain has {statements.length - 2} intermediates)
+									({intermediates} between this authority and the subject)
 								</span>
-								{statements.length - 2 <= maxPathLength ? (
+								{intermediates <= maxPathLength ? (
 									<CheckCircle className="size-3.5 text-success-foreground" />
 								) : (
 									<XCircle className="size-3.5 text-destructive-foreground" />

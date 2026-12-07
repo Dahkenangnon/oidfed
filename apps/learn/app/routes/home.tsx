@@ -75,10 +75,7 @@ function AppHeader() {
 					className="group flex min-w-0 items-center gap-2"
 					aria-label="@oidfed Learn — home"
 				>
-					<OidfedLogo
-						label="oidfed Learn"
-						markClassName="size-7 transition-transform group-hover:scale-105"
-					/>
+					<OidfedLogo app="Learn" />
 				</Link>
 
 				<span aria-hidden className="hidden h-5 w-px bg-border/70 md:block" />

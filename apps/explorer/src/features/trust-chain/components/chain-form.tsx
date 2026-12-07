@@ -3,7 +3,8 @@
 import { Button, Input } from "@oidfed/ui";
 import { RefreshCw, Search, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
+import { toolUrl } from "@/lib/navigation";
 
 interface ChainFormProps {
 	readonly initialEntityId?: string | undefined;
@@ -14,6 +15,8 @@ interface ChainFormProps {
 export function ChainForm({ initialEntityId, loading, onRefetch }: ChainFormProps) {
 	const [value, setValue] = useState(initialEntityId ?? "");
 	const navigate = useNavigate();
+	const [params] = useSearchParams();
+	const anchor = params.get("anchor");
 
 	useEffect(() => {
 		if (initialEntityId) setValue(initialEntityId);
@@ -24,10 +27,10 @@ export function ChainForm({ initialEntityId, loading, onRefetch }: ChainFormProp
 			e.preventDefault();
 			const trimmed = value.trim();
 			if (trimmed) {
-				navigate(`/chain/${encodeURIComponent(trimmed)}`);
+				navigate(toolUrl("/chain", trimmed, anchor));
 			}
 		},
-		[value, navigate],
+		[value, navigate, anchor],
 	);
 
 	return (
