@@ -132,7 +132,7 @@ export default function walletStatusTests(QUnit: QUnit) {
 					count++;
 					assert.strictEqual(init?.credentials, "omit");
 					assert.strictEqual(new Headers(init?.headers).get("accept"), mediaType);
-					return response(token);
+					return response(token, `${mediaType};charset=UTF-8`);
 				},
 			});
 			const input = { status: reference(1), attesterId };

@@ -615,16 +615,13 @@ export default (QUnit: QUnit) => {
 			}
 		});
 
-		test("fails if explicit registration response Content-Type has parameters", async (t) => {
+		test("accepts a UTF-8 charset on the signed registration response", async (t) => {
 			const result = await explicitRegistrationWithResponse(
 				explicitRegistrationResponseBase(),
 				undefined,
 				{ contentType: `${OIDC_MEDIA_TYPE_EXPLICIT_REGISTRATION_RESPONSE}; charset=utf-8` },
 			);
-			t.true(isErr(result));
-			if (isErr(result)) {
-				t.ok(/Content-Type/.test(result.error.description), result.error.description);
-			}
+			t.true(result.ok, isErr(result) ? result.error.description : undefined);
 		});
 
 		test("rejects supplied discovery metadata without a registration endpoint before posting", async (t) => {
@@ -1259,6 +1256,8 @@ export default (QUnit: QUnit) => {
 		test("fails if response sub does not match RP", async (t) => {
 			const result = await explicitRegistrationWithResponse(
 				explicitRegistrationResponseBase({ sub: "https://other-rp.example.com" }),
+				undefined,
+				{ contentType: `${OIDC_MEDIA_TYPE_EXPLICIT_REGISTRATION_RESPONSE};charset=UTF-8` },
 			);
 			t.true(isErr(result));
 			if (isErr(result)) {

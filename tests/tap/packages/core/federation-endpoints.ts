@@ -726,7 +726,7 @@ export default (QUnit: QUnit) => {
 				const httpClient: HttpClient = async () =>
 					new Response(jwt, {
 						status: 200,
-						headers: { "Content-Type": "application/jwk-set+jwt" },
+						headers: { "Content-Type": "application/jwk-set+jwt;charset=UTF-8" },
 					});
 				const result = await fetchSignedJwkSet("https://entity.example.com/jwks.jose", jwks, {
 					engine: testEngine,
@@ -798,12 +798,12 @@ export default (QUnit: QUnit) => {
 				t.ok(result.error.description.includes("Content-Type"));
 			});
 
-			test("rejects Content-Type with parameters", async (t) => {
+			test("rejects an unsupported response charset", async (t) => {
 				const { jwt, jwks } = await buildSignedJwkSetJwt();
 				const httpClient: HttpClient = async () =>
 					new Response(jwt, {
 						status: 200,
-						headers: { "Content-Type": "application/jwk-set+jwt; charset=utf-8" },
+						headers: { "Content-Type": "application/jwk-set+jwt; charset=utf-16" },
 					});
 				const result = await fetchSignedJwkSet("https://entity.example.com/jwks.jose", jwks, {
 					engine: testEngine,
@@ -1337,7 +1337,7 @@ export default (QUnit: QUnit) => {
 				const httpClient: HttpClient = async () =>
 					new Response(jwt, {
 						status: 200,
-						headers: { "Content-Type": "application/jwk-set+jwt" },
+						headers: { "Content-Type": "application/jwk-set+jwt;charset=UTF-8" },
 					});
 				const result = await fetchHistoricalKeys(
 					"https://ta.example.com/federation_historical_keys",
@@ -1399,7 +1399,7 @@ export default (QUnit: QUnit) => {
 				if (isErr(result)) t.true(result.error.description.toLowerCase().includes("content-type"));
 			});
 
-			test("rejects Content-Type with parameters", async (t) => {
+			test("rejects an unsupported response charset", async (t) => {
 				const { signer, jwks } = await setupFAKeys();
 				const jwt = await _signES(
 					{
@@ -1413,7 +1413,7 @@ export default (QUnit: QUnit) => {
 				const httpClient: HttpClient = async () =>
 					new Response(jwt, {
 						status: 200,
-						headers: { "Content-Type": "application/jwk-set+jwt; charset=utf-8" },
+						headers: { "Content-Type": "application/jwk-set+jwt; charset=utf-16" },
 					});
 				const result = await fetchHistoricalKeys(
 					"https://ta.example.com/federation_historical_keys",
@@ -1567,7 +1567,7 @@ export default (QUnit: QUnit) => {
 				const httpClient: HttpClient = async () =>
 					new Response(jwt, {
 						status: 200,
-						headers: { "Content-Type": MediaType.ResolveResponse },
+						headers: { "Content-Type": `${MediaType.ResolveResponse};charset=UTF-8` },
 					});
 				const fetchResult = await fetchResolveResponse(
 					"https://resolver.example.com/federation_resolve",
@@ -1634,11 +1634,14 @@ export default (QUnit: QUnit) => {
 				t.false(result.ok);
 			});
 
-			test("rejects missing, wrong, or parameterized Content-Type", async (t) => {
+			test("rejects missing, wrong, or unsupported Content-Type", async (t) => {
 				const cases: Array<[string, Record<string, string> | undefined]> = [
 					["missing", undefined],
 					["wrong", { "Content-Type": MediaType.Json }],
-					["parameterized", { "Content-Type": `${MediaType.ResolveResponse}; charset=utf-8` }],
+					[
+						"unsupported charset",
+						{ "Content-Type": `${MediaType.ResolveResponse}; charset=utf-16` },
+					],
 				];
 
 				for (const [name, headers] of cases) {

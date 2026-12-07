@@ -116,7 +116,6 @@ export async function fetchExtendedSubordinatesList(
 			method: "GET",
 			accept: MediaType.Json,
 			expectedStatus: 200,
-			contentTypePolicy: "exact",
 			federationErrors: [400, 401, 404],
 		},
 		undefined,

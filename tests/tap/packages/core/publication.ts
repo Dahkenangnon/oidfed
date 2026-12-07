@@ -92,7 +92,9 @@ export default (QUnit: QUnit) => {
 						httpClient: async () => {
 							calls++;
 							return new Response(jwt, {
-								headers: { "content-type": "application/entity-events-statement+jwt" },
+								headers: {
+									"content-type": "application/entity-events-statement+jwt;charset=UTF-8",
+								},
 							});
 						},
 					},
