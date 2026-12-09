@@ -121,6 +121,8 @@ jobs:
           cache: pnpm
       - name: Install locked dependencies
         run: pnpm install --frozen-lockfile
+      - name: Build the Crypto package for fuzz tests
+        run: pnpm --filter @oidfed/crypto build
       - name: Run fuzz tests
         run: pnpm security:fuzz
         env:

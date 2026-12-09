@@ -2,9 +2,12 @@
 
 import assert from "node:assert/strict";
 import {
+	ENDPOINT_OPERATION_PARAMETERS,
 	endpointParameterValuesMatch,
 	isReservedEndpointParameter,
 	prepareEndpointParameters,
+	RESOLVE_UNORDERED_PARAMETERS,
+	validateEndpointPostParameters,
 } from "../../packages/core/src/endpoint-parameters.ts";
 
 assert.equal(
@@ -31,6 +34,46 @@ assert.equal(
 	false,
 );
 assert.equal(endpointParameterValuesMatch("entity_type", [], [], ["entity_type"]), true);
+
+const resolveParameters = new Set(ENDPOINT_OPERATION_PARAMETERS.resolve);
+function checkPost(query, form, routing = [], unordered = RESOLVE_UNORDERED_PARAMETERS) {
+	return validateEndpointPostParameters(
+		new URLSearchParams(query),
+		form,
+		unordered,
+		resolveParameters,
+		new Set(routing),
+	);
+}
+
+// Resolve keeps the fixed anchor order, removes routing duplicates, and leaves extensions alone.
+const body = new URLSearchParams("trust_anchor=b&trust_anchor=a&sub=issuer&tenant=one&extra=body");
+assert.equal(
+	checkPost("sub=issuer&trust_anchor=a&trust_anchor=b&tenant=one&extra=query", body, ["tenant"]),
+	undefined,
+);
+assert.deepEqual(body.getAll("trust_anchor"), ["a", "b"]);
+assert.deepEqual(body.getAll("sub"), ["issuer"]);
+assert.equal(body.has("tenant"), false);
+assert.equal(body.get("extra"), "body");
+
+const empty = new URLSearchParams();
+assert.equal(checkPost("tenant=one", empty, ["tenant"]), undefined);
+assert.equal(checkPost("sub=issuer", empty), "Operation parameters must be in the POST body");
+assert.equal(
+	checkPost("trust_anchor=a", new URLSearchParams("trust_anchor=b")),
+	"Body parameters conflict with endpoint query parameters",
+);
+// Routing parameters always use exact ordering, even if their name is in the unordered list.
+assert.equal(
+	checkPost("tenant=a&tenant=b", new URLSearchParams("tenant=b&tenant=a"), ["tenant"], ["tenant"]),
+	"Body parameters conflict with endpoint query parameters",
+);
+assert.equal(
+	checkPost("sub=a&sub=b", new URLSearchParams("sub=b&sub=a")),
+	"Body parameters conflict with endpoint query parameters",
+);
+
 for (const name of [
 	"entity_type",
 	"trust_anchor",
