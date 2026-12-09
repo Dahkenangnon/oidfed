@@ -228,7 +228,7 @@ export default function Lesson08() {
 				Extended Listing and Subordinate Events have approved Implementer’s Drafts. In November
 				2026, the OpenID Foundation opened public review for a proposed Implementer’s Draft of
 				Entity Collection based on Draft 02. See the{" "}
-				<a href="https://oidfed.com/trust-journal#standards">Trust Journal</a> for publication
+				<a href="https://oidfed.com/ecosystem#standards">ecosystem updates</a> for publication
 				status.
 			</p>
 

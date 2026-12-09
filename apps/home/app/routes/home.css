@@ -1,0 +1,460 @@
+/* Layout and theme for the campus federation walkthrough. */
+.walk-home-nav {
+	height: var(--site-header-height);
+	margin-bottom: calc(-1 * var(--site-header-height));
+}
+.walk-home-nav[data-elevated] {
+	background-color: var(--background);
+	box-shadow: 0 1px var(--border);
+}
+@media (prefers-reduced-motion: no-preference) {
+	.walk-home-nav {
+		transition: background-color 150ms ease, box-shadow 150ms ease;
+	}
+}
+.walkthrough {
+	position: relative;
+	isolation: isolate;
+	overflow: clip;
+	padding-top: var(--site-header-height);
+	--route-ink: color-mix(in srgb, var(--site-accent) 66%, var(--hero-orbit-plum));
+	--route-line: color-mix(in srgb, var(--route-ink) 64%, var(--background));
+	--glow-strength: 56%;
+	--glow-blue: color-mix(in srgb, var(--color-blue-400) 48%, var(--hero-orbit-plum));
+}
+.dark .walkthrough {
+	--glow-strength: 40%;
+}
+.walk-hero {
+	display: grid;
+	grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+	align-items: center;
+	gap: clamp(1rem, 4vw, 4rem);
+	max-width: 76rem;
+	margin-inline: auto;
+	padding: clamp(2rem, 5vw, 5rem) clamp(1.25rem, 5vw, 4rem);
+}
+.walk-hero .site-hero {
+	padding: 0;
+}
+.walk-hero .site-hero > div:last-child {
+	text-align: left;
+	padding: 0;
+}
+.walk-hero h1 {
+	font-size: clamp(3rem, 5.1vw, 4.8rem);
+}
+.walk-hero .site-hero p {
+	margin-left: 0;
+}
+.walk-hero .site-hero .flex {
+	justify-content: flex-start;
+}
+.walk-atlas {
+	position: relative;
+	isolation: isolate;
+	width: 100%;
+}
+.walk-atlas > svg {
+	display: block;
+	width: 100%;
+	height: auto;
+}
+.walk-atlas::before {
+	content: "";
+	position: absolute;
+	inset: -3% -7% 4%;
+	z-index: -1;
+	background: radial-gradient(ellipse closest-side, var(--hero-orbit-plum), transparent);
+}
+.walk-atlas figcaption {
+	display: flex;
+	justify-content: center;
+	align-items: center;
+	gap: 0.6rem;
+	padding-inline: 1rem;
+	color: var(--muted-foreground);
+	font-size: 0.84rem;
+}
+.atlas-citation {
+	min-width: 0;
+	text-align: center;
+}
+.atlas-citation q {
+	display: block;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	color: var(--foreground);
+}
+.atlas-citation cite {
+	font-size: 0.75rem;
+	font-style: normal;
+}
+.atlas-citation a {
+	text-decoration: underline;
+	text-underline-offset: 0.2em;
+}
+.walk-atlas button {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 2.4rem;
+	height: 2.4rem;
+	border: 1px solid var(--border);
+	border-radius: 50%;
+	cursor: pointer;
+}
+.walk-atlas button:focus-visible {
+	outline: 2px solid var(--site-accent);
+	outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+	.walk-atlas button { display: none; }
+}
+.walk-hero .site-hero {
+	background: transparent;
+}
+.walk-hero .site-hero-shapes {
+	display: none;
+}
+.walkthrough {
+	background: linear-gradient(165deg, var(--hero-wash), transparent 36rem), var(--background);
+}
+.walk-steps {
+	max-width: 76rem;
+	margin-inline: auto;
+	--thread-gap: clamp(1.75rem, 3.8vw, 3rem);
+	padding: 2rem clamp(1.25rem, 5vw, 4rem) 4rem;
+}
+.walk-chapter {
+	position: relative;
+	isolation: isolate;
+	--chapter-tint: var(--hero-orbit-plum);
+	--glow-width: min(29rem, 76vw);
+	padding-left: var(--thread-gap);
+	padding-bottom: 2rem;
+}
+.walk-chapter:nth-child(2) {
+	--chapter-tint: var(--glow-blue);
+}
+.walk-chapter:nth-child(3) {
+	--chapter-tint: color-mix(in srgb, var(--glow-blue), var(--hero-orbit-teal));
+}
+.walk-chapter#monitor {
+	--chapter-tint: var(--hero-orbit-teal);
+	--glow-width: min(46rem, 94vw);
+}
+.walk-chapter::after {
+	content: "";
+	position: absolute;
+	pointer-events: none;
+	z-index: -1;
+	left: 1px;
+	top: 1.05rem;
+	transform: translate(-50%, -50%);
+	width: var(--glow-width);
+	height: clamp(5rem, 10vw, 9rem);
+	background: radial-gradient(ellipse closest-side, color-mix(in srgb, var(--chapter-tint) var(--glow-strength), transparent), transparent);
+}
+.walk-chapter::before {
+	content: "";
+	position: absolute;
+	left: 0;
+	top: 0;
+	bottom: 0;
+	width: 2px;
+	background: var(--route-line);
+}
+.walk-chapter:first-child::before {
+	top: 1.05rem;
+}
+.walk-chapter:last-child::before {
+	height: 1.05rem;
+}
+.walk-chapter > h2::before {
+	content: "";
+	position: absolute;
+	top: 1.05rem;
+	left: 1px;
+	width: 0.8rem;
+	height: 0.8rem;
+	transform: translate(-50%, -50%);
+	border: 2px solid var(--route-ink);
+	border-radius: 50%;
+	background: var(--background);
+}
+.walk-chapter > h2 {
+	display: flex;
+	align-items: center;
+	gap: 1.25rem;
+	color: var(--site-accent);
+	font-size: clamp(1.25rem, 2vw, 1.7rem);
+	font-weight: 650;
+	letter-spacing: -0.035em;
+}
+.walk-chapter > h2::after {
+	content: "";
+	flex: 1;
+	height: 2px;
+	background: linear-gradient(to right, var(--route-line), transparent);
+}
+.walk-step {
+	position: relative;
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	grid-template-areas: "copy art";
+	column-gap: clamp(3rem, 7vw, 7rem);
+	align-items: center;
+	padding-block: clamp(2rem, 3.6vw, 3.5rem);
+}
+/* Each branch meets the same continuous thread, even when a choice changes the row height. */
+.walk-step::before,
+.walk-step::after {
+	content: "";
+	position: absolute;
+	top: 50%;
+	pointer-events: none;
+}
+.walk-step::before {
+	left: calc(-1 * var(--thread-gap));
+	width: calc(var(--thread-gap) - 0.5rem);
+	height: 1.35rem;
+	transform: translateY(-100%);
+	border: solid var(--route-line);
+	border-width: 0 0 2px 2px;
+	border-bottom-left-radius: 1.4rem;
+}
+.walk-step::after {
+	left: -0.55rem;
+	width: 5px;
+	height: 5px;
+	transform: translate(-50%, -65%);
+	border-radius: 50%;
+	background: var(--route-ink);
+}
+.walk-tools {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: clamp(2rem, 7vw, 7rem);
+	padding-top: 2rem;
+}
+.walk-tools .walk-copy h3 {
+	font-size: clamp(1.4rem, 2.2vw, 2rem);
+}
+@media (min-width: 48.001rem) {
+	.walk-chapter:nth-child(odd) .walk-step:nth-of-type(even),
+	.walk-chapter:nth-child(even) .walk-step:nth-of-type(odd) {
+		grid-template-areas: "art copy";
+	}
+}
+.walk-step > .walk-copy {
+	grid-area: copy;
+}
+.walk-copy {
+	min-width: 0;
+}
+.walk-copy h3 {
+	font-size: clamp(1.8rem, 3.3vw, 2.85rem);
+	letter-spacing: -0.045em;
+	line-height: 1.08;
+	font-weight: 690;
+	text-wrap: balance;
+}
+.walk-copy p {
+	color: var(--muted-foreground);
+	line-height: 1.65;
+	text-wrap: pretty;
+}
+.walk-copy > * + * {
+	margin-top: 1rem;
+}
+.walk-copy p code {
+	color: var(--foreground);
+	font-size: 0.86em;
+	overflow-wrap: anywhere;
+}
+.walk-copy a {
+	font-weight: 600;
+}
+.walk-art {
+	grid-area: art;
+	min-width: 0;
+}
+.walk-choice span,
+.walk-terminal figcaption,
+.walk-plate figcaption {
+	font-size: 0.77rem;
+	font-weight: 650;
+	letter-spacing: 0.025em;
+}
+.walk-choices {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.65rem 1rem;
+}
+.walk-choice {
+	display: inline-grid;
+	gap: 0.2rem;
+	max-width: 100%;
+	width: fit-content;
+}
+.walk-choice span {
+	color: var(--muted-foreground);
+}
+.walk-choice select {
+	grid-area: 2 / 1;
+	appearance: none;
+	min-height: 2.75rem;
+	max-width: 100%;
+	padding: 0.4rem 2.3rem 0.4rem 1rem;
+	border: 1px solid var(--site-accent);
+	border-radius: 999px;
+	background-color: color-mix(in srgb, var(--site-accent) 9%, var(--background));
+	color: var(--site-accent);
+	font-size: 0.9rem;
+	font-weight: 600;
+	cursor: pointer;
+}
+.walk-choice::after {
+	content: "";
+	grid-area: 2 / 1;
+	place-self: center end;
+	width: 0.5rem;
+	height: 0.5rem;
+	margin-inline-end: 1rem;
+	border: solid var(--site-accent);
+	border-width: 0 2px 2px 0;
+	transform: translateY(-25%) rotate(45deg);
+	pointer-events: none;
+}
+.walk-choice option {
+	color: var(--foreground);
+	background-color: var(--background);
+}
+.walk-choice select:hover {
+	background-color: color-mix(in srgb, var(--site-accent) 16%, var(--background));
+}
+.walk-choice select:focus-visible {
+	outline: 2px solid var(--site-accent);
+	outline-offset: 2px;
+}
+@media (forced-colors: active) {
+	.walk-choice select {
+		appearance: auto;
+		padding-inline-end: 1rem;
+	}
+	.walk-choice::after {
+		content: none;
+	}
+}
+.walk-plate,
+.walk-terminal {
+	margin-inline: 0;
+	overflow: hidden;
+	border-radius: 0.8rem;
+	border: 1px solid var(--border);
+	background: var(--background);
+}
+.walk-plate figcaption,
+.walk-terminal figcaption {
+	display: flex;
+	align-items: center;
+	gap: 0.55rem;
+	padding: 0.75rem 1.2rem;
+	border-bottom: 1px solid var(--border);
+	color: var(--muted-foreground);
+}
+.walk-terminal {
+	background: var(--site-code);
+}
+.walk-terminal pre {
+	overflow-x: auto;
+	font: 0.82rem / 1.8 var(--font-mono);
+	padding: 1.25rem;
+}
+.walk-terminal pre:focus-visible {
+	outline: 2px solid var(--site-accent);
+	outline-offset: -3px;
+}
+.walk-tree {
+	list-style: none;
+	padding: 1.35rem 1.45rem;
+}
+.walk-tree strong {
+	font-weight: 650;
+}
+.walk-tree li {
+	position: relative;
+	padding: 0 0 1.45rem 1.85rem;
+}
+.walk-tree li::before {
+	content: "";
+	position: absolute;
+	top: 0.37rem;
+	left: 0;
+	width: 0.75rem;
+	height: 0.75rem;
+	border-radius: 50%;
+	border: 2px solid var(--route-ink);
+	background: var(--background);
+}
+.walk-tree li:not(:last-child)::after {
+	content: "";
+	position: absolute;
+	top: 1.1rem;
+	bottom: -0.37rem;
+	left: 0.32rem;
+	border-left: 2px solid var(--route-line);
+}
+.walk-tree li:last-child {
+	padding-bottom: 0;
+}
+.walk-tree code {
+	display: block;
+	color: var(--muted-foreground);
+	overflow-wrap: anywhere;
+	font-size: 0.77rem;
+}
+@media (max-width: 48rem) {
+	.walk-hero {
+		grid-template-columns: minmax(0, 1fr);
+		padding: 3rem 0 1rem;
+	}
+	.walk-hero .site-hero > div:last-child {
+		padding-inline: 1.3rem;
+	}
+	.walk-hero h1 {
+		font-size: clamp(2.7rem, 9vw, 4rem);
+	}
+	.walk-steps {
+		--thread-gap: 1.05rem;
+		padding: 1.5rem 1.2rem 2.5rem 0.8rem;
+	}
+	.walk-step::before,
+	.walk-step::after {
+		top: 2.5rem;
+	}
+	.walk-tools {
+		grid-template-columns: 1fr;
+		gap: 1.75rem;
+		padding-top: 1.5rem;
+	}
+	.walk-step {
+		grid-template: "copy" auto "art" auto / minmax(0, 1fr);
+		gap: 1.2rem;
+		padding-block: 1.5rem;
+	}
+	.walk-tree,
+	.walk-terminal pre {
+		padding: 1rem;
+	}
+}
+
+.walkthrough .walk-terminal pre {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+.walk-copy > .site-link {
+	display: inline-block;
+}

@@ -108,7 +108,7 @@ export async function createRelyingParty(crypto: CryptoContext, trustAnchors: Tr
 }
 ```
 
-Use the Leaf's `handleRequest()` to serve federation requests, and call the role from your OIDC application. The [host and role guide](https://oidfed.com/docs/features/1.1.entity-roles) explains how to choose an appropriate host. The [quickstart](https://oidfed.com/#quickstart) attaches both an OIDC Relying Party and a Credential Verifier to one Leaf.
+Use the Leaf's `handleRequest()` to serve federation requests, and call the role from your OIDC application. The [host and role guide](https://oidfed.com/docs/features/1.1.entity-roles) explains how to choose an appropriate host. The [participant walkthrough](https://oidfed.com/#quickstart) shows how to publish, enroll, and monitor a Leaf for your chosen OIDC or Wallet role.
 
 ## Resources
 

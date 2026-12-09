@@ -47,7 +47,7 @@ pnpm build:apps      # required when apps/* changes
 
 See the [test setup](#testing) before running the full suite or E2E tests. Commit your changes using the conventions below, then open a pull request against `main`.
 
-For documentation changes, run `pnpm check:docs` to check local links and heading anchors in the documentation site, root README, and Explorer guide. Run `pnpm check:snippets` after building the packages to compile examples from the root and library READMEs and the home page quickstart. See [local development](.github/maintainers/development.md) for the check that compiles marked TypeScript examples in the API and feature guides against the packed packages.
+For documentation changes, run `pnpm check:docs` to check local links and heading anchors in the documentation site, root README, and Explorer guide. Run `pnpm check:snippets` after building the packages to compile examples from the root and library READMEs and the homepage participant walkthrough. See [local development](.github/maintainers/development.md) for the check that compiles marked TypeScript examples in the API and feature guides against the packed packages.
 
 ### Security reports and automation
 

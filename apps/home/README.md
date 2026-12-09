@@ -1,6 +1,6 @@
 # OidFed Home
 
-The home site for the OidFed OpenID Federation SDK, including the documentation, ecosystem, and Trust Journal.
+The home site for the OidFed OpenID Federation SDK, including the documentation and ecosystem directory.
 
 Run `pnpm --filter @oidfed/home dev` from the repository root. TypeDoc generates every page under `/docs/api` from the public package entry points. Edit TypeScript declarations and docstrings to change the reference. Write workflows in `docs/features/`. The site prerenders both, keeps older topic bookmarks reachable, and links source files to GitHub.
 

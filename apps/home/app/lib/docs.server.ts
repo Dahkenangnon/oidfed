@@ -28,7 +28,6 @@ export const documentation = new Map(
 export const prerenderedPages = [
 	"/",
 	"/ecosystem",
-	"/trust-journal",
 	"/about",
 	...documentation.keys(),
 ];

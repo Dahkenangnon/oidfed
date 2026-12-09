@@ -325,8 +325,8 @@
 		display: block;
 		align-self: start;
 		position: sticky;
-		top: 1.5rem;
-		max-height: calc(100vh - 3rem);
+		top: calc(var(--site-header-height) + 1.5rem);
+		max-height: calc(100dvh - var(--site-header-height) - 3rem);
 		overflow-y: auto;
 		overscroll-behavior: contain;
 		padding-inline-end: 1rem;
@@ -343,13 +343,17 @@
 		gap: 2.5rem;
 	}
 
+	.docs-layout.resource-layout {
+		grid-template-columns: 16.5rem minmax(0, 1fr);
+	}
+
 	.docs-outline {
 		display: flex;
 		flex-direction: column;
 		align-self: start;
 		position: sticky;
-		top: 1.5rem;
-		max-height: calc(100vh - 3rem);
+		top: calc(var(--site-header-height) + 1.5rem);
+		max-height: calc(100dvh - var(--site-header-height) - 3rem);
 		border-inline-start: 1px solid var(--border);
 		padding-inline-start: 1.25rem;
 	}

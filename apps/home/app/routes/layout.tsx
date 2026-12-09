@@ -1,86 +1,63 @@
 import { GitHubIcon, OidfedLogo } from "@oidfed/ui";
-import { ArrowRight, Menu, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useMatch } from "react-router";
 import footerLogo from "../../../shared/assets/logos/footer-dark.webp";
-import { InstallCommand } from "../components/copy-button";
 import { ThemeToggle } from "../components/theme-toggle";
 import { DOCS, EXPLORER, FEDERATIONS, LEARN, REPOSITORY } from "../lib/links";
 
 const primaryLinks: { label: string; href: `/${string}` }[] = [
 	{ label: "Docs", href: DOCS },
 	{ label: "Ecosystem", href: "/ecosystem" },
-	{ label: "Trust Journal", href: "/trust-journal" },
+	{ label: "About", href: "/about" },
 ];
 
-const footerGroups = [
+const footerLinks = [
+	{ label: "API reference", href: `${DOCS}/api` },
+	{ label: "Learn", href: LEARN },
+	{ label: "Explorer", href: EXPLORER },
+	{ label: "Demo federations", href: FEDERATIONS },
 	{
-		label: "Build",
-		links: [
-			{ label: "Quickstart", href: "/#quickstart" },
-			{ label: "API reference", href: `${DOCS}/api` },
-			{ label: "Migrate to v3", href: `${DOCS}/features/11.9.migration-v3` },
-			{ label: "React Native", href: `${DOCS}/features/11.10.react-native` },
-		],
+		label: "OpenID Federation 1.1",
+		href: "https://openid.net/specs/openid-federation-1_1-final.html",
 	},
 	{
-		label: "Explore",
-		links: [
-			{ label: "Learn OpenID Federation", href: LEARN },
-			{ label: "Trust-chain Explorer", href: EXPLORER },
-			{ label: "Demo federations", href: FEDERATIONS },
-			{ label: "Trust Journal", href: "/trust-journal" },
-		],
+		label: "OpenID Connect profile",
+		href: "https://openid.net/specs/openid-federation-connect-1_1-final.html",
 	},
+	{ label: "About OidFed", href: "/about" },
 	{
-		label: "Standards",
-		links: [
-			{ label: "Ecosystem", href: "/ecosystem" },
-			{
-				label: "OpenID Federation 1.1",
-				href: "https://openid.net/specs/openid-federation-1_1-final.html",
-			},
-			{
-				label: "OpenID Connect profile",
-				href: "https://openid.net/specs/openid-federation-connect-1_1-final.html",
-			},
-		],
-	},
-	{
-		label: "Project",
-		links: [
-			{ label: "About OidFed", href: "/about" },
-			{ label: "Security", href: `${REPOSITORY}/blob/main/SECURITY.md` },
-		],
+		label: "Wallet profile (Draft 06)",
+		href: "https://openid.net/specs/openid-federation-wallet-1_0-06.html",
 	},
 ];
 
 export default function SiteLayout() {
-	const docs = useMatch(`${DOCS}/*`);
+	const home = Boolean(useMatch("/"));
 	return (
 		<div className="flex min-h-screen flex-col">
 			<a
 				href="#main-content"
-				className="sr-only focus:not-sr-only focus:absolute focus:z-10 focus:m-2 focus:rounded-md focus:bg-background focus:p-3 focus:font-semibold"
+				className="sr-only focus:not-sr-only focus:absolute focus:z-50 focus:m-2 focus:rounded-md focus:bg-background focus:p-3 focus:font-semibold"
 			>
 				Skip to content
 			</a>
-			<SiteHeader />
+			<SiteHeader home={home} />
 			<main id="main-content" tabIndex={-1} className="flex-1">
 				<Outlet />
 			</main>
-			{docs ? (
-				<footer className="border-t border-border px-5 py-2 text-center text-xs text-muted-foreground">
+			{home ? (
+				<SiteFooter />
+			) : (
+				<footer className="reader-footer border-t border-border px-5 pt-0.5 pb-3.5 text-center text-xs text-muted-foreground">
 					<CopyrightNotice />
 				</footer>
-			) : (
-				<SiteFooter />
 			)}
 		</div>
 	);
 }
 
-function SiteHeader() {
+function SiteHeader({ home }: { home: boolean }) {
 	const location = useLocation();
 	// The header is a full-width bar on every route. Documentation puts its
 	// navigation rail and outline at the viewport edges, so sharing one gutter
@@ -88,15 +65,22 @@ function SiteHeader() {
 	const shell = "w-full px-5 sm:px-6";
 	const menuId = useId();
 	const [open, setOpen] = useState(false);
+	const [scrolled, setScrolled] = useState(false);
 	const toggle = useRef<HTMLButtonElement>(null);
+
+	useEffect(() => {
+		if (!home) return;
+		const update = () => setScrolled(window.scrollY > 0);
+		update();
+		window.addEventListener("scroll", update, { passive: true });
+		return () => window.removeEventListener("scroll", update);
+	}, [home]);
 
 	useEffect(() => {
 		setOpen(false);
 	}, [location.key]);
 
-	// The menu is a disclosure rendered in the document flow rather than a modal,
-	// so it needs no focus trap: Escape closes it and hands focus back to the
-	// control that opened it.
+	// Escape closes the navigation disclosure and restores focus to the toggle.
 	useEffect(() => {
 		if (!open) return;
 		const onKeyDown = (event: KeyboardEvent) => {
@@ -109,8 +93,11 @@ function SiteHeader() {
 	}, [open]);
 
 	return (
-		<header>
-			<div className="border-b border-border">
+		<header
+			className={home ? "site-header walk-home-nav" : "site-header reader-nav"}
+			data-elevated={home && (scrolled || open) ? true : undefined}
+		>
+			<div>
 				<div
 					className={`flex min-h-16 items-center justify-between gap-5 ${shell}`}
 				>
@@ -189,71 +176,30 @@ function CopyrightNotice() {
 function SiteFooter() {
 	return (
 		<footer className="site-footer">
-			<div className="relative mx-auto max-w-6xl px-5 pt-12 pb-4 sm:px-8 sm:pt-16">
-				<div className="grid gap-10 md:gap-12">
-					<div className="flex min-w-0 flex-col items-center text-center">
-						<Link
-							to="/docs"
-							className="site-footer-cta inline-flex items-center gap-2 text-base font-semibold"
-						>
-							Start building <ArrowRight aria-hidden className="size-4" />
-						</Link>
-						<div className="mt-5">
-							<InstallCommand label="Core install command from footer" />
-						</div>
-					</div>
-					<nav
-						aria-labelledby="footer-heading"
-						className="grid grid-cols-2 items-start gap-x-5 gap-y-8 text-center sm:grid-cols-4"
-					>
-						<h2 id="footer-heading" className="sr-only">
-							Site
-						</h2>
-						{footerGroups.map(({ label, links }) => (
-							<div key={label}>
-								<h3 className="mb-3 text-sm font-semibold">{label}</h3>
-								<ul className="space-y-2.5 text-sm text-muted-foreground">
-									{links.map(({ label, href }) => (
-										<li key={href}>
-											{href.startsWith("/") ? (
-												<Link to={href} className="hover:text-foreground hover:underline">
-													{label}
-												</Link>
-											) : (
-												<a href={href} className="hover:text-foreground hover:underline">
-													{label}
-												</a>
-											)}
-										</li>
-									))}
-								</ul>
-							</div>
+			<div className="mx-auto max-w-6xl px-5 sm:px-8">
+				<img
+					src={footerLogo}
+					alt="OidFed"
+					width="1280"
+					height="427"
+					loading="lazy"
+					decoding="async"
+					className="mx-auto w-64 max-w-full py-4 sm:w-96"
+				/>
+				<nav aria-label="Footer" className="border-t border-border pt-3">
+					<ul className="grid grid-cols-2 gap-x-4 text-center text-sm text-muted-foreground sm:flex sm:flex-wrap sm:justify-center sm:gap-x-5 lg:justify-between">
+						{footerLinks.map(({ label, href }) => (
+							<li key={href}>
+								<Link to={href} className="inline-block py-1 hover:text-foreground hover:underline">
+									{label}
+								</Link>
+							</li>
 						))}
-					</nav>
-				</div>
-				<div className="site-footer-signature text-center">
-					<Link to="/" aria-label="OidFed home" className="site-footer-wordmark">
-						<img src={footerLogo} alt="" width="1280" height="427" loading="lazy" decoding="async" />
-					</Link>
-				</div>
-				<div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-border pt-3">
-					<p className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground sm:text-sm">
-						<CopyrightNotice />
-						<a className="site-link" href={`${REPOSITORY}/blob/main/LICENSE`}>
-							Libraries: Apache-2.0
-						</a>
-						<a className="site-link" href={`${REPOSITORY}/blob/main/apps/home/LICENSE`}>
-							This site: MIT
-						</a>
-					</p>
-					<a
-						href={REPOSITORY}
-						aria-label="OidFed on GitHub"
-						className="site-footer-cta inline-flex items-center gap-2 text-sm font-semibold"
-					>
-						<GitHubIcon className="size-4" /> GitHub
-					</a>
-				</div>
+					</ul>
+				</nav>
+				<p className="py-3 text-center text-xs text-muted-foreground">
+					<CopyrightNotice />
+				</p>
 			</div>
 		</footer>
 	);

@@ -7,24 +7,42 @@ async function footer(path) {
 	const html = await readFile(page, "utf8");
 	const match = html.match(/<footer\b[^>]*>([\s\S]*?)<\/footer>/);
 	assert.ok(match, page.pathname);
+	if (path) {
+		assert.match(html, /<header class="site-header reader-nav"/);
+		assert.match(match[0], /<footer class="reader-footer\b/);
+		if (!path.startsWith("docs/")) {
+			assert.match(html, /class="docs-layout resource-layout /);
+			assert.match(html, /aria-label="Project resources"/);
+			assert.match(html, /<header class="resource-hero [^"]*"><div class="site-hero-shapes" aria-hidden="true"/);
+		} else {
+			assert.doesNotMatch(html, /class="site-hero-shapes"/);
+		}
+	}
 	return match[1];
 }
 
-test("documentation pages prerender a single copyright row", async () => {
-	for (const path of ["docs/", "docs/api/wallet/", "docs/features/16.wallet/"]) {
+test("all secondary pages share the compact globe footer", async () => {
+	for (const path of ["docs/", "docs/api/wallet/", "docs/features/16.wallet/", "about/", "ecosystem/"]) {
 		const content = await footer(path);
 		assert.match(content.replace(/<[^>]+>/g, "").trim(), /^© \d{4} Yamonwan Justin Dah-kenangnon$/);
 		assert.doesNotMatch(content, /<(?:a|nav|button)\b/);
 	}
 });
 
-test("public pages retain footer navigation and licenses", async () => {
-	for (const path of ["", "about/", "ecosystem/", "trust-journal/"]) {
-		const content = await footer(path);
-		assert.match(content, /<nav\b/);
-		assert.match(content, /Libraries: Apache-2\.0/);
-		assert.match(content, /This site: MIT/);
-	}
+test("the home footer starts with the wordmark and offers exactly eight destinations", async () => {
+	const content = await footer("");
+	assert.match(content, /^\s*<div\b[^>]*>\s*<img\b[^>]*alt="OidFed"/);
+	const destinations = Array.from(content.matchAll(/<a\b[^>]*\bhref="([^"]+)"/g), (match) => match[1]);
+	assert.deepEqual(destinations, [
+		"/docs/api",
+		"https://learn.oidfed.com",
+		"https://explore.oidfed.com",
+		"https://fed.oidfed.com",
+		"https://openid.net/specs/openid-federation-1_1-final.html",
+		"https://openid.net/specs/openid-federation-connect-1_1-final.html",
+		"/about",
+		"https://openid.net/specs/openid-federation-wallet-1_0-06.html",
+	]);
 });
 
 test("the public footer loads a compact wordmark on demand", async () => {
@@ -32,7 +50,6 @@ test("the public footer loads a compact wordmark on demand", async () => {
 	const image = html.match(/<img\b[^>]*footer-dark[^>]*>/)?.[0];
 	assert.ok(image);
 	assert.match(image, /loading="lazy"/);
-	assert.match(image, /alt=""/);
 	const path = image.match(/src="([^"]+)"/)?.[1];
 	assert.ok(path?.startsWith("/assets/"));
 	const bytes = await readFile(new URL("../build/client"+path,import.meta.url));

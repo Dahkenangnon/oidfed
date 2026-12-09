@@ -14,13 +14,18 @@ export function loader({ request }: LoaderFunctionArgs) {
 
 export function meta({ loaderData }: { loaderData?: Awaited<ReturnType<typeof loader>> }) {
 	return buildMeta({
-		title: "Documentation moved",
+		title: "Page moved",
 		description:
-			"Follow this bookmark to the current OidFed API reference or the feature guide for this workflow.",
+			"Follow your saved OidFed bookmark to its current page. Update the bookmark to use the new address directly.",
 		path: loaderData?.destination ?? "/docs/api",
 		noindex: true,
 	});
 }
+
+const destinationLabels: Record<string, string> = {
+	"/": "Continue to the homepage",
+	"/ecosystem": "Continue to the ecosystem directory",
+};
 
 /** Fragments stay in the browser, so resolve them after hydration on static hosts. */
 export default function MovedDocument() {
@@ -33,7 +38,7 @@ export default function MovedDocument() {
 	return (
 		<main className="mx-auto max-w-3xl p-8">
 			<a className="site-link" href={destination}>
-				Continue to the current documentation
+				{destinationLabels[destination] ?? "Continue to the current documentation"}
 			</a>
 		</main>
 	);

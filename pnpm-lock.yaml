@@ -284,6 +284,9 @@ importers:
       '@react-router/node':
         specifier: ^8.5.2
         version: 8.5.2(react-router@8.5.2(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(typescript@6.0.3)
+      d3-geo:
+        specifier: 3.1.2
+        version: 3.1.2
       isbot:
         specifier: ^5
         version: 5.2.3
@@ -309,6 +312,9 @@ importers:
       '@tailwindcss/vite':
         specifier: ^4.3.5
         version: 4.3.5(vite@8.3.8(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1))
+      '@types/d3-geo':
+        specifier: 3.1.1
+        version: 3.1.1
       '@types/markdown-it':
         specifier: ^14.2.0
         version: 14.2.0

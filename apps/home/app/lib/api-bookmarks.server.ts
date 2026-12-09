@@ -10,7 +10,10 @@ const topics: Record<string, string> = {
 	oidc: "registration roles schemas",
 	wallet: "wallet",
 };
-export const movedPages = new Map<string, string>();
+export const movedPages = new Map<string, string>([
+	["/home2", "/"],
+	["/trust-journal", "/ecosystem"],
+]);
 for (const [pkg, names] of Object.entries(topics)) {
 	for (const topic of names.split(" "))
 		movedPages.set(`/docs/api/${pkg}/${topic}`, `/docs/api/${pkg}`);

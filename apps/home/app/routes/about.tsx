@@ -1,7 +1,7 @@
 import { Badge } from "@oidfed/ui";
 import { ArrowRight, Globe, Package, Terminal } from "lucide-react";
 import { RowHeader, SectionIntro, SectionTitle } from "../components/section-ui";
-import { SiteHero } from "../components/site-hero";
+import { ResourceHeading } from "../components/resource-heading";
 import { DOCS, REPOSITORY } from "../lib/links";
 import { buildMeta, DOMAIN } from "../lib/seo";
 
@@ -83,11 +83,11 @@ export default function About() {
 
 function Hero() {
 	return (
-		<SiteHero
+		<ResourceHeading
 			title="About OidFed"
 			description="OidFed is an open-source JavaScript and TypeScript project for building federations and understanding how trust flows between their participants."
 		>
-			<div className="mt-7 flex flex-wrap justify-center gap-3">
+			<div className="mt-5 flex flex-wrap gap-3">
 				<a href={`${DOCS}/api`} className="site-button">
 					Browse the API
 				</a>
@@ -95,7 +95,7 @@ function Hero() {
 					View on GitHub
 				</a>
 			</div>
-		</SiteHero>
+		</ResourceHeading>
 	);
 }
 
@@ -106,7 +106,7 @@ function Hero() {
 function Architecture() {
 	return (
 		<section className="border-b border-border/60">
-			<div className="mx-auto max-w-6xl px-6 py-20 lg:py-24">
+			<div className="max-w-6xl py-10">
 				<div className="grid gap-10 lg:grid-cols-[1fr_1.6fr] lg:gap-16">
 					{/* Left intro */}
 					<div className="lg:sticky lg:top-24 lg:self-start">

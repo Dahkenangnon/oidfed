@@ -5,7 +5,7 @@
 ## Start here
 
 - [Documentation](https://oidfed.com/docs): Feature guides, example code, package API reference, and migration instructions.
-- [TypeScript quickstart](https://oidfed.com/#quickstart): Create a Trust Anchor, an Intermediate, or a Leaf. A fourth example composes an OIDC Relying Party and a wallet Credential Verifier on one Leaf.
+- [Participant walkthrough](https://oidfed.com/#quickstart): Choose an OIDC or Wallet role and follow a participant through enrollment, publication, key rotation, and monitoring.
 - [Choose a federation host](https://oidfed.com/docs/features/1.1.entity-roles): Create a host, attach protocol roles, and enroll participants with their immediate superior.
 - [OIDC and OAuth workflows](https://oidfed.com/docs/features/15.oidc-and-oauth): OpenID Providers and Relying Parties, OAuth clients, authorization servers, and protected resources. Use automatic or explicit client registration with your protocol engine.
 - [Wallet workflows](https://oidfed.com/docs/features/16.wallet): Discover issuers, authenticate a wallet for issuance, and validate a request from an organization or an attested terminal.
@@ -29,13 +29,13 @@ OidFed implements [OpenID Federation 1.1](https://openid.net/specs/openid-federa
 
 ## Apps
 
-- [@oidfed/home](https://oidfed.com): Library quickstart, ecosystem, and Trust Journal. Machine-readable overview: <https://oidfed.com/llms.txt>.
+- [@oidfed/home](https://oidfed.com): Library walkthrough, ecosystem directory, and standards updates. Machine-readable overview: <https://oidfed.com/llms.txt>.
 - [@oidfed/explorer](https://explore.oidfed.com): Visual federation-exploration tool — inspect entity configurations, trace trust chains, browse metadata, validate topology. Browser-based, no backend. Machine-readable overview: <https://explore.oidfed.com/llms.txt>.
 - [@oidfed/learn](https://learn.oidfed.com): Interactive OpenID Federation 1.0 course — 15 lessons from first principles to federation topology design. Machine-readable overview: <https://learn.oidfed.com/llms.txt>.
 
 ## Documentation
 
-- [Trust Journal](https://oidfed.com/trust-journal) collects standards updates, guides, deployment reports, and related digital trust resources.
+- [OpenID Federation ecosystem](https://oidfed.com/ecosystem) lists specifications by publisher and maturity, standards updates, deployment profiles, implementations, and further reading.
 - [v3 Migration](https://oidfed.com/docs/features/11.9.migration-v3) covers dependency, crypto, storage, and public API changes.
 - [React Native Compatibility](https://oidfed.com/docs/features/11.10.react-native) covers Metro, URL parsing, and streaming HTTP setup for mobile apps using Core or Wallet.
 - [Wiring Guide](https://oidfed.com/docs/features/11.5.http-wiring): End-to-end integration with Express.js and `panva/node-oidc-provider`. Worked eduGAIN-topology example covering Trust Anchor, Intermediate, OP, and RP.

@@ -1,0 +1,61 @@
+/* Keep all three fields visible when the directory shares space with the reading rail. */
+.ecosystem-catalogue {
+	width: 100%;
+	max-width: 100%;
+	table-layout: fixed;
+	border-collapse: collapse;
+	text-align: start;
+	font-size: 0.9375rem;
+}
+
+.ecosystem-catalogue caption {
+	margin-block: 2rem 0.75rem;
+	text-align: start;
+	font-size: 1.25rem;
+	font-weight: 650;
+}
+
+.ecosystem-catalogue th,
+.ecosystem-catalogue td {
+	padding: 0.75rem 0.75rem 0.75rem 0;
+	text-align: start;
+	vertical-align: top;
+	overflow-wrap: anywhere;
+	border-bottom: 1px solid var(--border);
+}
+
+.ecosystem-catalogue thead th {
+	padding-block: 0.5rem;
+	font-size: 0.8125rem;
+	color: var(--muted-foreground);
+}
+
+.ecosystem-catalogue thead th:first-child {
+	width: 33%;
+}
+
+.ecosystem-catalogue thead th:nth-child(2) {
+	width: 22%;
+}
+
+.ecosystem-catalogue small {
+	display: block;
+	margin-top: 0.25rem;
+	font-weight: 400;
+	color: var(--muted-foreground);
+}
+
+@media (width < 36rem) {
+	.ecosystem-catalogue {
+		font-size: 0.875rem;
+	}
+
+	.ecosystem-catalogue th,
+	.ecosystem-catalogue td {
+		padding-inline-end: 0.375rem;
+	}
+
+	.ecosystem-catalogue thead th:nth-child(2) {
+		width: 26%;
+	}
+}

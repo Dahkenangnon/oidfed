@@ -43,7 +43,7 @@
 		"test:storage:adapters": "bash examples/adapters/tests/test-services.sh",
 		"test:scripts": "node --test tests/scripts/*.test.mjs",
 		"check:docs": "pnpm docs:api && pnpm --dir apps/home exec tsx scripts/check-doc-links.ts",
-		"check:snippets": "node scripts/check-doc-snippets.mjs && node scripts/check-wallet-guide-examples.mjs",
+		"check:snippets": "node scripts/check-doc-snippets.mjs && node scripts/check-wallet-guide-examples.mjs && pnpm --filter @oidfed/home exec node --import tsx --test test/participant-walkthrough.test.ts",
 		"prepare": "husky",
 		"commit": "commit",
 		"commitlint": "commitlint --edit",

@@ -11,24 +11,25 @@ import {
 	Library,
 } from "lucide-react";
 import { RegionPill, RowHeader, SectionIntro, SectionTitle } from "../components/section-ui";
-import { Link } from "react-router";
-import { SiteHero } from "../components/site-hero";
+import { catalogue } from "../lib/federation-catalogue";
+import "./ecosystem.css";
+import { ResourceHeading } from "../components/resource-heading";
 import { buildMeta, DOMAIN } from "../lib/seo";
 
 export function meta() {
 	return buildMeta({
-		title: "Ecosystem: OpenID Federation adoption and pilots",
+		title: "OpenID Federation ecosystem",
 		description:
-			"Who is adopting OpenID Federation: the EU Digital Identity Wallet, Italy’s SPID and CIE, the eduGAIN pilot, and AI-agent identity research.",
+			"Browse OpenID Federation specifications, standards updates, deployment profiles, implementations, and interoperability reports.",
 		path: "/ecosystem",
 		jsonLd: {
 			"@context": "https://schema.org",
-			"@type": "WebPage",
+			"@type": "CollectionPage",
 			"@id": `${DOMAIN}/ecosystem#webpage`,
 			url: `${DOMAIN}/ecosystem`,
 			name: "OpenID Federation Ecosystem",
 			description:
-				"Documented adoption and interest in OpenID Federation across governments, academic networks, and AI-agent identity research.",
+				"Specifications, deployment profiles, implementations, and standards updates for OpenID Federation.",
 			isPartOf: { "@id": `${DOMAIN}/#website` },
 			about: [
 				{ "@type": "Thing", name: "OpenID Federation" },
@@ -51,6 +52,13 @@ const sectorGroups = [
 		Icon: Landmark,
 		title: "Government & national digital identity",
 		entries: [
+			{
+				name: "Findynet Federated Trust Node",
+				status: "Operator software requirements · April 2024",
+				region: "FI",
+				detail: "Describes operating a node as a Leaf, Intermediate, or Trust Anchor, including support for multiple anchors.",
+				href: "https://findynet.fi/wp-content/uploads/2024/04/federated-trust-node-specification.pdf",
+			},
 			{
 				name: "European Digital Identity Wallet trust architecture",
 				status: "Architecture and Reference Framework",
@@ -90,6 +98,20 @@ const sectorGroups = [
 		Icon: GraduationCap,
 		title: "Academic & research networks",
 		entries: [
+			{
+				name: "GakuNin modernization",
+				status: "Architecture proposal · NII Open Forum 2026",
+				region: "JP",
+				detail: "NII and OpenID Foundation Japan describe a possible wallet and federation architecture for Japanese research and education.",
+				href: "https://service-event.nii.ac.jp/openforum/detail/32?attach=true&fld=Timetable2_shiryou_file#page=11",
+			},
+			{
+				name: "InCommon investment in OpenID Federation",
+				status: "Deployment plan",
+				region: "US",
+				detail: "InCommon outlines its participation in the eduGAIN pilot and plans for infrastructure testing.",
+				href: "https://incommon.org/resources/blogs/incommon-investment-in-openid-federation",
+			},
 			{
 				name: "eduGAIN — OpenID Federation pilot",
 				status: "Pilot findings (August 2026)",
@@ -252,10 +274,40 @@ const fapiAdjacent = [
 const furtherReading: {
 	name: string;
 	source: string;
-	date: string;
+	date?: string;
 	detail: string;
 	href: string;
 }[] = [
+	{
+		name: "OpenID Federation explained",
+		source: "Credenco",
+		detail: "Introduces federation roles and chains through an education credential example.",
+		href: "https://www.credenco.com/explained/openid-federation",
+	},
+	{
+		name: "OpenID Federation and Trust Chains Guide",
+		source: "NHI Mgmt Group",
+		detail: "A practitioner’s guide to trust chains and federation policy in OAuth and OIDC.",
+		href: "https://nhimg.org/openid-federation-guide",
+	},
+	{
+		name: "Building bridges between the EUDI Wallet and OpenID Federation",
+		source: "TDI 2025 · slides",
+		detail: "Compares the EUDI Wallet certificate and trusted-list model with OpenID Federation.",
+		href: "https://st.fbk.eu/assets/areas/events/TDI2025/slides/2_1_Marino_Cerqua.pdf",
+	},
+	{
+		name: "OpenID4VC High Assurance Interoperability Profile 1.0",
+		source: "OpenID Foundation · related specification",
+		detail: "Profiles OpenID4VCI and OpenID4VP for high-assurance credential issuance and presentation.",
+		href: "https://openid.net/specs/openid4vc-high-assurance-interoperability-profile-1_0-final.html",
+	},
+	{
+		name: "GitHub Actions OIDC Federation Hardening Guide",
+		source: "NHI Mgmt Group · workload identity",
+		detail: "Covers cloud trust policies for GitHub Actions OIDC token exchanges.",
+		href: "https://nhimg.org/github-actions-oidc-federation-guide",
+	},
 	{
 		name: "A Trusted Foundation for the EUDI Wallet in Research and Education",
 		source: "Paul den Hertog, Niels van Dijk, Klaas Wierenga · GÉANT CONNECT",
@@ -271,14 +323,6 @@ const furtherReading: {
 		detail:
 			"Spec co-editor retrospective on a decade of work — from Lucy Lynch challenging Roland Hedberg at TNC 2016 to Final status, security analysis by University of Stuttgart, and the 2026 Amsterdam interop.",
 		href: "https://self-issued.info/?p=2813",
-	},
-	{
-		name: "Nine countries prove OpenID Federation interoperability",
-		source: "OpenID Foundation",
-		date: "Feb 2026",
-		detail:
-			"Twelve implementers, nine independent implementations, nine countries — Croatia, Finland, Greece, Italy, Netherlands, Poland, Serbia, Sweden, US — successfully interop-tested at TIIME Amsterdam.",
-		href: "https://openid.net/nine-countries-prove-openid-federation-interoperability/",
 	},
 	{
 		name: "Selecting OpenID Federation for the DCC & Credential Engine Issuer Registry",
@@ -314,54 +358,61 @@ const furtherReading: {
 	},
 ];
 
-const specDocs = [
+const pageSections = [
+	{ id: "specifications", label: "Specifications" },
+	{ id: "standards", label: "Standards updates" },
+	{ id: "deployments", label: "Deployment profiles and pilots" },
+	{ id: "guides", label: "Implementations and interoperability" },
+	{ id: "related", label: "Further reading" },
+];
+
+const standardsUpdates = [
 	{
-		label: "OpenID Federation 1.0",
-		status: "Final",
-		href: "https://openid.net/specs/openid-federation-1_0.html",
-		implemented: true,
+		date: "2026-12-07",
+		title: "First draft of Well-Known Binding",
+		href: "https://openid.net/specs/openid-federation-well-known-binding-1_0-00.html",
+		description: "Entities can bind their well-known documents and protocol keys to their signed Entity Configuration.",
 	},
 	{
-		label: "OpenID Federation 1.1",
-		status: "Final",
-		href: "https://openid.net/specs/openid-federation-1_1-final.html",
-		implemented: true,
+		date: "2026-11-20",
+		title: "ACME working group publishes revision 01",
+		href: "https://datatracker.ietf.org/doc/html/draft-ietf-acme-openid-federation-01",
+		description: "The updated draft describes ACME certificate issuance using federation trust.",
 	},
 	{
-		label: "OpenID Federation for OpenID Connect 1.1",
-		status: "Final",
-		href: "https://openid.net/specs/openid-federation-connect-1_1-final.html",
-		implemented: true,
+		title: "Entity Collection enters public review",
+		href: "https://openid.net/public-review-period-for-proposed-implementers-draft-of-openid-federation-entity-collection-endpoint/",
+		description:
+			"The announced review period for the proposed first Implementer’s Draft runs through 31 December 2026.",
+		date: "2026-11-16",
 	},
 	{
-		label: "OpenID Federation Extended Subordinate Listing 1.0",
-		status: "Implementer’s Draft 1",
-		href: "https://openid.net/specs/openid-federation-extended-listing-1_0-ID1.html",
-		implemented: true,
+		title: "Entity Collection Endpoint 1.0, Draft 02",
+		href: "https://openid.net/specs/openid-federation-entity-collection-1_0-02.html",
+		description:
+			"Clarifies what can change between pages, when a continuation may be invalidated, and how clients should verify returned Trust Marks.",
+		date: "2026-11-13",
 	},
 	{
-		label: "OpenID Federation Subordinate Events Endpoint 1.0",
-		status: "Implementer’s Draft 1",
-		href: "https://openid.net/specs/openid-federation-subordinate-events-1_0-ID1.html",
-		implemented: true,
-	},
-	{
-		label: "OpenID Federation Entity Collection 1.0",
-		status: "Draft 01",
-		href: "https://openid.net/specs/openid-federation-entity-collection-1_0-01.html",
-		implemented: true,
-	},
-	{
-		label: "OpenID Federation for Wallet Architectures 1.0",
-		status: "Draft 06 (experimental)",
+		title: "Wallet Architectures 1.0, Draft 06",
 		href: "https://openid.net/specs/openid-federation-wallet-1_0-06.html",
-		implemented: true,
+		description:
+			"Introduces Credential Verifier Providers and explains how a wallet evaluates a Verifier Attestation and ties it to an OpenID4VP request.",
+		date: "2026-11-12",
 	},
 	{
-		label: "ACME with OpenID Federation 1.0",
-		status: "Expired Internet-Draft",
-		href: "https://datatracker.ietf.org/doc/draft-ietf-acme-openid-federation/",
-		implemented: false,
+		title: "Implementer’s Drafts approved for two Federation extensions",
+		href: "https://openid.net/implementers-drafts-of-two-openid-federation-extensions-approved/",
+		description:
+			"Links to the approved drafts for Extended Subordinate Listing and the Subordinate Events Endpoint.",
+		date: "2026-09-09",
+	},
+	{
+		title: "OpenID Federation 1.1 final specifications",
+		href: "https://openid.net/openid-federation-1-1-final-specifications-approved/",
+		description:
+			"Links to the two final specifications covering the protocol-independent trust framework and its OpenID Connect and OAuth bindings.",
+		date: "2026-05-06",
 	},
 ];
 
@@ -372,37 +423,24 @@ const specDocs = [
 export default function Ecosystem() {
 	return (
 		<div>
-			<Hero />
+			<ResourceHeading
+				title="OpenID Federation ecosystem"
+				description="Find the specifications behind a federation, see how deployments apply them, and follow the latest standards work."
+			/>
+			<nav aria-label="On this page" className="border-y border-border py-3">
+				<ul className="flex flex-wrap gap-x-5 gap-y-2 text-sm">
+					{pageSections.map(({ id, label }) => <li key={id}><a className="site-link" href={`#${id}`}>{label}</a></li>)}
+				</ul>
+			</nav>
+			<SpecStatus />
+			<StandardsUpdates />
 			<AdoptionBySector />
 			<Interoperability />
 			<Implementations />
 			<OurImplementation />
-			<SpecStatus />
 			<FurtherReading />
 			<FamilySignals />
 		</div>
-	);
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// §01 · Hero
-// ─────────────────────────────────────────────────────────────────────────────
-
-function Hero() {
-	return (
-		<SiteHero
-			title="OpenID Federation in practice"
-			description="See how governments and research networks use federation, what interoperability pilots have tested, and which specifications are ready to implement."
-		>
-			<div className="mt-7 flex flex-wrap justify-center gap-3">
-				<a href="#specifications" className="site-button">
-					View specifications <ArrowRight aria-hidden className="size-4" />
-				</a>
-				<Link to="/trust-journal" className="site-button site-button-outline">
-					Trust Journal
-				</Link>
-			</div>
-		</SiteHero>
 	);
 }
 
@@ -412,13 +450,12 @@ function Hero() {
 
 function AdoptionBySector() {
 	return (
-		<section className="border-b border-border/60 bg-muted/30">
-			<div className="mx-auto max-w-6xl px-6 py-20 lg:py-24">
+		<section id="deployments" className="border-b border-border/60">
+			<div className="max-w-6xl py-10">
 				<div className="max-w-2xl">
-					<SectionTitle>Deployments and pilots by sector</SectionTitle>
+					<SectionTitle>Deployment profiles and pilots</SectionTitle>
 					<SectionIntro>
-						Documented examples of OpenID Federation being adopted, piloted, or specified across
-						sectors. Every entry links to an authoritative source.
+						Published deployment rules, pilot reports, and architecture proposals, grouped by sector.
 					</SectionIntro>
 				</div>
 
@@ -473,13 +510,12 @@ function AdoptionBySector() {
 
 function Interoperability() {
 	return (
-		<section className="border-b border-border/60">
-			<div className="mx-auto max-w-6xl px-6 py-20 lg:py-24">
+		<section id="guides" className="border-b border-border/60">
+			<div className="max-w-6xl py-10">
 				<div className="max-w-2xl">
-					<SectionTitle>Interoperability events</SectionTitle>
+					<SectionTitle>Implementations and interoperability</SectionTitle>
 					<SectionIntro>
-						OpenID Federation implementations meet to interoperate. Two recent events anchor the
-						specification's maturity.
+						Interop reports show which federation operations independent implementations exercised together.
 					</SectionIntro>
 				</div>
 
@@ -525,8 +561,8 @@ function Interoperability() {
 
 function Implementations() {
 	return (
-		<section className="border-b border-border/60 bg-muted/30">
-			<div className="mx-auto max-w-6xl px-6 py-20 lg:py-24">
+		<section className="border-b border-border/60">
+			<div className="max-w-6xl py-10">
 				<div className="max-w-2xl">
 					<SectionTitle>OpenID Federation implementations</SectionTitle>
 					<SectionIntro>
@@ -614,7 +650,7 @@ function Implementations() {
 function OurImplementation() {
 	return (
 		<section className="border-b border-border/60">
-			<div className="mx-auto max-w-6xl px-6 py-20 lg:py-24">
+			<div className="max-w-6xl py-10">
 				<div className="max-w-2xl">
 					<SectionTitle>OpenID Federation for JavaScript</SectionTitle>
 					<SectionIntro>
@@ -719,43 +755,49 @@ function Mini({
 
 function SpecStatus() {
 	return (
-		<section id="specifications" className="scroll-mt-8 border-b border-border bg-muted/30">
-			<div className="mx-auto grid max-w-6xl gap-9 px-5 py-16 sm:px-8 lg:grid-cols-[1fr_1.5fr] lg:gap-14 lg:py-22">
-				<div>
-					<h2 className="site-section-title">OpenID Federation specifications</h2>
-					<p className="mt-4 leading-relaxed text-muted-foreground">
-						OpenID Federation 1.0 became final in February 2026. The two final 1.1 specifications,
-						approved in May, cover the core trust framework and the OpenID Connect and OAuth
-						bindings.
-					</p>
-					<p className="mt-3 leading-relaxed text-muted-foreground">
-						The Trust Journal tracks publications from the standards working groups.
-					</p>
-					<Link
-						to="/trust-journal#standards"
-						className="site-link mt-5 inline-flex items-center gap-2 text-sm font-medium"
-					>
-						Standards updates <ArrowRight aria-hidden className="size-4" />
-					</Link>
-				</div>
-				<ul className="divide-y divide-border rounded-xl border border-border bg-card">
-					{specDocs.map(({ label, status, href, implemented }) => (
-						<li key={href}>
-							<a href={href} className="group flex items-start gap-3 p-4 hover:bg-site-code sm:p-5">
-								<div className="min-w-0 flex-1">
-									<p className="text-sm font-semibold">{label}</p>
-									<p className="mt-1 text-xs text-muted-foreground">{status}</p>
-								</div>
-								{implemented && <Badge variant="secondary">Implemented</Badge>}
-								<ArrowUpRight
-									aria-hidden
-									className="mt-0.5 size-4 shrink-0 text-muted-foreground group-hover:text-site-accent"
-								/>
-							</a>
-						</li>
-					))}
-				</ul>
-			</div>
+		<section id="specifications" className="max-w-6xl border-b border-border py-10">
+			<SectionTitle>Specifications</SectionTitle>
+			<SectionIntro>Publisher status and OidFed implementation versions are shown separately. Statuses checked on 9 December 2026.</SectionIntro>
+			{catalogue.map(({ title, publications }) => (
+				<table key={title} className="ecosystem-catalogue">
+					<caption>{title}</caption>
+					<thead><tr>
+						<th scope="col">Publication</th>
+						<th scope="col">Publisher status</th>
+						<th scope="col">Federation use</th>
+					</tr></thead>
+					<tbody>{publications.map((item) => (
+						<tr key={item.href}>
+							<th scope="row">
+								<a className="site-link" href={item.href}>{item.title}</a>
+								<small>{item.publisher}</small>
+							</th>
+							<td>{item.status}{item.implemented && <small>OidFed implements {item.implemented}</small>}</td>
+							<td>{item.use}
+								{item.companions?.map(({ label, href }) => <a key={href} className="site-link block" href={href}>{label}</a>)}
+							</td>
+						</tr>
+					))}</tbody>
+				</table>
+			))}
+		</section>
+	);
+}
+
+const updateDate = new Intl.DateTimeFormat("en-GB", { dateStyle: "medium", timeZone: "UTC" });
+
+function StandardsUpdates() {
+	return (
+		<section id="standards" className="max-w-6xl border-b border-border py-10">
+			<SectionTitle>Standards updates</SectionTitle>
+			<ul className="mt-6 divide-y divide-border">
+				{standardsUpdates.map(({ date, title, href, description }) => (
+					<li key={href} className="grid gap-1 py-3 sm:grid-cols-[8rem_1fr]">
+						<time className="text-sm text-muted-foreground" dateTime={date}>{updateDate.format(new Date(date))}</time>
+						<div><a className="site-link font-semibold" href={href}>{title}</a><p className="mt-1 text-sm">{description}</p></div>
+					</li>
+				))}
+			</ul>
 		</section>
 	);
 }
@@ -766,8 +808,8 @@ function SpecStatus() {
 
 function FurtherReading() {
 	return (
-		<section className="border-b border-border/60">
-			<div className="mx-auto max-w-6xl px-6 py-20 lg:py-24">
+		<section id="related" className="border-b border-border/60">
+			<div className="max-w-6xl py-10">
 				<div className="max-w-2xl">
 					<SectionTitle>Further reading</SectionTitle>
 					<SectionIntro>
@@ -798,7 +840,7 @@ function FurtherReading() {
 										{item.name}
 									</div>
 									<div className="mt-1.5 font-mono text-[10.5px] uppercase tracking-[0.18em] text-muted-foreground">
-										{item.source} · {item.date}
+										{item.source}{item.date && ` · ${item.date}`}
 									</div>
 									<p className="mt-2 text-[13.5px] leading-relaxed text-muted-foreground">
 										{item.detail}
@@ -821,7 +863,7 @@ function FurtherReading() {
 function FamilySignals() {
 	return (
 		<section className="border-b border-border/60">
-			<div className="mx-auto max-w-6xl px-6 py-16 lg:py-20">
+			<div className="max-w-6xl py-10">
 				<div className="max-w-2xl">
 					<SectionTitle>Related profiles in finance and healthcare</SectionTitle>
 					<SectionIntro>

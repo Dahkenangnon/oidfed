@@ -3,13 +3,9 @@
  * Documentation guard: typecheck the TypeScript the project publishes as
  * copy-paste examples.
  *
- * The home page carries its quickstart snippets as template literals inside
- * `apps/home/app/components/quickstart.tsx`, and the guides carry theirs in
- * fenced blocks. Neither form is visible to `tsc`, so a published example can
- * drift from the API it demonstrates — a missing `await`, a renamed option, a
- * version pin for a major that was never released — without any check failing.
- * This script extracts every snippet, writes it to a scratch project wired to
- * the built package types, and runs `tsc --noEmit` over the set.
+ * This script extracts standalone TypeScript examples from package READMEs
+ * and checks them against the built package types. The Home app tests its
+ * contextual walkthrough snippets against those same public APIs.
  *
  * Requires the workspace packages to be built, because it checks the published
  * surface (`dist/index.d.ts`) rather than the source: run `pnpm build` first.
@@ -37,8 +33,6 @@ const PACKAGES = ["core", "crypto", "authority", "leaf", "oidc", "wallet"];
 /** Published subpath exports the snippets import directly. */
 const PACKAGE_SUBPATHS = ["crypto/web", "crypto/jose"];
 
-const QUICKSTART_SOURCE = "apps/home/app/components/quickstart.tsx";
-
 /**
  * Markdown whose TypeScript fences are written to stand on their own, so each
  * one compiles as a module in isolation.
@@ -65,24 +59,6 @@ const MARKDOWN_SOURCES = [
  * `fragment` blocks quote a declaration out of context and never stood alone.
  */
 const SKIP_FENCE = /\b(signature|fragment|no-check|nocheck|pseudo|ignore)\b/;
-
-/**
- * Pull the quickstart examples out of the home page component.
- * Pure: takes the component source, returns `{ id, code }` for each example in
- * declaration order. The `code` field is the template literal with its escapes
- * resolved, so it is valid TypeScript again.
- */
-export function extractQuickstartExamples(source) {
-	const examples = [];
-	const ids = [...source.matchAll(/^\t\tid: "([^"]+)",$/gm)].map(([, id]) => id);
-	const bodies = [...source.matchAll(/^\t\tcode: `((?:[^`\\]|\\[\s\S])*)`,$/gm)].map(([, body]) =>
-		body.replace(/\\`/g, "`").replace(/\\\$/g, "$").replace(/\\\\/g, "\\"),
-	);
-	for (const [index, code] of bodies.entries()) {
-		examples.push({ id: ids[index] ?? `example-${index + 1}`, code });
-	}
-	return examples;
-}
 
 /**
  * Pull fenced TypeScript out of a markdown document.
@@ -126,13 +102,6 @@ function missingPackageTypes() {
 /** Collect every snippet the project publishes, newest convention first. */
 function collectSnippets() {
 	const snippets = [];
-	const quickstart = resolve(ROOT, QUICKSTART_SOURCE);
-	if (!existsSync(quickstart)) {
-		throw new Error(`Missing ${QUICKSTART_SOURCE}`);
-	}
-	for (const { id, code } of extractQuickstartExamples(readFileSync(quickstart, "utf8"))) {
-		snippets.push({ id: `${QUICKSTART_SOURCE}#${id}`, code });
-	}
 	for (const file of MARKDOWN_SOURCES) {
 		const abs = resolve(ROOT, file);
 		if (!existsSync(abs)) {
