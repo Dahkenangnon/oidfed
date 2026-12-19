@@ -1,0 +1,98 @@
+/* Learn's landing page uses the public site's palette and native document scrolling. */
+html:has(.learn-home),
+body:has(.learn-home) {
+	height: auto;
+	overflow: visible;
+}
+.learn-home {
+	--background: #fcfdff;
+	--foreground: #14283b;
+	--muted-foreground: #4d6174;
+	--border: #d2dfe9;
+	--learn-accent: #07558f;
+	--learn-button: #07558f;
+	--learn-button-text: white;
+	--learn-wash: #f3eafa;
+	background: var(--background);
+	color: var(--foreground);
+}
+.dark .learn-home {
+	--background: #101a24;
+	--foreground: #f5f5f5;
+	--muted-foreground: #b0c0ce;
+	--border: #314456;
+	--learn-accent: #9bd3ff;
+	--learn-button: #99cfff;
+	--learn-button-text: #102030;
+	--learn-wash: #231c38;
+}
+.learn-shell {
+	max-width: 76rem;
+	margin-inline: auto;
+	padding-inline: clamp(1.25rem, 5vw, 4rem);
+}
+.learn-hero {
+	background: radial-gradient(ellipse at 75% 42%, var(--learn-wash), transparent 65%);
+	border-bottom: 1px solid var(--border);
+}
+.learn-action {
+	display: inline-flex;
+	min-height: 2.75rem;
+	align-items: center;
+	justify-content: center;
+	gap: 0.5rem;
+	border: 1px solid var(--learn-button);
+	border-radius: 0.5rem;
+	padding: 0.625rem 1.25rem;
+	background: var(--learn-button);
+	color: var(--learn-button-text);
+	font-size: 0.875rem;
+	font-weight: 600;
+}
+.learn-action:hover {
+	background: color-mix(in srgb, var(--learn-button) 90%, var(--background));
+}
+.learn-secondary {
+	border-color: var(--border);
+	background: var(--background);
+	color: var(--foreground);
+}
+.learn-secondary:hover {
+	border-color: var(--learn-accent);
+	background: var(--muted);
+}
+.learn-nav a {
+	display: block;
+	padding-block: 0.65rem;
+	font-size: 0.875rem;
+	font-weight: 500;
+}
+.learn-nav a:hover {
+	color: var(--learn-accent);
+}
+.learn-home :focus-visible {
+	outline: 2px solid var(--learn-accent);
+	outline-offset: 3px;
+}
+.learn-skip {
+	position: absolute;
+	top: -5rem;
+	left: 0.75rem;
+	z-index: 40;
+	padding: 0.75rem;
+	background: var(--background);
+}
+.learn-skip:focus {
+	top: 0.5rem;
+}
+.learn-footer {
+	--foreground: #fcf7ff;
+	--border: #594869;
+	--learn-accent: #edd5ff;
+	background: #251c38;
+	color: #d9cde7;
+}
+.learn-footer a:hover {
+	color: var(--foreground);
+	text-decoration: underline;
+}

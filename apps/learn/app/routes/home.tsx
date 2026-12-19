@@ -1,31 +1,22 @@
-import { Button, GitHubIcon, IntegrationContact, OidfedLogo } from "@oidfed/ui";
-import {
-	ArrowUpRight,
-	BookOpen,
-	Globe,
-	Menu,
-	Network,
-	ShieldCheck,
-	Telescope,
-	X,
-} from "lucide-react";
+import { GitHubIcon, IntegrationContact, OidfedLogo } from "@oidfed/ui";
+import { ArrowRight, Menu, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
-import { Link, useLocation } from "react-router";
+import { Link } from "react-router";
+import footerLogo from "../../../shared/assets/logos/footer-dark.webp";
 import { ThemeToggle } from "~/components/theme-toggle";
 import { getLessonsByPhase, lessons, phaseOrder, phases } from "~/data/lessons";
 import { buildMeta, courseJsonLd, organizationJsonLd } from "~/lib/seo";
 import type { Route } from "./+types/home";
+import "./home.css";
 
 export const handle = { lastUpdated: "2026-06-05" };
 
-const NAV_LOCAL = [{ href: "#curriculum", label: "Curriculum", Icon: BookOpen }];
-
-const NAV_EXTERNAL = [
-	{ href: "https://oidfed.com", label: "Project Home", Icon: Globe },
-	{ href: "https://explore.oidfed.com", label: "Explorer", Icon: Telescope },
-	{ href: "https://fed.oidfed.com", label: "Federations", Icon: Network },
-	{ href: "https://github.com/Dahkenangnon/oidfed", label: "GitHub", Icon: GitHubIcon },
+const projectLinks = [
+	{ href: "https://oidfed.com", label: "Project home" },
+	{ href: "https://explore.oidfed.com", label: "Explorer" },
+	{ href: "https://fed.oidfed.com", label: "Federations" },
 ];
+const specification = "https://openid.net/specs/openid-federation-1_0.html";
 
 export function meta(_args: Route.MetaArgs) {
 	return buildMeta({
@@ -39,255 +30,133 @@ export function meta(_args: Route.MetaArgs) {
 
 export default function Home() {
 	return (
-		<div className="h-screen flex flex-col overflow-hidden">
-			<HeroStyles />
+		<div className="learn-home">
+			<a className="learn-skip" href="#course">
+				Skip to course
+			</a>
 			<AppHeader />
-			<div className="flex-1 overflow-y-auto">
+			<main id="course" tabIndex={-1}>
 				<Hero />
 				<Curriculum />
-				<Footer />
-			</div>
+			</main>
+			<Footer />
 		</div>
 	);
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// Header
-// ─────────────────────────────────────────────────────────────────────────────
-
 function AppHeader() {
-	const location = useLocation();
-	const mobileMenuId = useId();
-	const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-	const previousPathname = useRef(location.pathname);
+	const menuId = useId();
+	const toggle = useRef<HTMLButtonElement>(null);
+	const [open, setOpen] = useState(false);
 
 	useEffect(() => {
-		if (previousPathname.current === location.pathname) return;
-		previousPathname.current = location.pathname;
-		setMobileMenuOpen(false);
-	}, [location.pathname]);
+		if (!open) return;
+		const closeOnEscape = (event: KeyboardEvent) => {
+			if (event.key === "Escape") {
+				setOpen(false);
+				toggle.current?.focus();
+			}
+		};
+		document.addEventListener("keydown", closeOnEscape);
+		return () => document.removeEventListener("keydown", closeOnEscape);
+	}, [open]);
+
+	const links = (
+		<>
+			<a href="#curriculum" onClick={() => setOpen(false)}>
+				Curriculum
+			</a>
+			{projectLinks.map(({ href, label }) => (
+				<a
+					key={href}
+					href={href}
+					target="_blank"
+					rel="noopener noreferrer"
+					onClick={() => setOpen(false)}
+				>
+					{label}
+				</a>
+			))}
+		</>
+	);
 
 	return (
-		<header className="sticky top-0 z-50 shrink-0 border-b border-border/60 bg-background/80 backdrop-blur-md supports-[backdrop-filter]:bg-background/60">
-			<div className="mx-auto flex h-14 max-w-6xl items-center gap-3 px-4 sm:gap-5 sm:px-6">
-				<Link
-					to="/"
-					className="group flex min-w-0 items-center gap-2"
-					aria-label="@oidfed Learn — home"
-				>
+		<header className="sticky top-0 z-30 border-b border-border bg-background">
+			<div className="flex min-h-16 items-center justify-between gap-3 px-5 sm:px-6">
+				<Link to="/" aria-label="OidFed Learn home">
 					<OidfedLogo app="Learn" />
 				</Link>
-
-				<span aria-hidden className="hidden h-5 w-px bg-border/70 md:block" />
-
-				<nav className="hidden min-w-0 items-center gap-1 md:flex" aria-label="Course">
-					{NAV_LOCAL.map(({ href, label, Icon }) => (
-						<a
-							key={href}
-							href={href}
-							className="group flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
-						>
-							<Icon className="size-3.5 text-muted-foreground transition-colors group-hover:text-foreground" />
-							{label}
-						</a>
-					))}
+				<nav className="learn-nav hidden items-center gap-6 lg:flex" aria-label="Course navigation">
+					{links}
 				</nav>
-
-				<div className="ml-auto flex items-center gap-1 sm:gap-2">
-					<nav className="hidden items-center gap-1 lg:flex">
-						{NAV_EXTERNAL.map(({ href, label, Icon }) => (
-							<a
-								key={href}
-								href={href}
-								target="_blank"
-								rel="noopener noreferrer"
-								className="group flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[13px] text-muted-foreground transition-colors hover:text-foreground"
-							>
-								<Icon className="size-3.5 text-muted-foreground transition-colors group-hover:text-foreground" />
-								{label}
-								<ArrowUpRight className="size-3 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-							</a>
-						))}
-					</nav>
+				<div className="flex items-center gap-2">
+					<a
+						href="https://github.com/Dahkenangnon/oidfed"
+						target="_blank"
+						rel="noopener noreferrer"
+						aria-label="OidFed on GitHub"
+						className="grid size-9 place-items-center rounded-md hover:bg-muted"
+					>
+						<GitHubIcon aria-hidden className="size-5" />
+					</a>
 					<ThemeToggle />
 					<button
 						type="button"
-						className="inline-flex size-9 items-center justify-center rounded-md border border-border bg-background text-muted-foreground transition-colors hover:border-foreground/30 hover:text-foreground lg:hidden"
-						aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
-						aria-controls={mobileMenuId}
-						aria-expanded={mobileMenuOpen}
-						onClick={() => setMobileMenuOpen((open) => !open)}
+						ref={toggle}
+						aria-label={open ? "Close navigation menu" : "Open navigation menu"}
+						aria-expanded={open}
+						aria-controls={menuId}
+						onClick={() => setOpen(!open)}
+						className="grid size-9 place-items-center rounded-md border border-border lg:hidden"
 					>
-						{mobileMenuOpen ? <X className="size-4" /> : <Menu className="size-4" />}
+						{open ? <X aria-hidden className="size-4" /> : <Menu aria-hidden className="size-4" />}
 					</button>
 				</div>
 			</div>
-
-			<div
-				id={mobileMenuId}
-				className={`${mobileMenuOpen ? "block" : "hidden"} border-t border-border/60 bg-background/95 shadow-sm lg:hidden`}
+			<nav
+				id={menuId}
+				hidden={!open}
+				aria-label="Mobile course navigation"
+				className="learn-nav absolute inset-x-0 top-full max-h-[calc(100dvh-4rem)] overflow-auto border-y border-border bg-background px-5 py-2 lg:hidden"
 			>
-				<div className="mx-auto grid max-w-6xl gap-4 px-4 py-4 sm:px-6 md:grid-cols-2">
-					<nav aria-label="Course mobile navigation" className="grid gap-1">
-						<p className="px-2 font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
-							Course
-						</p>
-						{NAV_LOCAL.map(({ href, label, Icon }) => (
-							<a
-								key={href}
-								href={href}
-								className="flex h-10 items-center gap-2 rounded-md px-2.5 text-[14px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-								onClick={() => setMobileMenuOpen(false)}
-							>
-								<Icon className="size-3.5" />
-								{label}
-							</a>
-						))}
-					</nav>
-
-					<nav aria-label="External mobile navigation" className="grid gap-1">
-						<p className="px-2 font-mono text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
-							Project
-						</p>
-						{NAV_EXTERNAL.map(({ href, label, Icon }) => (
-							<a
-								key={href}
-								href={href}
-								target="_blank"
-								rel="noopener noreferrer"
-								className="group flex h-10 items-center justify-between rounded-md px-2.5 text-[14px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-								onClick={() => setMobileMenuOpen(false)}
-							>
-								<span className="inline-flex items-center gap-2">
-									<Icon className="size-3.5" />
-									{label}
-								</span>
-								<ArrowUpRight className="size-3.5 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-							</a>
-						))}
-					</nav>
-				</div>
-			</div>
+				{links}
+			</nav>
 		</header>
 	);
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// §00 · Hero
-// ─────────────────────────────────────────────────────────────────────────────
-
 function Hero() {
 	return (
-		<section className="relative border-b border-border/60 overflow-hidden">
-			{/* Dot grid */}
-			<div
-				aria-hidden
-				className="pointer-events-none absolute inset-0 opacity-[0.45] [mask-image:radial-gradient(ellipse_at_center,black_20%,transparent_75%)]"
-				style={{
-					backgroundImage:
-						"radial-gradient(currentColor 1px, transparent 1px), radial-gradient(currentColor 1px, transparent 1px)",
-					backgroundSize: "28px 28px, 28px 28px",
-					backgroundPosition: "0 0, 14px 14px",
-					color: "oklch(var(--muted-foreground) / 0.18)",
-				}}
-			/>
-			{/* Accent glow */}
-			<div
-				aria-hidden
-				className="pointer-events-none absolute left-1/2 top-0 -z-10 h-[380px] w-[900px] -translate-x-1/2 rounded-full bg-brand-500/10 blur-3xl dark:bg-brand-500/15"
-			/>
-
-			<div className="relative mx-auto grid max-w-6xl gap-12 px-6 py-16 sm:py-20 lg:grid-cols-[1.15fr_1fr] lg:items-center lg:gap-16 lg:py-28">
-				{/* Left — text */}
-				<div className="fade-rise">
-					<div className="inline-flex items-center gap-2.5 rounded-full bg-primary px-3.5 py-1.5 font-mono text-[10.5px] uppercase tracking-[0.2em] text-primary-foreground shadow-sm ring-1 ring-primary/20">
-						<span
-							className="relative inline-flex size-1.5 items-center justify-center"
-							aria-hidden
-						>
-							<span className="absolute inline-flex size-full animate-ping rounded-full bg-primary-foreground opacity-70" />
-							<span className="relative inline-flex size-1.5 rounded-full bg-primary-foreground" />
-						</span>
-						<span className="tabular-nums">§00</span>
-						<span className="h-3 w-px bg-primary-foreground/40" aria-hidden />
-						<span>Interactive course · {lessons.length} lessons</span>
-					</div>
-
-					<h1 className="mt-6 font-heading text-[40px] font-bold leading-[1.02] tracking-[-0.03em] text-balance sm:text-[56px] lg:text-[68px] xl:text-[76px]">
-						<span className="block">Learn OpenID</span>
-						<span className="block bg-gradient-to-r from-brand-600 via-brand-500 to-brand-300 bg-clip-text text-transparent dark:from-brand-300 dark:via-brand-400 dark:to-brand-500">
-							Federation 1.0.
-						</span>
+		<section aria-labelledby="learn-title" className="learn-hero">
+			<div className="learn-shell grid items-center gap-7 py-10 md:grid-cols-[1.2fr_1fr] md:gap-12 md:py-16">
+				<div>
+					<h1
+						id="learn-title"
+						className="font-heading text-[clamp(2.6rem,5.1vw,4.8rem)] leading-[1.04] font-bold tracking-[-0.04em]"
+					>
+						Learn OpenID <span className="block text-[var(--learn-accent)]">Federation 1.0</span>
 					</h1>
-
-					<p className="mt-6 max-w-xl text-lg leading-relaxed text-muted-foreground text-balance">
-						A structured, interactive guide — from first principles to production deployment.{" "}
-						{lessons.length} lessons, hands-on exercises, and real-world use cases.
+					<p className="mt-5 max-w-[48ch] text-pretty text-base leading-relaxed text-muted-foreground sm:text-lg">
+						Follow a trust chain, inspect signed statements and design your own federation through{" "}
+						{lessons.length} hands-on lessons.
 					</p>
-
-					<p className="mt-4 max-w-xl text-[15px] leading-relaxed text-muted-foreground/80">
-						Trust Anchors, Entity Configurations, Trust Chains, Subordinate Statements, Metadata
-						Policy, Trust Marks, Federation Endpoints, automatic + explicit client registration —
-						taught from first principles and grounded in the{" "}
-						<a
-							href="https://openid.net/specs/openid-federation-1_0.html"
-							target="_blank"
-							rel="noopener noreferrer"
-							className="underline underline-offset-2 decoration-muted-foreground/40 hover:decoration-foreground hover:text-foreground"
-						>
-							OpenID Federation 1.0 specification
+					<div className="mt-8 flex flex-wrap gap-3">
+						<Link className="learn-action" to="/lessons/what-is-federation">
+							Start lesson 1 <ArrowRight aria-hidden className="size-4" />
+						</Link>
+						<a className="learn-action learn-secondary" href="#curriculum">
+							View curriculum
 						</a>
-						.
-					</p>
-
-					<div className="mt-10 flex flex-wrap items-center gap-3">
-						<Button size="lg" render={<Link to="/lessons/what-is-federation" />} className="group">
-							Start Lesson 01
-							<ArrowUpRight className="ml-1.5 size-4 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-						</Button>
-						<Button variant="outline" size="lg" render={<a href="#curriculum" />}>
-							View Curriculum
-						</Button>
 					</div>
 				</div>
-
-				{/* Right — trust mark credential */}
-				<div className="relative fade-rise delay-2 hidden lg:block">
-					<div className="relative rounded-2xl border border-border/60 bg-card/40 p-5 shadow-sm backdrop-blur-sm sm:p-7">
-						{/* Credential header */}
-						<div className="mb-5 flex items-center justify-between border-b border-border/60 pb-3">
-							<div className="flex items-center gap-2 font-mono text-[10.5px] uppercase tracking-[0.2em] text-muted-foreground">
-								<ShieldCheck className="size-3.5 text-brand-500" />
-								Trust Mark · Certified
-							</div>
-							<span className="rounded-sm border border-emerald-500/40 bg-emerald-500/10 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-[0.2em] text-emerald-700 dark:text-emerald-400">
-								Valid
-							</span>
-						</div>
-
-						{/* The seal */}
+				<figure className="mx-auto w-full max-w-80 text-center md:max-w-96">
+					<div className="mx-auto max-w-48 md:max-w-80">
 						<TrustMarkSeal />
-
-						{/* Credential metadata */}
-						<dl className="mt-5 grid grid-cols-3 gap-3 border-t border-border/60 pt-4 font-mono text-[10px] uppercase tracking-[0.14em]">
-							<div>
-								<dt className="text-muted-foreground/70">Issuer</dt>
-								<dd className="mt-1 text-foreground">Trust Anchor</dd>
-							</div>
-							<div>
-								<dt className="text-muted-foreground/70">Serial</dt>
-								<dd className="mt-1 tabular-nums text-foreground">4f2a…c3e1</dd>
-							</div>
-							<div>
-								<dt className="text-muted-foreground/70">Validity</dt>
-								<dd className="mt-1 tabular-nums text-foreground">2026–2027</dd>
-							</div>
-						</dl>
 					</div>
-					<p className="mt-3 pl-2 font-mono text-[10.5px] uppercase tracking-[0.22em] text-muted-foreground/80">
-						A Trust Mark — a signed, verifiable seal that an entity meets federation requirements.
-					</p>
-				</div>
+					<figcaption className="mx-auto mt-2 max-w-[36ch] text-sm leading-relaxed text-muted-foreground">
+						A Trust Mark is a signed statement that an entity meets a set of requirements.
+					</figcaption>
+				</figure>
 			</div>
 		</section>
 	);
@@ -398,7 +267,7 @@ function TrustMarkSeal() {
 				style={{ textTransform: "uppercase" }}
 			>
 				<textPath href="#tm-arc-bot" startOffset="50%" textAnchor="middle">
-					Verified · Issued by Trust Anchor
+					Issued by a Trust Mark Issuer
 				</textPath>
 			</text>
 
@@ -439,7 +308,7 @@ function TrustMarkSeal() {
 				fontSize="11"
 				letterSpacing="4"
 			>
-				VERIFIED
+				TRUST MARK
 			</text>
 			<line
 				x1="215"
@@ -453,130 +322,104 @@ function TrustMarkSeal() {
 	);
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// §01+ · Curriculum
-// ─────────────────────────────────────────────────────────────────────────────
-
 function Curriculum() {
 	return (
-		<section id="curriculum" className="scroll-mt-16 border-b border-border/60 bg-muted/30">
-			<div className="mx-auto max-w-6xl px-6 py-20 lg:py-24">
-				<div className="max-w-2xl">
-					<SignalLabel id="01" label="Curriculum" />
-					<h2 className="mt-6 font-heading text-3xl font-semibold tracking-[-0.02em] text-balance sm:text-4xl">
-						Five phases, {lessons.length} lessons.
-					</h2>
-					<p className="mt-4 max-w-xl text-[15px] leading-relaxed text-muted-foreground">
-						Foundation concepts first, then core mechanics, advanced flows, a capstone scenario, and
-						a deeper track for topology design and real-world adoption.
-					</p>
-				</div>
-
-				<div className="mt-12 space-y-10">
-					{phaseOrder.map((phaseId, phaseIdx) => {
-						const phase = phases[phaseId];
-						const phaseLessons = getLessonsByPhase(phaseId);
-						const phaseNum = String(phaseIdx + 1).padStart(2, "0");
-						return (
-							<div key={phaseId}>
-								<div className="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
-									<span className={`tabular-nums ${phase.color}`}>§{phaseNum}</span>
-									<span className={phase.color}>{phase.label}</span>
-									<span className="h-px flex-1 bg-border" />
-									<span className="tabular-nums">
-										{phaseLessons.length} lesson{phaseLessons.length > 1 ? "s" : ""}
-									</span>
-								</div>
-
-								<ul className="mt-5 divide-y divide-border/60 rounded-xl border border-border/60 bg-card/40">
-									{phaseLessons.map((lesson) => (
-										<li key={lesson.slug}>
-											<Link
-												to={`/lessons/${lesson.slug}`}
-												className="group grid grid-cols-[auto_1fr_auto] items-center gap-4 p-4 transition-colors hover:bg-muted/50"
-											>
-												<span className="inline-flex size-8 items-center justify-center rounded-md border border-border/80 bg-muted font-mono text-[11px] font-semibold tabular-nums text-muted-foreground">
-													{String(lesson.number).padStart(2, "0")}
-												</span>
-												<div className="min-w-0">
-													<div className="font-heading text-[15.5px] font-semibold leading-snug tracking-tight">
-														{lesson.title}
-													</div>
-													<div className="mt-0.5 text-[13.5px] leading-relaxed text-muted-foreground">
-														{lesson.subtitle}
-													</div>
-												</div>
-												<ArrowUpRight className="size-4 text-muted-foreground transition-colors group-hover:text-brand-500" />
-											</Link>
-										</li>
-									))}
-								</ul>
-							</div>
-						);
-					})}
-				</div>
-			</div>
+		<section
+			id="curriculum"
+			tabIndex={-1}
+			aria-labelledby="curriculum-title"
+			className="learn-shell scroll-mt-20 py-12 sm:py-16"
+		>
+			<h2 id="curriculum-title" className="text-3xl font-bold tracking-tight sm:text-4xl">
+				Course curriculum
+			</h2>
+			<p className="mt-3 text-muted-foreground">
+				Start with the foundations or go straight to a lesson.
+			</p>
+			{phaseOrder.map((phaseId) => {
+				const phaseLessons = getLessonsByPhase(phaseId);
+				return (
+					<section
+						key={phaseId}
+						aria-labelledby={phaseId}
+						className="mt-10 grid gap-x-8 gap-y-3 border-t border-border pt-5 md:grid-cols-[1fr_2fr]"
+					>
+						<h3
+							id={phaseId}
+							className="text-[clamp(1.25rem,2vw,1.7rem)] font-semibold tracking-tight text-[var(--learn-accent)]"
+						>
+							{phases[phaseId].label}
+						</h3>
+						<ol start={phaseLessons[0]?.number} className="divide-y divide-border">
+							{phaseLessons.map((lesson) => (
+								<li key={lesson.slug}>
+									<Link
+										to={`/lessons/${lesson.slug}`}
+										className="group grid grid-cols-[auto_1fr_auto] items-baseline gap-3 rounded-md px-2 py-3 hover:bg-muted sm:gap-5"
+									>
+										<span
+											aria-hidden
+											className="font-mono text-sm tabular-nums text-muted-foreground"
+										>
+											{String(lesson.number).padStart(2, "0")}
+										</span>
+										<span>
+											<span className="block font-semibold group-hover:underline">
+												{lesson.title}
+											</span>
+											<span className="mt-1 block text-sm leading-relaxed text-muted-foreground">
+												{lesson.subtitle}
+											</span>
+										</span>
+										<ArrowRight
+											aria-hidden
+											className="size-4 self-center text-[var(--learn-accent)]"
+										/>
+									</Link>
+								</li>
+							))}
+						</ol>
+					</section>
+				);
+			})}
 		</section>
 	);
 }
 
-function SignalLabel({ id, label }: { id: string; label: string }) {
-	return (
-		<div className="flex items-center gap-3 font-mono text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
-			<span className="inline-flex size-1.5 rounded-full bg-brand-500" aria-hidden />
-			<span className="tabular-nums">§{id}</span>
-			<span className="h-px w-8 bg-border" aria-hidden />
-			<span>{label}</span>
-		</div>
-	);
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Footer
-// ─────────────────────────────────────────────────────────────────────────────
-
 function Footer() {
 	return (
-		<footer className="border-t border-border/60">
-			<div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-3 px-6 py-6 font-mono text-[11px] uppercase tracking-[0.16em] text-muted-foreground sm:flex-row">
-				<span className="flex items-center gap-1.5">
-					<span className="inline-block size-1.5 rounded-full bg-emerald-500" aria-hidden />
-					Last reviewed: {handle.lastUpdated}
-				</span>
-				<span className="tracking-[0.12em]">
-					<span className="text-muted-foreground/70">By </span>
-					<a
-						href="https://github.com/Dahkenangnon"
-						target="_blank"
-						rel="noopener noreferrer"
-						className="transition-colors hover:text-foreground"
-					>
-						Justin Dah-kenangnon
-					</a>
-				</span>
-				<IntegrationContact />
+		<footer className="learn-footer text-center">
+			<div className="learn-shell py-5">
+				<img
+					src={footerLogo}
+					alt="OidFed"
+					width={1280}
+					height={427}
+					loading="lazy"
+					decoding="async"
+					className="mx-auto w-56 max-w-full"
+				/>
+				<nav
+					aria-label="Footer"
+					className="flex flex-wrap justify-center gap-x-5 gap-y-2 border-t border-border pt-4 text-sm"
+				>
+					{projectLinks.map(({ href, label }) => (
+						<a key={href} href={href}>
+							{label}
+						</a>
+					))}
+					<a href={specification}>OpenID Federation 1.0 specification</a>
+				</nav>
+				<div className="mt-4 flex flex-wrap items-baseline justify-center gap-x-4 gap-y-2 text-sm">
+					<span>
+						By <a href="https://github.com/Dahkenangnon">Justin Dah-kenangnon</a>
+					</span>
+					<span>
+						Last reviewed <time dateTime={handle.lastUpdated}>{handle.lastUpdated}</time>
+					</span>
+					<IntegrationContact />
+				</div>
 			</div>
 		</footer>
-	);
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// Animation styles
-// ─────────────────────────────────────────────────────────────────────────────
-
-function HeroStyles() {
-	return (
-		<style>{`
-			@keyframes fade-rise {
-				from { opacity: 0; transform: translateY(12px); }
-				to { opacity: 1; transform: translateY(0); }
-			}
-			.fade-rise { animation: fade-rise 0.8s cubic-bezier(0.22, 1, 0.36, 1) both; }
-			.delay-2 { animation-delay: 0.2s; }
-
-			@media (prefers-reduced-motion: reduce) {
-				.fade-rise { animation: none !important; }
-			}
-		`}</style>
 	);
 }
