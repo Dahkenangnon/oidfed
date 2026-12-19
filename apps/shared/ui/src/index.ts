@@ -27,6 +27,7 @@ export * from "./components/group";
 export * from "./components/input";
 export * from "./components/input-group";
 export * from "./components/input-otp";
+export * from "./components/integration-contact";
 export * from "./components/kbd";
 export * from "./components/label";
 export * from "./components/menu";

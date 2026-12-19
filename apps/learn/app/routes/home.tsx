@@ -1,4 +1,4 @@
-import { Button, GitHubIcon, OidfedLogo } from "@oidfed/ui";
+import { Button, GitHubIcon, IntegrationContact, OidfedLogo } from "@oidfed/ui";
 import {
 	ArrowUpRight,
 	BookOpen,
@@ -554,6 +554,7 @@ function Footer() {
 						Justin Dah-kenangnon
 					</a>
 				</span>
+				<IntegrationContact />
 			</div>
 		</footer>
 	);

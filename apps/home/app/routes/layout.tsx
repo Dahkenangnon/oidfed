@@ -1,4 +1,4 @@
-import { GitHubIcon, OidfedLogo } from "@oidfed/ui";
+import { GitHubIcon, IntegrationContact, OidfedLogo } from "@oidfed/ui";
 import { Menu, X } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useMatch } from "react-router";
@@ -50,7 +50,7 @@ export default function SiteLayout() {
 				<SiteFooter />
 			) : (
 				<footer className="reader-footer border-t border-border px-5 pt-0.5 pb-3.5 text-center text-xs text-muted-foreground">
-					<CopyrightNotice />
+					<FooterCredit />
 				</footer>
 			)}
 		</div>
@@ -169,8 +169,13 @@ function PrimaryLinks({ mobile = false }: { mobile?: boolean }) {
 	));
 }
 
-function CopyrightNotice() {
-	return <span>© {new Date().getFullYear()} Yamonwan Justin Dah-kenangnon</span>;
+function FooterCredit() {
+	return (
+		<span className="inline-flex flex-wrap justify-center gap-x-3">
+			<span>© {new Date().getFullYear()} Yamonwan Justin Dah-kenangnon</span>
+			<IntegrationContact />
+		</span>
+	);
 }
 
 function SiteFooter() {
@@ -198,7 +203,7 @@ function SiteFooter() {
 					</ul>
 				</nav>
 				<p className="py-3 text-center text-xs text-muted-foreground">
-					<CopyrightNotice />
+					<FooterCredit />
 				</p>
 			</div>
 		</footer>

@@ -18,21 +18,26 @@ async function footer(path) {
 			assert.doesNotMatch(html, /class="site-hero-shapes"/);
 		}
 	}
-	return match[1];
+	const content = match[1];
+	assert.match(content, /© (?:<!-- -->)?\d{4}(?:<!-- -->)? Yamonwan Justin Dah-kenangnon/);
+	assert.equal(content.match(/href="mailto:dah\.kenangnon@gmail\.com"/g)?.length, 1);
+	return content;
 }
 
 test("all secondary pages share the compact globe footer", async () => {
 	for (const path of ["docs/", "docs/api/wallet/", "docs/features/16.wallet/", "about/", "ecosystem/"]) {
 		const content = await footer(path);
-		assert.match(content.replace(/<[^>]+>/g, "").trim(), /^© \d{4} Yamonwan Justin Dah-kenangnon$/);
-		assert.doesNotMatch(content, /<(?:a|nav|button)\b/);
+		assert.equal(content.match(/<a\b/g)?.length, 1);
+		assert.doesNotMatch(content, /<(?:nav|button)\b/);
 	}
 });
 
-test("the home footer starts with the wordmark and offers exactly eight destinations", async () => {
+test("the home footer starts with the wordmark and offers eight navigation links plus the integration contact", async () => {
 	const content = await footer("");
 	assert.match(content, /^\s*<div\b[^>]*>\s*<img\b[^>]*alt="OidFed"/);
-	const destinations = Array.from(content.matchAll(/<a\b[^>]*\bhref="([^"]+)"/g), (match) => match[1]);
+	const nav = content.match(/<nav\b[^>]*>([\s\S]*?)<\/nav>/)?.[1];
+	assert.ok(nav);
+	const destinations = Array.from(nav.matchAll(/<a\b[^>]*\bhref="([^"]+)"/g), (match) => match[1]);
 	assert.deepEqual(destinations, [
 		"/docs/api",
 		"https://learn.oidfed.com",

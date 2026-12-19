@@ -1,6 +1,6 @@
 /** Wrap Explorer routes with shared navigation and layout controls. */
 
-import { Separator, SidebarProvider, SidebarTrigger } from "@oidfed/ui";
+import { IntegrationContact, Separator, SidebarProvider, SidebarTrigger } from "@oidfed/ui";
 import { Link, Outlet, useLocation } from "react-router";
 import { BrowserAccessHelp } from "@/components/shared/browser-access-help";
 import { ClientCredentials } from "@/components/shared/client-credentials";
@@ -59,6 +59,8 @@ export function RootLayout() {
 							self-host Explorer
 						</a>
 						.
+						{" · "}
+						<IntegrationContact />
 					</p>
 					<p className="text-center text-xs text-muted-foreground">
 						By{" "}
@@ -88,6 +90,8 @@ export function RootLayout() {
 						>
 							Issues
 						</a>
+						{" · "}
+						<IntegrationContact />
 					</p>
 				</footer>
 			</div>
