@@ -26,6 +26,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { useSearchParams } from "react-router";
+import { ToolHeader } from "@/components/shared/tool-header";
 import { usePageTitle } from "@/hooks/use-page-title";
 import { useSettings } from "@/hooks/use-settings";
 import { useTheme } from "@/hooks/use-theme";
@@ -131,11 +132,7 @@ export function SettingsPage() {
 
 	return (
 		<div className="space-y-6">
-			<div className="space-y-1">
-				<div className="h-1 w-8 rounded-full bg-brand-500" />
-				<h1 className="text-2xl font-semibold tracking-tight">Settings</h1>
-				<p className="text-sm text-muted-foreground">Configure the OIDFED Explorer</p>
-			</div>
+			<ToolHeader title="Settings">Configure the OIDFED Explorer</ToolHeader>
 
 			{importUrl ? (
 				<UrlImportPreview
@@ -283,11 +280,18 @@ export function SettingsPage() {
 				</CardHeader>
 				<CardContent className="space-y-4">
 					<div className="flex items-center justify-between">
-						<Label>Theme</Label>
-						<div className="flex gap-0.5 rounded-lg bg-muted p-0.5">
+						<span id="settings-theme" className="text-sm font-medium">
+							Theme
+						</span>
+						<div
+							role="group"
+							aria-labelledby="settings-theme"
+							className="flex gap-0.5 rounded-lg bg-muted p-0.5"
+						>
 							{(["light", "dark", "system"] as const).map((t) => (
 								<Button
 									key={t}
+									aria-pressed={t === theme}
 									variant="ghost"
 									size="sm"
 									className={
@@ -301,8 +305,9 @@ export function SettingsPage() {
 						</div>
 					</div>
 					<div className="flex items-center justify-between">
-						<Label>JSON indent</Label>
+						<Label htmlFor="settings-json-indent">JSON indent</Label>
 						<Input
+							id="settings-json-indent"
 							type="number"
 							min={1}
 							max={8}
@@ -325,8 +330,9 @@ export function SettingsPage() {
 				</CardHeader>
 				<CardContent className="space-y-4">
 					<div className="flex items-center justify-between">
-						<Label>HTTP Timeout (ms)</Label>
+						<Label htmlFor="settings-http-timeout">HTTP Timeout (ms)</Label>
 						<Input
+							id="settings-http-timeout"
 							type="number"
 							min={1000}
 							max={60000}
@@ -340,8 +346,9 @@ export function SettingsPage() {
 						Time before a fetch request is aborted (1000–60000)
 					</p>
 					<div className="flex items-center justify-between">
-						<Label>Max chain depth</Label>
+						<Label htmlFor="settings-chain-depth">Max chain depth</Label>
 						<Input
+							id="settings-chain-depth"
 							type="number"
 							min={1}
 							max={50}
@@ -366,7 +373,7 @@ export function SettingsPage() {
 					<p className="text-xs text-muted-foreground">Backup or restore your configuration</p>
 				</CardHeader>
 				<CardContent className="space-y-3">
-					<div className="flex gap-2">
+					<div className="flex flex-wrap gap-2">
 						<Button variant="outline" onClick={handleExport}>
 							<Download className="mr-2 size-4" />
 							Export Settings

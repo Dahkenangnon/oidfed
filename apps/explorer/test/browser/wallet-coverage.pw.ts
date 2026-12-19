@@ -51,9 +51,9 @@ test("preserves repeated Resolve types in shareable inputs", async ({ page }) =>
 	query.append("entity_type", "federation_entity");
 	query.append("entity_type", "custom_role");
 	await page.goto("/resolve?" + query);
-	await expect(page.getByLabel("Entity types (space-separated, optional)")).toHaveValue(
-		"federation_entity custom_role",
-	);
+	await expect(
+		page.getByRole("textbox", { name: "Entity types (space-separated, optional)", exact: true }),
+	).toHaveValue("federation_entity custom_role");
 	const href = await page.getByRole("link", { name: "Link to these inputs" }).getAttribute("href");
 	expect(
 		new URL(href ?? "", "https://explorer.example").searchParams.getAll("entity_type"),

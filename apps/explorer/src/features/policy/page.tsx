@@ -7,9 +7,10 @@ import {
 	resolveMetadataPolicy,
 } from "@oidfed/core";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@oidfed/ui";
-import { AlertTriangle, FlaskConical } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { useMemo, useState } from "react";
 import { JsonTree } from "@/components/shared/json-tree";
+import { ToolHeader } from "@/components/shared/tool-header";
 import { usePageTitle } from "@/hooks/use-page-title";
 import { ResolvedMetadataDiff } from "../../components/shared/resolved-metadata-diff";
 import { CombinationWarnings } from "./components/combination-warnings";
@@ -95,14 +96,10 @@ export function PolicySimulatorPage() {
 	}, [inputs?.metadataPolicyCrit]);
 
 	return (
-		<div className="container max-w-4xl py-8 space-y-8">
-			<header className="space-y-1">
-				<div className="h-1 w-8 rounded-full bg-brand-500" />
-				<h1 className="text-2xl font-bold">Policy Simulator</h1>
-				<p className="text-muted-foreground">
-					Apply metadata policies to entity metadata without a live federation.
-				</p>
-			</header>
+		<div className="space-y-6">
+			<ToolHeader title="Policy Simulator">
+				Apply metadata policies to entity metadata without a live federation.
+			</ToolHeader>
 
 			<PolicyInputForm onChange={setInputs} />
 
@@ -121,17 +118,6 @@ export function PolicySimulatorPage() {
 							{msg}
 						</p>
 					))}
-				</div>
-			)}
-
-			{!inputs && (
-				<div className="flex flex-col items-center justify-center rounded-lg border border-dashed py-16">
-					<div className="text-center space-y-2 text-muted-foreground">
-						<FlaskConical className="size-10 mx-auto opacity-40 dark:opacity-30" />
-						<p className="text-sm">
-							Configure metadata and policy levels above to simulate policy application
-						</p>
-					</div>
 				</div>
 			)}
 

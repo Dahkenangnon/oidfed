@@ -1,9 +1,10 @@
 /** Coordinate Trust Mark inspection, retrieval, listing and status checks. */
 
 import { OidfedProgress, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from "@oidfed/ui";
-import { AlertTriangle, BadgeCheck } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { useCallback, useState } from "react";
 import { useSearchParams } from "react-router";
+import { ToolHeader } from "@/components/shared/tool-header";
 import { usePageTitle } from "@/hooks/use-page-title";
 import { TrustMarkDetail } from "./components/trust-mark-detail";
 import { TrustMarkFetchForm } from "./components/trust-mark-fetch-form";
@@ -49,22 +50,25 @@ export function TrustMarkViewerPage() {
 
 	return (
 		<div className="space-y-6">
-			<div className="space-y-1">
-				<div className="h-1 w-8 rounded-full bg-brand-500" />
-				<h1 className="text-2xl font-semibold tracking-tight">Trust Mark Viewer</h1>
-				<p className="text-sm text-muted-foreground">
-					Inspect Trust Mark claims and delegation. Signature checks use keys fetched from the
-					issuer’s Entity Configuration. With configured anchors, Explorer checks the issuer chain,
-					accreditation policy and any required delegation for each anchor.
-				</p>
-			</div>
+			<ToolHeader title="Trust Marks">
+				Inspect Trust Mark claims and delegation. Signature checks use keys fetched from the
+				issuer’s Entity Configuration. With configured anchors, Explorer checks the issuer chain,
+				accreditation policy and any required delegation for each anchor.
+			</ToolHeader>
 
 			<Tabs value={activeTab} onValueChange={setActiveTab}>
-				<TabsList>
-					<TabsTrigger value="paste">Paste JWT</TabsTrigger>
-					<TabsTrigger value="fetch">Fetch from Issuer</TabsTrigger>
-					<TabsTrigger value="list">List Issued</TabsTrigger>
-				</TabsList>
+				<div className="max-w-full overflow-x-auto">
+					<TabsList
+						aria-label="Trust Mark tools"
+						onFocus={(event) => {
+							event.target.scrollIntoView({ block: "nearest", inline: "nearest" });
+						}}
+					>
+						<TabsTrigger value="paste">Paste JWT</TabsTrigger>
+						<TabsTrigger value="fetch">Fetch from Issuer</TabsTrigger>
+						<TabsTrigger value="list">List Issued</TabsTrigger>
+					</TabsList>
+				</div>
 
 				<TabsContent value="paste" className="mt-4">
 					<TrustMarkInput
@@ -96,17 +100,6 @@ export function TrustMarkViewerPage() {
 					/>
 				</TabsContent>
 			</Tabs>
-
-			{activeTab === "paste" && !loading && !error && !result && (
-				<div className="flex flex-col items-center justify-center rounded-lg border border-dashed py-16">
-					<div className="text-center space-y-2 text-muted-foreground">
-						<BadgeCheck className="size-10 mx-auto opacity-40 dark:opacity-30" />
-						<p className="text-sm">
-							Paste a Trust Mark JWT above to decode, verify, and inspect it
-						</p>
-					</div>
-				</div>
-			)}
 
 			{loading && (
 				<div className="space-y-3">

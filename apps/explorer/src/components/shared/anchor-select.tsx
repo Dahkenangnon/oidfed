@@ -18,7 +18,7 @@ export function AnchorSelect({
 				name="anchor"
 				required
 				defaultValue={missing ? "" : initial || pins[0]?.entityId || ""}
-				className="rounded-md border bg-background p-2"
+				className="explorer-select"
 			>
 				{missing && pins.length > 0 && <option value="">Select a configured anchor</option>}
 				{!pins.length && <option value="">Add a pin in Settings</option>}

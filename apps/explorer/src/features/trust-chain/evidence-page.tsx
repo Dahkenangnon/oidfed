@@ -1,35 +1,52 @@
 /** Validate supplied chains locally and inspect an authority's signed statements about a subordinate. */
+
 import { validateEntityId } from "@oidfed/core";
 import { Button, Input, Textarea } from "@oidfed/ui";
+import { useCallback, useState } from "react";
 import { useSearchParams } from "react-router";
 import { AnchorSelect } from "@/components/shared/anchor-select";
 import { LookupProgress } from "@/components/shared/explorer-brand";
 import { JsonTree } from "@/components/shared/json-tree";
+import { ToolHeader } from "@/components/shared/tool-header";
 import { CaptureReport, ReportReplay } from "@/components/shared/verification-report";
 import { useSettings } from "@/hooks/use-settings";
 import { useToolOperation } from "@/hooks/use-tool-operation";
 import { anchorPin, requireResult } from "@/lib/trust-evidence";
 import { checkSuppliedChain, readSubordinateEvidence } from "./evidence";
 
+function hasRequiredEvidence(form: HTMLFormElement) {
+	return (
+		form.matches(":valid") &&
+		Array.from(
+			form.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
+				"[required]",
+			),
+		).every((field) => field.value.trim() !== "")
+	);
+}
+
 export function EvidencePage({ offline = false }: { offline?: boolean }) {
 	const [params] = useSearchParams();
 	const [settings] = useSettings();
+	const [ready, setReady] = useState(false);
+	const readInitialFields = useCallback((form: HTMLFormElement | null) => {
+		if (form) setReady(hasRequiredEvidence(form));
+	}, []);
 	const op =
 		useToolOperation<
 			Awaited<ReturnType<typeof checkSuppliedChain> | ReturnType<typeof readSubordinateEvidence>>
 		>();
 	return (
-		<section className="space-y-5">
-			<h1 className="text-2xl font-semibold">
-				{offline ? "Validate a supplied chain" : "Subordinate evidence"}
-			</h1>
-			<p className="text-muted-foreground">
+		<section className="space-y-6">
+			<ToolHeader title={offline ? "Validate supplied chain" : "Subordinate evidence"}>
 				{offline
-					? "Paste the chain in leaf-to-anchor order. Validation uses local evidence and the configured pin."
+					? "Check a supplied chain offline using local evidence and a configured pin."
 					: "Validate the authority to a pinned anchor, then check its signature and the subject of its response."}
-			</p>
+			</ToolHeader>
 			<form
-				className="grid max-w-2xl gap-3"
+				ref={readInitialFields}
+				className="explorer-tool-form"
+				onChange={(event) => setReady(hasRequiredEvidence(event.currentTarget))}
 				onSubmit={(e) => {
 					e.preventDefault();
 					const data = new FormData(e.currentTarget);
@@ -64,14 +81,34 @@ export function EvidencePage({ offline = false }: { offline?: boolean }) {
 				<AnchorSelect initial={params.get("anchor")} />
 				{offline ? (
 					<>
-						<label>
-							Trust chain (JSON array of signed JWTs)
-							<Textarea name="chain" required spellCheck={false} />
-						</label>
-						<label>
-							Additional Entity Configurations (JSON object mapping Entity IDs to signed JWTs)
-							<Textarea name="configurations" placeholder="{}" spellCheck={false} />
-						</label>
+						<div className="grid gap-1.5">
+							<label htmlFor="supplied-chain">Trust chain</label>
+							<p id="chain-format" className="text-sm text-muted-foreground">
+								Paste a JSON array of signed JWTs, from leaf to anchor.
+							</p>
+							<Textarea
+								id="supplied-chain"
+								name="chain"
+								aria-describedby="chain-format"
+								required
+								spellCheck={false}
+							/>
+						</div>
+						<div className="grid gap-1.5">
+							<label htmlFor="additional-configurations">
+								Additional Entity Configurations (optional)
+							</label>
+							<p id="configurations-format" className="text-sm text-muted-foreground">
+								Supply a JSON object mapping Entity IDs to signed JWTs.
+							</p>
+							<Textarea
+								id="additional-configurations"
+								name="configurations"
+								aria-describedby="configurations-format"
+								placeholder="{}"
+								spellCheck={false}
+							/>
+						</div>
 					</>
 				) : (
 					<>
@@ -89,7 +126,7 @@ export function EvidencePage({ offline = false }: { offline?: boolean }) {
 							<select
 								name="kind"
 								defaultValue={params.get("kind") === "events" ? "events" : "statement"}
-								className="rounded border bg-background p-2"
+								className="explorer-select"
 							>
 								<option value="statement">Subordinate Statement</option>
 								<option value="events">Signed event history</option>
@@ -97,7 +134,7 @@ export function EvidencePage({ offline = false }: { offline?: boolean }) {
 						</label>
 					</>
 				)}
-				<Button type="submit" className="justify-self-start">
+				<Button type="submit" disabled={!ready || op.loading} className="justify-self-start">
 					Validate evidence
 				</Button>
 			</form>

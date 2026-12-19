@@ -48,8 +48,8 @@ export function HomePage() {
 
 					{/* How to start */}
 					<p className="mx-auto mt-4 max-w-xl text-[15px] leading-relaxed text-muted-foreground/80">
-						Start with a public HTTPS Entity ID. Lookups use the server-side relay by default.
-						Choose Browser only in the top bar to test direct access from your browser.
+						Start with a public HTTPS Entity ID. The lookup mode in the top bar shows whether
+						requests go through the relay or directly from your browser.
 					</p>
 
 					{/* CTAs */}

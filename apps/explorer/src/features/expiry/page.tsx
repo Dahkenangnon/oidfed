@@ -1,10 +1,11 @@
 /** Run expiration scans and display results against configurable thresholds. */
 
 import { Button, Input, OidfedProgress, Progress, Skeleton } from "@oidfed/ui";
-import { AlertTriangle, Clock, Download, Search, Settings2, Square, X } from "lucide-react";
+import { AlertTriangle, Download, Search, Settings2, Square, X } from "lucide-react";
 import Papa from "papaparse";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router";
+import { ToolHeader } from "@/components/shared/tool-header";
 import { usePageTitle } from "@/hooks/use-page-title";
 import { useSettings } from "@/hooks/use-settings";
 import { NoTrustAnchorsWarning } from "../../components/shared/trust-anchor-warning";
@@ -17,7 +18,7 @@ import { type ExpiryStatus, getExpiryStatus, useExpiryScan } from "./hooks/use-e
 const ALL_STATUSES: readonly ExpiryStatus[] = ["expired", "critical", "warning", "soon", "ok"];
 
 export function ExpirationDashboardPage() {
-	usePageTitle("Expiration Dashboard — OidFed Explorer");
+	usePageTitle("Scan expiry — OidFed Explorer");
 	const [searchParams, setSearchParams] = useSearchParams();
 	const initialEntity = searchParams.get("entity") ?? "";
 	const [authorityId, setAuthorityId] = useState(initialEntity);
@@ -117,13 +118,9 @@ export function ExpirationDashboardPage() {
 
 	return (
 		<div className="space-y-6">
-			<div className="space-y-1">
-				<div className="h-1 w-8 rounded-full bg-brand-500" />
-				<h1 className="text-2xl font-semibold tracking-tight">Expiration Dashboard</h1>
-				<p className="text-sm text-muted-foreground">
-					Scan all subordinates of an authority and monitor trust chain expirations
-				</p>
-			</div>
+			<ToolHeader title="Scan expiry">
+				Scan all subordinates of an authority and monitor trust chain expirations
+			</ToolHeader>
 
 			{!loadingAnchors && !hasTrustAnchors && (
 				<NoTrustAnchorsWarning
@@ -132,24 +129,31 @@ export function ExpirationDashboardPage() {
 				/>
 			)}
 
-			<form onSubmit={handleSubmit} className="flex flex-wrap gap-2">
-				<div className="relative flex-1">
-					<Input
-						type="url"
-						placeholder="https://authority.example.com — Enter authority Entity ID to scan"
-						value={authorityId}
-						onChange={(e) => setAuthorityId(e.target.value)}
-						className="pr-8"
-					/>
-					{authorityId && (
-						<button
-							type="button"
-							onClick={() => setAuthorityId("")}
-							className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-						>
-							<X className="size-4" />
-						</button>
-					)}
+			<form onSubmit={handleSubmit} className="explorer-lookup-row">
+				<div className="min-w-0 flex-1 space-y-1.5">
+					<label htmlFor="expiry-authority" className="block text-sm font-medium">
+						Authority Entity ID
+					</label>
+					<div className="relative">
+						<Input
+							id="expiry-authority"
+							type="url"
+							placeholder="https://authority.example.com — Enter authority Entity ID to scan"
+							value={authorityId}
+							onChange={(e) => setAuthorityId(e.target.value)}
+							className="pr-8"
+						/>
+						{authorityId && (
+							<button
+								type="button"
+								aria-label="Clear Authority Entity ID"
+								onClick={() => setAuthorityId("")}
+								className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+							>
+								<X className="size-4" />
+							</button>
+						)}
+					</div>
 				</div>
 				<Button
 					type="submit"
@@ -178,17 +182,6 @@ export function ExpirationDashboardPage() {
 			</form>
 
 			<ExpiryThresholdEditor open={thresholdEditorOpen} onOpenChange={setThresholdEditorOpen} />
-
-			{!submittedId && !loading && (
-				<div className="flex flex-col items-center justify-center rounded-lg border border-dashed py-16">
-					<div className="text-center space-y-2 text-muted-foreground">
-						<Clock className="size-10 mx-auto opacity-40 dark:opacity-30" />
-						<p className="text-sm">
-							Enter an authority entity ID above to scan subordinate trust chain expirations
-						</p>
-					</div>
-				</div>
-			)}
 
 			{loading && progress && (
 				<div className="space-y-2">

@@ -32,9 +32,9 @@ export function SubordinateFiltersPanel({ onChange }: SubordinateFiltersProps) {
 	}, [onChange]);
 
 	return (
-		<div className="rounded-lg border p-4 space-y-4">
+		<div className="w-full space-y-4 rounded-lg border p-4">
 			<h3 className="text-sm font-medium">Filters</h3>
-			<div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+			<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
 				<div className="space-y-2">
 					<Label htmlFor="filter-entity-type">Entity type</Label>
 					<Input
@@ -46,14 +46,14 @@ export function SubordinateFiltersPanel({ onChange }: SubordinateFiltersProps) {
 					/>
 				</div>
 
-				<label>
+				<label className="grid gap-2 text-sm font-medium">
 					Trust Mark type
 					<Input value={markType} onChange={(e) => setMarkType(e.target.value)} />
 				</label>
-				<label>
+				<label className="grid gap-2 text-sm font-medium">
 					Trust marked
 					<select
-						className="block rounded border bg-background p-2"
+						className="explorer-select"
 						value={String(trustMarked ?? "")}
 						onChange={(e) =>
 							setTrustMarked(e.target.value === "" ? undefined : e.target.value === "true")
@@ -64,10 +64,10 @@ export function SubordinateFiltersPanel({ onChange }: SubordinateFiltersProps) {
 						<option value="false">No</option>
 					</select>
 				</label>
-				<label>
+				<label className="grid gap-2 text-sm font-medium">
 					Intermediate
 					<select
-						className="block rounded border bg-background p-2"
+						className="explorer-select"
 						value={String(intermediate ?? "")}
 						onChange={(e) =>
 							setIntermediate(e.target.value === "" ? undefined : e.target.value === "true")

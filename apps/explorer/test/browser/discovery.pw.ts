@@ -104,9 +104,20 @@ test("Entity Inspector provides browser access help in the topbar only", async (
 	await page.getByRole("button", { name: "Open Entity Inspector" }).click();
 	await expect(page.getByRole("heading", { name: "Entity Inspector", exact: true })).toBeVisible();
 	const footer = page.getByRole("contentinfo");
-	await expect(footer.getByText(/The relay sees lookup URLs and parameters/)).toBeInViewport();
-	await expect(footer.getByRole("link", { name: "Audit the source" })).toBeInViewport();
-	await expect(footer.getByRole("link", { name: "self-host Explorer" })).toBeInViewport();
+	const privacy = footer.getByRole("button", { name: "privacy details" });
+	await privacy.focus();
+	await page.keyboard.press("Enter");
+	await expect(page.getByRole("dialog")).toContainText("Your private key stays in this tab");
+	await page.keyboard.press("Escape");
+	await expect(privacy).toBeFocused();
+	await expect(footer.getByRole("link", { name: "dah.kenangnon@gmail.com" })).toHaveAttribute(
+		"href",
+		"mailto:dah.kenangnon@gmail.com",
+	);
+	await expect(page.getByRole("link", { name: "OidFed on GitHub" })).toHaveAttribute(
+		"href",
+		"https://github.com/Dahkenangnon/oidfed",
+	);
 	await expect(page.getByText("Browser access and CORS", { exact: true })).toHaveCount(0);
 	const help = page.locator("header").getByRole("button", { name: "Lookup mode: Browser only" });
 	await help.click();

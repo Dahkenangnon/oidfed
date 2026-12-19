@@ -1,10 +1,12 @@
 /** Examine OIDC and Wallet participants using their federation trust evidence. */
+
 import { Button, Input } from "@oidfed/ui";
 import { useEffect } from "react";
 import { Link, useSearchParams } from "react-router";
 import { AnchorSelect } from "@/components/shared/anchor-select";
 import { LookupProgress } from "@/components/shared/explorer-brand";
 import { JsonTree } from "@/components/shared/json-tree";
+import { ToolHeader } from "@/components/shared/tool-header";
 import { useSettings } from "@/hooks/use-settings";
 import { useToolOperation } from "@/hooks/use-tool-operation";
 import { toolUrl } from "@/lib/navigation";
@@ -60,18 +62,17 @@ export function ParticipantPage({
 	const title = compare
 		? "Compare RP and OP trust"
 		: profile === "wallet"
-			? "Wallet participant trust"
-			: "OpenID Connect participant trust";
+			? "Inspect participant trust"
+			: "Inspect participant";
 	return (
-		<section className="space-y-5">
-			<h1 className="text-2xl font-semibold">{title}</h1>
-			<p className="text-muted-foreground">
+		<section className="space-y-6">
+			<ToolHeader title={title}>
 				{compare
 					? "Validate both participants against the same pinned anchor and compare advertised registration methods."
 					: "Resolve a participant to your pinned anchor and check its effective role metadata."}
-			</p>
+			</ToolHeader>
 			<form
-				className="grid max-w-2xl gap-3"
+				className="explorer-tool-form"
 				onSubmit={(event) => {
 					event.preventDefault();
 					const next = new URLSearchParams();
@@ -92,16 +93,12 @@ export function ParticipantPage({
 					</label>
 				)}
 				{profile === "wallet" && (
-					<details open={Boolean(peer)}>
+					<details open={Boolean(peer)} className="explorer-options">
 						<summary>Check a related participant</summary>
 						<div className="grid gap-2 sm:grid-cols-2">
 							<label>
 								Relationship
-								<select
-									className="block rounded border bg-background p-2"
-									name="kind"
-									defaultValue={kind}
-								>
+								<select className="explorer-select" name="kind" defaultValue={kind}>
 									<option value="provider">Verifier Provider</option>
 									<option value="server">Authorization Server</option>
 								</select>

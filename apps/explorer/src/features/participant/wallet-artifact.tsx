@@ -34,7 +34,7 @@ function describeFailure(message: string) {
 export function WalletArtifact() {
 	const [kind, setKind] = useState("attestation");
 	return (
-		<details className="rounded border p-3 text-sm">
+		<details className="explorer-options">
 			<summary>Verify a signed wallet artifact offline</summary>
 			<WalletArtifactForm key={kind} kind={kind} onKindChange={setKind} />
 		</details>
@@ -55,7 +55,7 @@ function WalletArtifactForm({
 	return (
 		<>
 			<form
-				className="mt-3 grid max-w-2xl gap-3"
+				className="mt-3 grid w-full gap-3"
 				onChange={() => setSubmitted(false)}
 				onSubmit={(e) => {
 					e.preventDefault();
@@ -74,7 +74,7 @@ function WalletArtifactForm({
 					Artifact
 					<select
 						name="kind"
-						className="block rounded border bg-background p-2"
+						className="explorer-select"
 						value={kind}
 						onChange={(e) => onKindChange(e.target.value)}
 					>
@@ -102,7 +102,7 @@ function WalletArtifactForm({
 					<>
 						<label>
 							Credential Request proof type
-							<select name="proofType">
+							<select className="explorer-select" name="proofType">
 								<option value="attestation">attestation</option>
 								<option value="jwt">jwt (attestation in proof header)</option>
 							</select>
@@ -130,7 +130,7 @@ function WalletArtifactForm({
 				{["key", "attestation", "proof"].includes(kind) && !storageSigner && (
 					<label>
 						Authorized Wallet Provider signing keys
-						<select name="providerKeySource">
+						<select className="explorer-select" name="providerKeySource">
 							<option value="protocol">Provider protocol keys</option>
 							<option value="federation">Federation Entity Keys</option>
 						</select>
@@ -139,7 +139,7 @@ function WalletArtifactForm({
 				{kind === "key" && storageSigner ? (
 					<label>
 						Federation anchor for a supplied provider chain (optional)
-						<select name="anchor">
+						<select className="explorer-select" name="anchor">
 							<option value="">No provider chain</option>
 							{settings.trustAnchors
 								.filter((a) => a.jwks)
@@ -156,6 +156,7 @@ function WalletArtifactForm({
 						<label>
 							Proof method
 							<select
+								className="explorer-select"
 								name="proofMode"
 								value={proofMode}
 								onChange={(e) => setProofMode(e.target.value)}

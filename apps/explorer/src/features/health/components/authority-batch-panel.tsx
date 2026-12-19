@@ -93,24 +93,31 @@ export function BatchHealthFromAuthorityPanel() {
 
 	return (
 		<div className="space-y-4">
-			<form onSubmit={handleSubmit} className="flex flex-wrap gap-2">
-				<div className="relative flex-1">
-					<Input
-						type="url"
-						placeholder="https://authority.example.com — Enter Authority ID"
-						value={authorityId}
-						onChange={(e) => setAuthorityId(e.target.value)}
-						className="pr-8"
-					/>
-					{authorityId && (
-						<button
-							type="button"
-							onClick={() => setAuthorityId("")}
-							className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-						>
-							<X className="size-4" />
-						</button>
-					)}
+			<form onSubmit={handleSubmit} className="explorer-lookup-row">
+				<div className="min-w-0 flex-1 space-y-1.5">
+					<label htmlFor="batch-authority" className="block text-sm font-medium">
+						Authority Entity ID
+					</label>
+					<div className="relative">
+						<Input
+							id="batch-authority"
+							type="url"
+							placeholder="https://authority.example.com — Enter Authority ID"
+							value={authorityId}
+							onChange={(e) => setAuthorityId(e.target.value)}
+							className="pr-8"
+						/>
+						{authorityId && (
+							<button
+								type="button"
+								aria-label="Clear Authority Entity ID"
+								onClick={() => setAuthorityId("")}
+								className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+							>
+								<X className="size-4" />
+							</button>
+						)}
+					</div>
 				</div>
 				<Button type="submit" disabled={!authorityId.trim() || fetching}>
 					{fetching ? (

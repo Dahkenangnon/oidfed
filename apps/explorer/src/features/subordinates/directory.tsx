@@ -1,4 +1,5 @@
 /** Browse immediate subordinates or search an advertised or independent entity collection. */
+
 import {
 	fetchEntityCollection,
 	fetchEntityConfiguration,
@@ -10,6 +11,7 @@ import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { LookupProgress } from "@/components/shared/explorer-brand";
 import { JsonTree } from "@/components/shared/json-tree";
+import { ToolHeader } from "@/components/shared/tool-header";
 import { useToolOperation } from "@/hooks/use-tool-operation";
 import { verifyConfiguration } from "@/lib/entity-configuration";
 import { lookupClient } from "@/lib/lookup-client";
@@ -43,21 +45,16 @@ export function DirectoryPage({ wallet = false }: { wallet?: boolean }) {
 	const mode: Mode =
 		source && Object.hasOwn(modes, source) ? (source as Mode) : wallet ? "collection" : "list";
 	return (
-		<section className="space-y-5">
-			<header className="space-y-1">
-				<h1 className="text-2xl font-semibold">
-					{wallet ? "Discover wallet participants" : "Browse Entities"}
-				</h1>
-				<p className="text-sm text-muted-foreground">
-					Choose a listing supported by the deployment. Open a participant to inspect its trust
-					evidence.
-				</p>
-			</header>
-			<label className="grid max-w-sm gap-1 text-sm">
+		<section className="space-y-6">
+			<ToolHeader title={wallet ? "Discover participants" : "Browse Entities"}>
+				Choose a listing supported by the deployment. Open a participant to inspect its trust
+				evidence.
+			</ToolHeader>
+			<label className="grid w-full gap-1.5 text-sm font-medium">
 				Directory source
 				<select
 					value={mode}
-					className="rounded border bg-background p-2"
+					className="explorer-select"
 					onChange={(e) => {
 						const next = new URLSearchParams(params);
 						next.set("source", e.target.value);
@@ -198,7 +195,7 @@ function PagedDirectory({ mode, wallet }: { mode: Exclude<Mode, "list">; wallet:
 	return (
 		<>
 			<form
-				className="grid max-w-2xl gap-3"
+				className="explorer-tool-form"
 				onSubmit={(e) => {
 					e.preventDefault();
 					const data = new FormData(e.currentTarget);
@@ -247,7 +244,7 @@ function PagedDirectory({ mode, wallet }: { mode: Exclude<Mode, "list">; wallet:
 						<Input name="mark" />
 					</label>
 				</div>
-				<details className="rounded border px-3 py-2 text-sm">
+				<details className="explorer-options">
 					<summary>Additional filters</summary>
 					<div className="mt-2 grid gap-3 sm:grid-cols-2">
 						<p className="sm:col-span-2 text-muted-foreground">
@@ -262,7 +259,7 @@ function PagedDirectory({ mode, wallet }: { mode: Exclude<Mode, "list">; wallet:
 								}).map(([field, label]) => (
 									<label key={field} className="grid">
 										{label}
-										<select name={field} className="rounded border bg-background p-2">
+										<select name={field} className="explorer-select">
 											<option value="">Unspecified</option>
 											<option value="true">Yes</option>
 											<option value="false">No</option>
@@ -373,7 +370,9 @@ function PagedDirectory({ mode, wallet }: { mode: Exclude<Mode, "list">; wallet:
 							</tbody>
 						</table>
 					) : (
-						<p>No participants match these filters.</p>
+						<p role="status" className="text-sm text-muted-foreground">
+							No participants match these filters.
+						</p>
 					)}
 					{op.result.next !== undefined && criteria && (
 						<Button onClick={() => load(criteria, op.result?.next)}>Next page</Button>

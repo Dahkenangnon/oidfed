@@ -63,7 +63,7 @@ export function ExpiryFilterBar({
 			</div>
 
 			<div className="flex items-center gap-3">
-				<div className="relative flex-1 max-w-sm">
+				<div className="relative min-w-0 flex-1">
 					<Search className="absolute left-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground" />
 					<Input
 						type="text"

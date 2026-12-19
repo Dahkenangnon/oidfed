@@ -50,7 +50,7 @@ export function ReportReplay() {
 	const [saved, setSaved] = useState<VerificationReport>();
 	const [current, setCurrent] = useState<VerificationReport>();
 	return (
-		<details className="rounded border p-3 text-sm">
+		<details className="explorer-options">
 			<summary>Replay a verification report offline</summary>
 			<label>
 				Report file

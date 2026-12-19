@@ -47,6 +47,7 @@ function ClearableInput({
 				{value && (
 					<button
 						type="button"
+						aria-label={`Clear ${label}`}
 						onClick={() => onChange("")}
 						className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
 					>
@@ -123,7 +124,7 @@ export function ResolveForm({ loading, onSubmit }: ResolveFormProps) {
 		link.append("entity_type", type);
 	if (combined) link.set("combined", "1");
 	return (
-		<form onSubmit={handleSubmit} className="space-y-4">
+		<form onSubmit={handleSubmit} className="w-full space-y-4">
 			<div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
 				<ClearableInput
 					id="resolve-resolver"
@@ -145,7 +146,7 @@ export function ResolveForm({ loading, onSubmit }: ResolveFormProps) {
 
 			{/* Trust anchor input */}
 			<div className="space-y-2">
-				<Label>
+				<Label htmlFor="resolve-anchor">
 					Trust anchors <span className="ml-1 text-destructive-foreground">*</span>
 				</Label>
 				<p className="text-xs text-muted-foreground">
@@ -155,6 +156,7 @@ export function ResolveForm({ loading, onSubmit }: ResolveFormProps) {
 				<div className="flex gap-2">
 					<Input
 						type="url"
+						id="resolve-anchor"
 						placeholder="https://ta.example.com"
 						value={taInput}
 						onChange={(e) => setTaInput(e.target.value)}
@@ -170,6 +172,7 @@ export function ResolveForm({ loading, onSubmit }: ResolveFormProps) {
 						type="button"
 						variant="outline"
 						size="icon"
+						aria-label="Add trust anchor"
 						onClick={addTA}
 						disabled={!taInput.trim()}
 					>
@@ -187,6 +190,7 @@ export function ResolveForm({ loading, onSubmit }: ResolveFormProps) {
 								{ta}
 								<button
 									type="button"
+									aria-label={`Remove trust anchor ${ta}`}
 									onClick={() => removeTA(ta)}
 									className="text-muted-foreground hover:text-foreground"
 								>

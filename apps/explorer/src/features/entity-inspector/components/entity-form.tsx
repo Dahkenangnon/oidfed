@@ -32,16 +32,16 @@ export function EntityForm({ initialEntityId, loading, failed, onRefetch }: Enti
 
 	return (
 		<form
-			className="space-y-1.5"
+			className="w-full space-y-1.5"
 			onSubmit={(event) => {
 				event.preventDefault();
 				inspect(id);
 			}}
 		>
-			<label htmlFor="inspect-entity-id" className="text-sm font-medium">
+			<label htmlFor="inspect-entity-id" className="block text-sm font-medium">
 				Entity ID
 			</label>
-			<div className="flex gap-2">
+			<div className="explorer-lookup-row">
 				<div
 					className="relative min-w-0 flex-1"
 					onBlur={(event) => {

@@ -14,13 +14,14 @@ import {
 	TabsList,
 	TabsTrigger,
 } from "@oidfed/ui";
-import { Building2, CircleAlert, CircleCheck, Download, FileSearch } from "lucide-react";
+import { Building2, CircleAlert, CircleCheck, Download } from "lucide-react";
 import { useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import { CopyButton } from "@/components/shared/copy-button";
 import { LookupProgress } from "@/components/shared/explorer-brand";
 import { JwkTable } from "@/components/shared/jwk-table";
 import { JwtViewer } from "@/components/shared/jwt-viewer";
+import { ToolHeader } from "@/components/shared/tool-header";
 import { usePageTitle } from "@/hooks/use-page-title";
 import { useRouteEntityId } from "@/hooks/use-route-entity-id";
 import { toolUrl } from "@/lib/navigation";
@@ -134,22 +135,15 @@ function InspectorLookup({ entityId }: { entityId: string | undefined }) {
 	);
 	return (
 		<div className="min-w-0 space-y-5">
-			<div className="space-y-1">
-				<div className="h-1 w-8 rounded-full bg-brand-500" />
-				<h1 className="text-2xl font-semibold tracking-tight">Entity Inspector</h1>
-			</div>
+			<ToolHeader title="Entity Inspector">
+				Inspect an entity’s signed configuration, public keys and advertised services.
+			</ToolHeader>
 			<EntityForm
 				initialEntityId={entityId}
 				loading={loading}
 				failed={!!error}
 				onRefetch={refetch}
 			/>
-			{!entityId && (
-				<div className="flex items-center gap-3 rounded-lg border border-dashed p-5 text-sm text-muted-foreground">
-					<FileSearch className="size-5 shrink-0" />
-					Enter an Entity ID to inspect its federation configuration.
-				</div>
-			)}
 			{loading && (
 				<div className="space-y-3">
 					<LookupProgress>Fetching Entity Configuration…</LookupProgress>

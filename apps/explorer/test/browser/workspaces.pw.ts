@@ -40,7 +40,7 @@ test("browse an independent collection across pages and inspect a Wallet partici
 	await page.getByRole("button", { name: "Next page" }).click();
 	await expect(page.getByText(/collection changed between pages/)).toBeVisible();
 	await page.getByRole("link", { name: "https://second.example" }).click();
-	await expect(page.getByRole("heading", { name: "Wallet participant trust" })).toBeVisible();
+	await expect(page.getByRole("heading", { name: "Inspect participant trust" })).toBeVisible();
 	await expect(page.getByLabel("Entity ID", { exact: true })).toHaveValue("https://second.example");
 	expect(pages).toEqual(["", "opaque/+ token"]);
 	expect(relayCalls).toBe(0);
@@ -118,7 +118,8 @@ test("validate a supplied chain locally and reject a different pinned key", asyn
 			{ trustAnchors: [{ entityId: anchor, jwks: publicKeys(key) }] },
 		);
 		await page.goto(`/chain/supplied?entity=${encodeURIComponent(leaf)}`);
-		await page.getByLabel("Trust chain (JSON").fill(JSON.stringify(chain));
+		await expect(page.getByRole("button", { name: "Validate evidence" })).toBeDisabled();
+		await page.getByLabel("Trust chain", { exact: true }).fill(JSON.stringify(chain));
 		await page.getByRole("button", { name: "Validate evidence" }).click();
 		if (valid)
 			await expect(page.getByRole("heading", { name: "Supplied chain validated" })).toBeVisible();
@@ -400,4 +401,23 @@ test("history restores the linked subject and explicit comparison inputs", async
 	await expect(subject).toHaveValue("https://second.example");
 	await page.goForward();
 	await expect(page.getByLabel("Trust Anchor B", { exact: true })).toHaveValue("");
+});
+
+test("Trust Mark tabs and settings actions fit a narrow viewport", async ({ page }) => {
+	await page.setViewportSize({ width: 320, height: 720 });
+	await page.goto("/trust-marks");
+	const paste = page.getByRole("tab", { name: "Paste JWT" });
+	await paste.focus();
+	await page.keyboard.press("ArrowRight");
+	await page.keyboard.press("ArrowRight");
+	const last = page.getByRole("tab", { name: "List Issued" });
+	await expect(last).toBeFocused();
+	// WebKit rounds the scrolled tab edge to a fractional CSS pixel.
+	await expect(last).toBeInViewport({ ratio: 0.999 });
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+	await page.goto("/settings");
+	const button = page.getByRole("button", { name: "Import Settings" });
+	await button.scrollIntoViewIfNeeded();
+	await expect(button).toBeInViewport({ ratio: 1 });
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
 });

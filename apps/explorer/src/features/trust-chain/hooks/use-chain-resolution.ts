@@ -13,6 +13,7 @@ import { useSettings } from "@/hooks/use-settings";
 import { federationCrypto } from "../../../lib/crypto.js";
 
 interface UseChainResolutionResult {
+	readonly hasResult: boolean;
 	readonly incomplete: boolean;
 	readonly chains: readonly TrustChain[];
 	readonly errors: readonly FederationError[];
@@ -26,7 +27,7 @@ export function useChainResolution(
 	trustAnchorSet: TrustAnchorSet | null,
 ): UseChainResolutionResult {
 	const [incomplete, setIncomplete] = useState(false);
-	const [chains, setChains] = useState<readonly TrustChain[]>([]);
+	const [chains, setChains] = useState<readonly TrustChain[] | null>(null);
 	const [errors, setErrors] = useState<readonly FederationError[]>([]);
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
@@ -41,7 +42,7 @@ export function useChainResolution(
 		setIncomplete(false);
 		if (!entityId || !trustAnchorSet) {
 			setLoading(false);
-			setChains([]);
+			setChains(null);
 			setErrors([]);
 			setError(null);
 			return;
@@ -50,7 +51,7 @@ export function useChainResolution(
 		const validated = validateEntityId(entityId);
 		if (!validated.ok) {
 			setLoading(false);
-			setChains([]);
+			setChains(null);
 			setErrors([]);
 			setError(validated.error.description);
 			return;
@@ -58,7 +59,7 @@ export function useChainResolution(
 
 		const controller = new AbortController();
 		setLoading(true);
-		setChains([]);
+		setChains(null);
 		setErrors([]);
 		setError(null);
 
@@ -84,7 +85,7 @@ export function useChainResolution(
 			.catch((err: unknown) => {
 				if (controller.signal.aborted) return;
 				setError(err instanceof Error ? err.message : "Unknown error during chain resolution");
-				setChains([]);
+				setChains(null);
 				setErrors([]);
 			})
 			.finally(() => {
@@ -104,5 +105,13 @@ export function useChainResolution(
 		refetch,
 	]);
 
-	return { incomplete, chains, errors, loading, error, refetch };
+	return {
+		incomplete,
+		hasResult: chains !== null,
+		chains: chains ?? [],
+		errors,
+		loading,
+		error,
+		refetch,
+	};
 }

@@ -12,9 +12,10 @@ import {
 	validateEntityId,
 } from "@oidfed/core";
 import { OidfedProgress, Skeleton, Tabs, TabsContent, TabsList, TabsTrigger } from "@oidfed/ui";
-import { AlertTriangle, GitCompare } from "lucide-react";
+import { AlertTriangle } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { JsonTree } from "@/components/shared/json-tree";
+import { ToolHeader } from "@/components/shared/tool-header";
 import { usePageTitle } from "@/hooks/use-page-title";
 import { usePublicLookup } from "@/hooks/use-public-lookup";
 import { useSettings } from "@/hooks/use-settings";
@@ -68,7 +69,7 @@ async function buildTaSet(
 }
 
 export function MetadataDiffPage() {
-	usePageTitle("Metadata Diff — OidFed Explorer");
+	usePageTitle("Compare metadata — OidFed Explorer");
 	const [settings] = useSettings();
 	const active = useRef<AbortController | null>(null);
 	useEffect(() => () => active.current?.abort(), []);
@@ -167,26 +168,11 @@ export function MetadataDiffPage() {
 
 	return (
 		<div className="space-y-6">
-			<div className="space-y-1">
-				<div className="h-1 w-8 rounded-full bg-brand-500" />
-				<h1 className="text-2xl font-semibold tracking-tight">Metadata Diff</h1>
-				<p className="text-sm text-muted-foreground">
-					Compare resolved metadata for the same entity via two different trust anchors
-				</p>
-			</div>
+			<ToolHeader title="Compare metadata">
+				Compare resolved metadata for the same entity via two different trust anchors
+			</ToolHeader>
 
 			<DiffForm loading={loading} onSubmit={handleSubmit} />
-
-			{!loading && !error && !result && (
-				<div className="flex flex-col items-center justify-center rounded-lg border border-dashed py-16">
-					<div className="text-center space-y-2 text-muted-foreground">
-						<GitCompare className="size-10 mx-auto opacity-40 dark:opacity-30" />
-						<p className="text-sm">
-							Select an entity and two trust anchors above to compare resolved metadata
-						</p>
-					</div>
-				</div>
-			)}
 
 			{loading && (
 				<div className="space-y-3">

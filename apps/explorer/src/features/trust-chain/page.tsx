@@ -10,9 +10,10 @@ import {
 	TabsList,
 	TabsTrigger,
 } from "@oidfed/ui";
-import { CheckCircle, Link, XCircle } from "lucide-react";
+import { CheckCircle, XCircle } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Link as RouterLink, useSearchParams } from "react-router";
+import { ToolHeader } from "@/components/shared/tool-header";
 import { CaptureReport } from "@/components/shared/verification-report";
 import { usePageTitle } from "@/hooks/use-page-title";
 import { useRouteEntityId } from "@/hooks/use-route-entity-id";
@@ -49,6 +50,7 @@ export function TrustChainPage() {
 	} = useTrustAnchorSet(params.get("anchor"));
 	const {
 		chains,
+		hasResult,
 		loading: loadingChains,
 		incomplete,
 		errors: discoveryErrors,
@@ -93,22 +95,18 @@ export function TrustChainPage() {
 
 	return (
 		<div className="space-y-6">
-			<div className="space-y-1">
-				<div className="h-1 w-8 rounded-full bg-brand-500" />
-				<h1 className="text-2xl font-semibold tracking-tight">Trust Chain Explorer</h1>
-				<p className="text-sm text-muted-foreground">
+			<div className="space-y-2">
+				<ToolHeader title="Trust Chain">
 					Resolve and visualize trust chains from any entity to configured trust anchors
-				</p>
+				</ToolHeader>
+				<RouterLink
+					className="inline-block text-sm text-brand-700 underline underline-offset-4 dark:text-brand-300"
+					to={toolUrl("/chain/supplied", entityId, params.get("anchor"))}
+				>
+					Validate a supplied chain offline
+				</RouterLink>
 			</div>
 
-			{trustAnchorSet && (
-				<p className="text-sm">
-					Anchor keys:{" "}
-					{anchorsWithoutJwks.length
-						? `Learned through HTTPS discovery for ${anchorsWithoutJwks.join(", ")}.`
-						: "Pinned in Settings."}
-				</p>
-			)}
 			{(incomplete || (chains.length > 0 && discoveryErrors.length > 0)) && (
 				<details open className="text-sm">
 					<summary>Some discovery paths could not be evaluated</summary>
@@ -122,12 +120,7 @@ export function TrustChainPage() {
 					Unavailable anchors: {failedAnchors.map((a) => a.entityId).join(", ")}
 				</p>
 			)}
-			<RouterLink
-				className="text-sm underline"
-				to={toolUrl("/chain/supplied", entityId, params.get("anchor"))}
-			>
-				Validate a supplied chain offline
-			</RouterLink>
+
 			{selectedChain && (
 				<CaptureReport
 					key={JSON.stringify(selectedChain.statements)}
@@ -140,7 +133,17 @@ export function TrustChainPage() {
 					}}
 				/>
 			)}
-			<ChainForm initialEntityId={entityId} loading={loading} onRefetch={refetch} />
+			<div className="space-y-3">
+				{trustAnchorSet && (
+					<p className="text-sm text-muted-foreground">
+						Anchor keys:{" "}
+						{anchorsWithoutJwks.length
+							? `Learned through HTTPS discovery for ${anchorsWithoutJwks.join(", ")}.`
+							: "Pinned in Settings."}
+					</p>
+				)}
+				<ChainForm initialEntityId={entityId} loading={loading} onRefetch={refetch} />
+			</div>
 
 			{!trustAnchorSet && !loadingAnchors && (
 				<NoTrustAnchorsWarning
@@ -149,24 +152,13 @@ export function TrustChainPage() {
 				/>
 			)}
 
-			{!loadingAnchors &&
-				!loading &&
-				!error &&
-				(!entityId || trustAnchorSet) &&
-				chains.length === 0 && (
-					<div className="flex flex-col items-center justify-center rounded-lg border border-dashed py-16">
-						<div className="text-center space-y-2 text-muted-foreground">
-							<Link className="size-10 mx-auto opacity-40 dark:opacity-30" />
-							<p className="text-sm">
-								{entityId
-									? incomplete
-										? "Discovery stopped before a chain was found."
-										: "No chain to the available anchors."
-									: "Enter an Entity ID to discover its trust chains."}
-							</p>
-						</div>
-					</div>
-				)}
+			{hasResult && !loading && !error && chains.length === 0 && (
+				<p role="status" className="text-sm text-muted-foreground">
+					{incomplete
+						? "Discovery stopped before a chain was found."
+						: "No chain to the available anchors."}
+				</p>
+			)}
 
 			{loading && (
 				<div className="space-y-4">

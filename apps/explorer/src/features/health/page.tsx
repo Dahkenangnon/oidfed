@@ -14,6 +14,7 @@ import {
 import { AlertTriangle, HeartPulse, RefreshCw, Search, X } from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
+import { ToolHeader } from "@/components/shared/tool-header";
 import { usePageTitle } from "@/hooks/use-page-title";
 import { BatchHealthFromAuthorityPanel } from "./components/authority-batch-panel";
 import { EndpointResultsTable } from "./components/endpoint-results-table";
@@ -22,13 +23,12 @@ import { useHealthCheck } from "./hooks/use-health-check";
 import { useTaKeyComparison } from "./hooks/use-ta-key-comparison";
 
 export function HealthCheckPage() {
-	usePageTitle("Health Check — OidFed Explorer");
+	usePageTitle("Endpoint health — OidFed Explorer");
 	const [searchParams, setSearchParams] = useSearchParams();
 	const initialEntity = searchParams.get("entity") ?? "";
 	const [entityId, setEntityId] = useState(initialEntity);
 	const initialSubject = searchParams.get("subject") ?? "";
 	const [subject, setSubject] = useState(initialSubject);
-	const submitted = Boolean(initialEntity);
 	const { summary, results, loading, error, liveJwks, run, cancel } = useHealthCheck();
 	const taKeyComparison = useTaKeyComparison(summary?.entityId ?? null, liveJwks);
 
@@ -54,13 +54,9 @@ export function HealthCheckPage() {
 
 	return (
 		<div className="space-y-6">
-			<div className="space-y-1">
-				<div className="h-1 w-8 rounded-full bg-brand-500" />
-				<h1 className="text-2xl font-semibold tracking-tight">Health Check</h1>
-				<p className="text-sm text-muted-foreground">
-					Verify the Entity Configuration and test the public operations its metadata advertises.
-				</p>
-			</div>
+			<ToolHeader title="Endpoint health">
+				Verify the Entity Configuration and test the public operations its metadata advertises.
+			</ToolHeader>
 
 			<Tabs defaultValue="single">
 				<TabsList>
@@ -69,58 +65,58 @@ export function HealthCheckPage() {
 				</TabsList>
 
 				<TabsContent value="single" className="mt-4 space-y-6">
-					<form onSubmit={handleSubmit} className="flex flex-wrap gap-2">
-						<div className="relative flex-1">
-							<Input
-								type="url"
-								placeholder="https://entity.example.com — Enter Entity ID to probe"
-								value={entityId}
-								onChange={(e) => setEntityId(e.target.value)}
-								className="pr-8"
-							/>
-							{entityId && (
-								<button
-									type="button"
-									onClick={() => setEntityId("")}
-									className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-								>
-									<X className="size-4" />
-								</button>
-							)}
-						</div>
-						<Input
-							aria-label="Subordinate Entity ID (optional)"
-							type="url"
-							placeholder="Subordinate Entity ID (optional)"
-							className="max-w-sm"
-							value={subject}
-							onChange={(e) => setSubject(e.target.value)}
-						/>
-						{loading && (
-							<Button type="button" variant="outline" onClick={cancel}>
-								Cancel
-							</Button>
-						)}
-						<Button type="submit" disabled={!entityId.trim() || loading}>
-							{loading ? (
-								<RefreshCw className="mr-2 size-4 animate-spin" />
-							) : (
-								<Search className="mr-2 size-4" />
-							)}
-							Run Health Check
-						</Button>
-					</form>
-
-					{!submitted && !loading && (
-						<div className="flex flex-col items-center justify-center rounded-lg border border-dashed py-16">
-							<div className="text-center space-y-2 text-muted-foreground">
-								<HeartPulse className="size-10 mx-auto opacity-40 dark:opacity-30" />
-								<p className="text-sm">
-									Enter an entity ID above to probe its federation endpoints
-								</p>
+					<form onSubmit={handleSubmit} className="grid w-full gap-4 sm:grid-cols-2">
+						<div className="min-w-0 flex-1 space-y-1.5">
+							<label htmlFor="health-entity" className="block text-sm font-medium">
+								Entity ID
+							</label>
+							<div className="relative">
+								<Input
+									id="health-entity"
+									type="url"
+									placeholder="https://entity.example.com — Enter Entity ID to probe"
+									value={entityId}
+									onChange={(e) => setEntityId(e.target.value)}
+									className="pr-8"
+								/>
+								{entityId && (
+									<button
+										type="button"
+										aria-label="Clear Entity ID"
+										onClick={() => setEntityId("")}
+										className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+									>
+										<X className="size-4" />
+									</button>
+								)}
 							</div>
 						</div>
-					)}
+						<label className="grid gap-1.5 text-sm font-medium">
+							Subordinate Entity ID (optional)
+							<Input
+								type="url"
+								placeholder="Subordinate Entity ID (optional)"
+								className="w-full"
+								value={subject}
+								onChange={(e) => setSubject(e.target.value)}
+							/>
+						</label>
+						<div className="flex flex-wrap gap-2 sm:col-span-2">
+							{loading && (
+								<Button type="button" variant="outline" onClick={cancel}>
+									Cancel
+								</Button>
+							)}
+							<Button type="submit" disabled={!entityId.trim() || loading}>
+								{loading ? (
+									<RefreshCw className="mr-2 size-4 animate-spin" />
+								) : (
+									<Search className="mr-2 size-4" />
+								)}
+								Run Health Check
+							</Button>
+						</div>
+					</form>
 
 					{loading && (
 						<div className="space-y-3">
@@ -210,8 +206,10 @@ export function HealthCheckPage() {
 					)}
 					{summary && !loading && <TaKeyComparisonCard comparison={taKeyComparison} />}
 
-					{submitted && !loading && !error && results.length === 0 && (
-						<p className="text-sm text-muted-foreground">No federation endpoints declared.</p>
+					{summary && !loading && !error && results.length === 1 && (
+						<p role="status" className="text-sm text-muted-foreground">
+							The configuration declares no additional endpoints supported by this check.
+						</p>
 					)}
 				</TabsContent>
 

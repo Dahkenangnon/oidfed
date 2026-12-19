@@ -37,7 +37,7 @@ export function TrustMarkInput({ initialSubject = "", loading, onSubmit }: Trust
 	);
 
 	return (
-		<form onSubmit={handleSubmit} className="space-y-3">
+		<form onSubmit={handleSubmit} className="w-full space-y-4">
 			<div className="space-y-2">
 				<Label htmlFor="trust-mark-subject">Expected subject Entity ID</Label>
 				<Input

@@ -2,7 +2,7 @@
 
 import type { TrustAnchorSet } from "@oidfed/core";
 import { Badge, Button, Input, Skeleton } from "@oidfed/ui";
-import { AlertTriangle, Clock, HeartPulse, List, RefreshCw, Search, Square, X } from "lucide-react";
+import { AlertTriangle, Clock, HeartPulse, RefreshCw, Search, Square, X } from "lucide-react";
 import { useCallback, useState } from "react";
 import { useSearchParams } from "react-router";
 import { NoTrustAnchorsWarning } from "../../components/shared/trust-anchor-warning";
@@ -64,44 +64,48 @@ export function SubordinateListingPage() {
 
 	return (
 		<div className="space-y-6">
-			<form onSubmit={handleSubmit} className="flex flex-wrap gap-2">
-				<div className="relative flex-1">
-					<Input
-						type="url"
-						placeholder="https://authority.example.com — Enter authority Entity ID"
-						value={authorityId}
-						onChange={(e) => setAuthorityId(e.target.value)}
-						className="pr-8"
-					/>
-					{authorityId && (
-						<button
-							type="button"
-							onClick={() => setAuthorityId("")}
-							className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-						>
-							<X className="size-4" />
-						</button>
-					)}
+			<form onSubmit={handleSubmit} className="explorer-lookup-row">
+				<div className="min-w-0 flex-1 space-y-1.5">
+					<label htmlFor="listing-authority" className="block text-sm font-medium">
+						Authority Entity ID
+					</label>
+					<div className="relative">
+						<Input
+							id="listing-authority"
+							type="url"
+							placeholder="https://authority.example.com — Enter authority Entity ID"
+							value={authorityId}
+							onChange={(e) => setAuthorityId(e.target.value)}
+							className="pr-8"
+						/>
+						{authorityId && (
+							<button
+								type="button"
+								aria-label="Clear Authority Entity ID"
+								onClick={() => setAuthorityId("")}
+								className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+							>
+								<X className="size-4" />
+							</button>
+						)}
+					</div>
 				</div>
 				<Button type="submit" disabled={!authorityId.trim() || loading}>
 					<Search className="mr-2 size-4" />
 					List
 				</Button>
 				{submittedId && (
-					<Button type="button" variant="outline" onClick={refetch} disabled={loading}>
+					<Button
+						type="button"
+						variant="outline"
+						aria-label="Refresh subordinate list"
+						onClick={refetch}
+						disabled={loading}
+					>
 						<RefreshCw className={`size-4 ${loading ? "animate-spin" : ""}`} />
 					</Button>
 				)}
 			</form>
-
-			{!submittedId && !loading && (
-				<div className="flex flex-col items-center justify-center rounded-lg border border-dashed py-16">
-					<div className="text-center space-y-2 text-muted-foreground">
-						<List className="size-10 mx-auto opacity-40 dark:opacity-30" />
-						<p className="text-sm">Enter an authority entity ID above to browse its subordinates</p>
-					</div>
-				</div>
-			)}
 
 			{submittedId && <SubordinateFiltersPanel onChange={handleFiltersChange} />}
 
@@ -136,7 +140,9 @@ export function SubordinateListingPage() {
 			)}
 
 			{listEndpoint && !loading && !error && !hasEntities && (
-				<p>No immediate subordinates match these filters.</p>
+				<p role="status" className="text-sm text-muted-foreground">
+					No immediate subordinates match these filters.
+				</p>
 			)}
 			{listEndpoint && !loading && (
 				<div className="flex items-center gap-2">

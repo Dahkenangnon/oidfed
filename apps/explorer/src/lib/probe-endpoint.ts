@@ -144,7 +144,7 @@ export const ENDPOINT_EXPECTED_TYPES: ReadonlyArray<{
 ];
 
 const requiredInput: Readonly<Record<string, string>> = {
-	federation_resolve_endpoint: "Enter the subject and Trust Anchor in Query a Resolve Endpoint.",
+	federation_resolve_endpoint: "Enter the subject and Trust Anchor in Query resolver.",
 	federation_trust_mark_status_endpoint: "Check a real Trust Mark in the Trust Marks tool.",
 	federation_trust_mark_list_endpoint: "Choose List Issued in Trust Marks and enter the mark type.",
 	federation_trust_mark_endpoint:
