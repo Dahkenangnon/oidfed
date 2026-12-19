@@ -294,10 +294,87 @@ test("the mobile drawer shows the full brand after collapsing the desktop sideba
 }) => {
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await page.goto("/");
-	await expect(page.getByRole("button", { name: "OidFed Explorer" })).toBeVisible();
+	await expect(page.getByRole("link", { name: "OidFed Explorer", exact: true })).toBeVisible();
 	await page.getByRole("button", { name: "Collapse sidebar" }).click();
 	await expect(page.locator('[data-state="collapsed"] img[alt^="OidFed"]').first()).toBeVisible();
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.locator('[data-slot="sidebar-trigger"]:visible').click();
 	await expect(page.locator('[data-mobile="true"] .oidfed-wordmark')).toBeVisible();
+});
+
+test("collapsed workspaces and secondary tools stay reachable with current route and context", async ({
+	page,
+}) => {
+	await page.goto("/entity/https%3A%2F%2Fexample.test?anchor=https%3A%2F%2Fanchor.test");
+	await expect(page.getByRole("link", { name: "Entity Inspector", exact: true })).toHaveAttribute(
+		"aria-current",
+		"page",
+	);
+	await page.getByRole("button", { name: "Collapse sidebar" }).click();
+	const switcher = page.getByRole("button", { name: /Switch tools/ });
+	await switcher.focus();
+	await page.keyboard.press("Enter");
+	await page.getByRole("menuitem", { name: "OpenID Connect", exact: true }).click();
+	await expect(page).toHaveURL(
+		/\/oidc\?entity=https%3A%2F%2Fexample.test&anchor=https%3A%2F%2Fanchor.test/,
+	);
+	await switcher.click();
+	await page.getByRole("menuitem", { name: "Wallet", exact: true }).click();
+	await expect(switcher).toHaveAccessibleName("Switch tools · Wallet");
+	await page.goBack();
+	await expect(switcher).toHaveAccessibleName("Switch tools · OpenID Connect");
+	await switcher.click();
+	await page.getByRole("menuitem", { name: "Federation", exact: true }).click();
+	const more = page.getByRole("button", { name: "More tools" });
+	for (const [name, path] of [
+		["Validate supplied chain", "/chain/supplied"],
+		["Subordinate evidence", "/evidence"],
+		["Query resolver", "/resolve"],
+		["Compare metadata", "/diff"],
+		["Endpoint health", "/health"],
+		["Scan expiry", "/expiry"],
+		["Policy Simulator", "/policy"],
+	]) {
+		await more.click();
+		await page.getByRole("menuitem", { name, exact: true }).click();
+		await expect(page).toHaveURL((url) => url.pathname === path);
+		await expect(more).toHaveAttribute("data-active", "true");
+	}
+	await page.reload();
+	await expect(page.getByRole("button", { name: "Expand sidebar" })).toBeVisible();
+	await more.click();
+	await expect(page.getByRole("menuitem", { name: "Policy Simulator" })).toHaveAttribute(
+		"aria-current",
+		"page",
+	);
+	await page.keyboard.press("Escape");
+	await page.getByRole("button", { name: "Expand sidebar" }).click();
+	await expect(page.getByRole("link", { name: "Policy Simulator" })).toHaveAttribute(
+		"aria-current",
+		"page",
+	);
+	await page.goto("/chain/https%3A%2F%2Fexample.test");
+	await expect(page.getByRole("link", { name: "Trust Chain", exact: true })).toHaveAttribute(
+		"aria-current",
+		"page",
+	);
+});
+
+test("mobile drawer returns focus on dismissal and closes when a tool is selected", async ({
+	page,
+}) => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto("/wallet");
+	const trigger = page.getByRole("button", { name: "Open navigation" });
+	await trigger.focus();
+	await page.keyboard.press("Enter");
+	await page.getByRole("button", { name: "Close navigation" }).click();
+	await expect(trigger).toBeFocused();
+	await trigger.click();
+	await page.keyboard.press("Escape");
+	await expect(trigger).toBeFocused();
+	await trigger.click();
+	await page.getByRole("link", { name: "Discover participants", exact: true }).click();
+	await expect(page.getByRole("dialog")).toHaveCount(0);
+	await expect(page).toHaveURL(/\/wallet\/directory$/);
 });

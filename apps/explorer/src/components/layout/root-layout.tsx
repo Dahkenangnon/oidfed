@@ -1,6 +1,18 @@
 /** Wrap Explorer routes with shared navigation and layout controls. */
 
-import { IntegrationContact, Separator, SidebarProvider, SidebarTrigger } from "@oidfed/ui";
+import {
+	GitHubIcon,
+	IntegrationContact,
+	PopoverCreateHandle,
+	PopoverTrigger,
+	Separator,
+	SidebarProvider,
+	SidebarTrigger,
+	Tooltip,
+	TooltipPopup,
+	TooltipTrigger,
+} from "@oidfed/ui";
+import { useRef, useState } from "react";
 import { Link, Outlet, useLocation } from "react-router";
 import { BrowserAccessHelp } from "@/components/shared/browser-access-help";
 import { ClientCredentials } from "@/components/shared/client-credentials";
@@ -17,82 +29,68 @@ function getSidebarDefault(): boolean {
 
 export function RootLayout() {
 	const location = useLocation();
+	const [lookupHelp] = useState(() => PopoverCreateHandle());
+	const lookupButton = useRef<HTMLButtonElement>(null);
 	useRouteMetadata(location.pathname);
 	return (
-		<SidebarProvider defaultOpen={getSidebarDefault()} className="h-svh overflow-hidden">
+		<SidebarProvider defaultOpen={getSidebarDefault()} className="md:h-svh md:overflow-hidden">
 			<AppSidebar />
-			<div className="relative flex h-full min-w-0 flex-1 flex-col overflow-hidden bg-background">
+			<div className="relative flex min-w-0 flex-1 flex-col bg-background md:h-full md:overflow-hidden">
 				<PublicLookupBoundary key={location.key}>
-					<header className="flex min-h-12 shrink-0 flex-wrap items-center gap-x-2 px-4 py-1 md:px-6 lg:px-8">
-						<SidebarTrigger className="md:hidden" />
-						<Separator orientation="vertical" className="h-4 md:hidden" />
-						<Link to="/" className="md:hidden" aria-label="@oidfed Explorer — home">
-							<ExplorerBrand />
-						</Link>
-						<div className="ml-auto flex flex-wrap items-center gap-2">
-							<ClientCredentials />
-							<BrowserAccessHelp />
+					<header className="grid min-h-12 shrink-0 grid-cols-[1fr_auto] items-center gap-1 md:flex md:gap-x-2 px-4 py-1 md:px-6 lg:px-8">
+						<div className="flex min-w-0 items-center gap-2 md:hidden">
+							<SidebarTrigger aria-label="Open navigation" className="md:hidden" />
+							<Separator orientation="vertical" className="h-4 md:hidden" />
+							<Link to="/" className="md:hidden" aria-label="@oidfed Explorer — home">
+								<ExplorerBrand />
+							</Link>
 						</div>
-						<ThemeToggle />
+						<div className="col-span-2 row-start-2 flex flex-wrap items-center justify-end gap-2 md:ml-auto">
+							<ClientCredentials />
+							<BrowserAccessHelp handle={lookupHelp} triggerRef={lookupButton} />
+						</div>
+						<div className="col-start-2 row-start-1 flex items-center gap-1">
+							<ThemeToggle />
+							<Tooltip>
+								<TooltipTrigger
+									render={
+										<a
+											href="https://github.com/Dahkenangnon/oidfed"
+											target="_blank"
+											rel="noopener noreferrer"
+											aria-label="OidFed on GitHub"
+											className="inline-flex size-9 items-center justify-center rounded-lg hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+										/>
+									}
+								>
+									<GitHubIcon className="size-4" />
+								</TooltipTrigger>
+								<TooltipPopup>OidFed on GitHub</TooltipPopup>
+							</Tooltip>
+						</div>
 					</header>
-					<main className="flex-1 overflow-auto px-4 pb-8 md:px-6 lg:px-8">
+					<main className="min-w-0 flex-1 px-4 pb-8 pt-3 md:overflow-auto md:px-6 lg:px-8">
 						<div className="mx-auto max-w-6xl">
 							<Outlet />
 						</div>
 					</main>
 				</PublicLookupBoundary>
-				<footer className="shrink-0 border-t px-4 py-2 md:px-6 lg:px-8">
-					<p className="text-center text-xs leading-snug text-muted-foreground">
-						The relay sees lookup URLs and parameters. Authenticated relay requests also disclose
-						the assertion and response. Private keys stay in your tab.{" "}
-						<a
-							href="https://github.com/Dahkenangnon/oidfed/tree/main/apps/explorer"
-							className="underline underline-offset-2 hover:text-foreground"
+				<footer className="flex shrink-0 flex-wrap items-baseline justify-center gap-x-2 border-t px-4 py-2 text-center text-xs leading-relaxed text-muted-foreground md:px-6 lg:px-8">
+					<span>
+						See the top bar for{" "}
+						<PopoverTrigger
+							handle={lookupHelp}
+							className="cursor-pointer underline underline-offset-2 hover:text-foreground"
+							onClick={() => lookupButton.current?.scrollIntoView({ block: "nearest" })}
 						>
-							Audit the source
-						</a>
-						{" or "}
-						<a
-							href="https://github.com/Dahkenangnon/oidfed/blob/main/apps/explorer/docs/README.md#deploy-on-cloudflare-pages"
-							className="underline underline-offset-2 hover:text-foreground"
-						>
-							self-host Explorer
-						</a>
+							privacy details
+						</PopoverTrigger>
 						.
-						{" · "}
-						<IntegrationContact />
-					</p>
-					<p className="text-center text-xs text-muted-foreground">
-						By{" "}
-						<a
-							href="https://github.com/Dahkenangnon"
-							target="_blank"
-							rel="noopener noreferrer"
-							className="underline underline-offset-2 hover:text-foreground"
-						>
-							Justin Dah-kenangnon
-						</a>
-						{" · "}
-						<a
-							href="https://github.com/Dahkenangnon/oidfed"
-							target="_blank"
-							rel="noopener noreferrer"
-							className="underline underline-offset-2 hover:text-foreground"
-						>
-							Repos
-						</a>
-						{" · "}
-						<a
-							href="https://github.com/Dahkenangnon/oidfed/issues"
-							target="_blank"
-							rel="noopener noreferrer"
-							className="underline underline-offset-2 hover:text-foreground"
-						>
-							Issues
-						</a>
-						{" · "}
-						<IntegrationContact />
-					</p>
+					</span>
+					<span aria-hidden="true" className="hidden md:inline">
+						·
+					</span>
+					<IntegrationContact />
 				</footer>
 			</div>
 		</SidebarProvider>

@@ -1,8 +1,15 @@
 /** Explain direct browser access and relay consent to visitors and endpoint operators. */
 
-import { Button, Popover, PopoverPopup, PopoverTitle, PopoverTrigger } from "@oidfed/ui";
+import {
+	Button,
+	Popover,
+	type PopoverCreateHandle,
+	PopoverPopup,
+	PopoverTitle,
+	PopoverTrigger,
+} from "@oidfed/ui";
 import { ChevronDown } from "lucide-react";
-import { useState } from "react";
+import { type RefObject, useState } from "react";
 import { useLookupNotices } from "@/hooks/use-public-lookup";
 
 import { modeLabels, setLookupMode, useLookupMode } from "@/lib/lookup-mode";
@@ -13,9 +20,10 @@ function BrowserAccessGuidance() {
 	return (
 		<div className="space-y-2 text-sm leading-relaxed text-muted-foreground">
 			<p>
-				Server-side relay sends eligible public lookup URLs to this Explorer’s server. Choose
-				Browser only to contact endpoints directly and test CORS. Entity Statement verification runs
-				in your browser in both modes.
+				The relay sees lookup URLs and parameters. For authenticated relay requests, it also sees
+				the signed assertion and the response. Your private key stays in this tab. Choose Browser
+				only to contact endpoints directly and test CORS. Entity Statement verification runs in your
+				browser in both modes.
 			</p>
 			<p>
 				If you operate the endpoint, allow direct reads from Explorer with this response header:
@@ -30,14 +38,21 @@ function BrowserAccessGuidance() {
 	);
 }
 
-export function BrowserAccessHelp() {
+export function BrowserAccessHelp({
+	handle,
+	triggerRef,
+}: {
+	handle: ReturnType<typeof PopoverCreateHandle>;
+	triggerRef: RefObject<HTMLButtonElement | null>;
+}) {
 	const mode = useLookupMode();
 	const notices = useLookupNotices();
 	const [open, setOpen] = useState(false);
 	const retryAvailable = notices.length > 0;
 	return (
-		<Popover open={open} onOpenChange={setOpen}>
+		<Popover handle={handle} open={open} onOpenChange={setOpen}>
 			<PopoverTrigger
+				ref={triggerRef}
 				render={
 					<Button
 						size="sm"
@@ -52,6 +67,7 @@ export function BrowserAccessHelp() {
 				<ChevronDown aria-hidden="true" className="size-4" />
 			</PopoverTrigger>
 			<PopoverPopup
+				anchor={triggerRef}
 				align="end"
 				className="max-h-[75svh] overflow-y-auto w-80 max-w-[calc(100vw-2rem)]"
 			>
