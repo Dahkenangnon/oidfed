@@ -26,9 +26,10 @@ export function TrustMarkFetchForm({
 	);
 	const [trustMarkType, setTrustMarkType] = useLocalStorage(
 		"oidfed-explorer-trust-mark-fetch-type",
-		initialTrustMarkType ?? "",
+		"",
+		initialTrustMarkType,
 	);
-	const [sub, setSub] = useLocalStorage("oidfed-explorer-trust-mark-fetch-sub", initialSub ?? "");
+	const [sub, setSub] = useLocalStorage("oidfed-explorer-trust-mark-fetch-sub", "", initialSub);
 	const submittedSubject = useRef("");
 	const { jwt, loading, error, fetchTrustMark } = useTrustMarkFetch();
 
@@ -50,7 +51,7 @@ export function TrustMarkFetchForm({
 	}, [jwt, onFetched]);
 
 	return (
-		<form onSubmit={handleSubmit} className="space-y-3">
+		<form onSubmit={handleSubmit} className="w-full space-y-4">
 			<div className="space-y-2">
 				<Label htmlFor="fetch-issuer">Issuer Entity ID</Label>
 				<Textarea

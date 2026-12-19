@@ -1,7 +1,7 @@
 /** Collect metadata and policy inputs for the simulator. */
 
 import { Button, Label, Textarea } from "@oidfed/ui";
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useLocalStorage } from "@/hooks/use-local-storage";
 
 interface PolicyInputs {
@@ -66,7 +66,7 @@ export function PolicyInputForm({ onChange }: PolicyInputFormProps) {
 		"oidfed-explorer-policy-policyRaws",
 		[""],
 	);
-	const [storedCritRaw, setStoredCritRaw] = useLocalStorage("oidfed-explorer-policy-critRaw", "");
+	const [critRaw, setCritRaw] = useLocalStorage("oidfed-explorer-policy-critRaw", "");
 
 	const [metadataField, setMetadataField] = useState<FieldState>(() =>
 		fieldFromRaw(storedMetadataRaw),
@@ -74,29 +74,31 @@ export function PolicyInputForm({ onChange }: PolicyInputFormProps) {
 	const [policyFields, setPolicyFields] = useState<FieldState[]>(() =>
 		storedPolicyRaws.length > 0 ? storedPolicyRaws.map(fieldFromRaw) : [newField()],
 	);
-	const [critRaw, setCritRaw] = useState(storedCritRaw);
-	const [critError, setCritError] = useState<string | null>(null);
+	const critical = useMemo(() => parseCritField(critRaw), [critRaw]);
 
-	function emitChange(newMetadata: FieldState, newPolicies: FieldState[], newCritRaw: string) {
-		const allParsed = newPolicies.every((f) => f.parsed !== null);
-		if (newMetadata.parsed && allParsed && newPolicies.length > 0) {
-			const { parsed: critParsed } = parseCritField(newCritRaw);
-			onChange({
-				metadata: newMetadata.parsed,
-				policyLevels: newPolicies.map((f) => f.parsed as Record<string, unknown>),
-				metadataPolicyCrit: critParsed ?? undefined,
-			});
-		} else {
+	useEffect(() => {
+		const levels = policyFields.flatMap((field) => (field.parsed ? [field.parsed] : []));
+		if (
+			!metadataField.parsed ||
+			critical.error ||
+			levels.length !== policyFields.length ||
+			!levels.length
+		) {
 			onChange(null);
+			return;
 		}
-	}
+		onChange({
+			metadata: metadataField.parsed,
+			policyLevels: levels,
+			metadataPolicyCrit: critical.parsed ?? undefined,
+		});
+	}, [metadataField, policyFields, critical, onChange]);
 
 	function handleMetadataChange(raw: string) {
 		const { parsed, error } = parseField(raw);
 		const updated = { ...metadataField, raw, error, parsed };
 		setMetadataField(updated);
 		setStoredMetadataRaw(raw);
-		emitChange(updated, policyFields, critRaw);
 	}
 
 	function handlePolicyChange(index: number, raw: string) {
@@ -104,33 +106,22 @@ export function PolicyInputForm({ onChange }: PolicyInputFormProps) {
 		const updated = policyFields.map((f, i) => (i === index ? { ...f, raw, error, parsed } : f));
 		setPolicyFields(updated);
 		setStoredPolicyRaws(updated.map((f) => f.raw));
-		emitChange(metadataField, updated, critRaw);
-	}
-
-	function handleCritChange(raw: string) {
-		setCritRaw(raw);
-		setStoredCritRaw(raw);
-		const { error } = parseCritField(raw);
-		setCritError(error);
-		emitChange(metadataField, policyFields, raw);
 	}
 
 	function addLevel() {
 		const updated = [...policyFields, newField()];
 		setPolicyFields(updated);
 		setStoredPolicyRaws(updated.map((f) => f.raw));
-		onChange(null);
 	}
 
 	function removeLevel(index: number) {
 		const updated = policyFields.filter((_, i) => i !== index);
 		setPolicyFields(updated);
 		setStoredPolicyRaws(updated.map((f) => f.raw));
-		emitChange(metadataField, updated, critRaw);
 	}
 
 	return (
-		<div className="space-y-6">
+		<div className="w-full space-y-6">
 			<div className="space-y-2">
 				<Label htmlFor="metadata-input">Leaf Entity Metadata (JSON object)</Label>
 				<Textarea
@@ -145,7 +136,7 @@ export function PolicyInputForm({ onChange }: PolicyInputFormProps) {
 
 			<div className="space-y-3">
 				<div className="flex items-center justify-between">
-					<Label>Policy Levels (TA → leaf order)</Label>
+					<span className="text-sm font-medium">Policy Levels (TA → leaf order)</span>
 					<Button type="button" variant="outline" size="sm" onClick={addLevel}>
 						+ Add level
 					</Button>
@@ -154,20 +145,21 @@ export function PolicyInputForm({ onChange }: PolicyInputFormProps) {
 				{policyFields.map((field, i) => (
 					<div key={field.id} className="space-y-1">
 						<div className="flex items-center justify-between">
-							<span className="text-xs text-muted-foreground">
+							<Label htmlFor={`policy-level-${field.id}`} className="text-xs text-muted-foreground">
 								Level {i + 1} —{" "}
 								{i === 0
 									? "Trust Anchor"
 									: i === policyFields.length - 1
 										? "Closest to leaf"
 										: "Intermediate"}
-							</span>
+							</Label>
 							{policyFields.length > 1 && (
 								<Button
 									type="button"
 									variant="ghost"
 									size="sm"
 									className="h-6 w-6 p-0 text-muted-foreground hover:text-destructive"
+									aria-label={`Remove policy level ${i + 1}`}
 									onClick={() => removeLevel(i)}
 								>
 									×
@@ -179,6 +171,7 @@ export function PolicyInputForm({ onChange }: PolicyInputFormProps) {
 								'{"openid_relying_party": {"redirect_uris": {"subset_of": ["https://example.com/cb"]}}}'
 							}
 							className="font-mono text-sm min-h-28"
+							id={`policy-level-${field.id}`}
 							value={field.raw}
 							onChange={(e) => handlePolicyChange(i, e.target.value)}
 						/>
@@ -199,9 +192,13 @@ export function PolicyInputForm({ onChange }: PolicyInputFormProps) {
 					placeholder='["custom_operator"]'
 					className="font-mono text-sm min-h-[48px]"
 					value={critRaw}
-					onChange={(e) => handleCritChange(e.target.value)}
+					onChange={(e) => setCritRaw(e.target.value)}
 				/>
-				{critError && <p className="text-sm text-destructive">{critError}</p>}
+				{critical.error && (
+					<p role="alert" className="text-sm text-destructive">
+						{critical.error}
+					</p>
+				)}
 			</div>
 		</div>
 	);

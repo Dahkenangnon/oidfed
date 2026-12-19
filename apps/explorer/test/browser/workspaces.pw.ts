@@ -378,3 +378,26 @@ test("mobile drawer returns focus on dismissal and closes when a tool is selecte
 	await expect(page.getByRole("dialog")).toHaveCount(0);
 	await expect(page).toHaveURL(/\/wallet\/directory$/);
 });
+
+test("history restores the linked subject and explicit comparison inputs", async ({ page }) => {
+	await page.addInitScript(() =>
+		localStorage.setItem(
+			"oidfed-explorer-trust-mark-fetch-sub",
+			JSON.stringify("https://old.example"),
+		),
+	);
+	await page.goto("/trust-marks?mode=fetch&subject=https://first.example");
+	const subject = page.getByLabel("Subject Entity ID", { exact: true });
+	await expect(subject).toHaveValue("https://first.example");
+	await page.goto("/trust-marks?mode=fetch&subject=https://second.example");
+	await expect(subject).toHaveValue("https://second.example");
+	await page.goto("/diff?anchor=https://anchor.example");
+	await expect(page.getByLabel("Trust Anchor A", { exact: true })).toHaveValue(
+		"https://anchor.example",
+	);
+	await expect(page.getByLabel("Entity ID", { exact: true })).toHaveValue("");
+	await page.goBack();
+	await expect(subject).toHaveValue("https://second.example");
+	await page.goForward();
+	await expect(page.getByLabel("Trust Anchor B", { exact: true })).toHaveValue("");
+});

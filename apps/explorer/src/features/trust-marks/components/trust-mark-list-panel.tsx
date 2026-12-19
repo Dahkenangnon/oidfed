@@ -38,7 +38,7 @@ export function TrustMarkListPanel({
 
 	return (
 		<div className="space-y-4">
-			<form onSubmit={handleSubmit} className="space-y-3">
+			<form onSubmit={handleSubmit} className="w-full space-y-4">
 				<div className="space-y-2">
 					<Label htmlFor="list-issuer">Issuer Entity ID</Label>
 					<Textarea
@@ -84,18 +84,18 @@ export function TrustMarkListPanel({
 			{items && (
 				<div className="space-y-2">
 					<p className="text-xs text-muted-foreground">
-						{items.length} entit{items.length !== 1 ? "ies" : "y"} found
+						{items.entities.length} entit{items.entities.length !== 1 ? "ies" : "y"} found
 					</p>
-					{items.length === 0 && (
+					{items.entities.length === 0 && (
 						<p className="text-sm text-muted-foreground">No entities with this trust mark type.</p>
 					)}
 					<ul className="space-y-1">
-						{items.map((entityId) => (
+						{items.entities.map((entityId) => (
 							<li key={entityId}>
 								<button
 									type="button"
 									className="flex items-center gap-2 text-xs font-mono text-brand-500 hover:underline break-all text-left"
-									onClick={() => onSelect(issuer.trim(), trustMarkType.trim(), entityId)}
+									onClick={() => onSelect(items.issuer, items.trustMarkType, entityId)}
 								>
 									<List className="size-3 shrink-0" />
 									{entityId}

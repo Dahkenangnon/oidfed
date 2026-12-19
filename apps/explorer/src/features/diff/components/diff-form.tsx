@@ -2,7 +2,7 @@
 
 import { Button, Input, Label } from "@oidfed/ui";
 import { Search, X } from "lucide-react";
-import { useCallback } from "react";
+import { useSearchParams } from "react-router";
 import { useLocalStorage } from "@/hooks/use-local-storage";
 
 interface DiffParams {
@@ -17,27 +17,37 @@ interface DiffFormProps {
 }
 
 export function DiffForm({ loading, onSubmit }: DiffFormProps) {
-	const [entityId, setEntityId] = useLocalStorage("oidfed-explorer-diff-entityId", "");
-	const [taA, setTaA] = useLocalStorage("oidfed-explorer-diff-taA", "");
-	const [taB, setTaB] = useLocalStorage("oidfed-explorer-diff-taB", "");
-
-	const handleSubmit = useCallback(
-		(e: React.FormEvent) => {
-			e.preventDefault();
-			const trimmedEntity = entityId.trim();
-			const trimmedA = taA.trim();
-			const trimmedB = taB.trim();
-			if (trimmedEntity && trimmedA && trimmedB) {
-				onSubmit({ entityId: trimmedEntity, taA: trimmedA, taB: trimmedB });
-			}
-		},
-		[entityId, taA, taB, onSubmit],
+	const [params] = useSearchParams();
+	const linked = params.has("entity") || params.has("anchor");
+	const [entityId, setEntityId] = useLocalStorage(
+		"oidfed-explorer-diff-entityId",
+		"",
+		linked ? (params.get("entity") ?? "") : undefined,
 	);
+	const [taA, setTaA] = useLocalStorage(
+		"oidfed-explorer-diff-taA",
+		"",
+		linked ? (params.get("anchor") ?? "") : undefined,
+	);
+	const [taB, setTaB] = useLocalStorage("oidfed-explorer-diff-taB", "", linked ? "" : undefined);
+
+	function handleSubmit(e: React.FormEvent) {
+		e.preventDefault();
+		const trimmedEntity = entityId.trim();
+		const trimmedA = taA.trim();
+		const trimmedB = taB.trim();
+		if (trimmedEntity && trimmedA && trimmedB) {
+			setEntityId(trimmedEntity);
+			setTaA(trimmedA);
+			setTaB(trimmedB);
+			onSubmit({ entityId: trimmedEntity, taA: trimmedA, taB: trimmedB });
+		}
+	}
 
 	const canSubmit = entityId.trim() && taA.trim() && taB.trim() && !loading;
 
 	return (
-		<form onSubmit={handleSubmit} className="space-y-4">
+		<form onSubmit={handleSubmit} className="w-full space-y-4">
 			<div className="space-y-2">
 				<Label htmlFor="diff-entity-id">Entity ID</Label>
 				<div className="relative">
@@ -52,6 +62,7 @@ export function DiffForm({ loading, onSubmit }: DiffFormProps) {
 					{entityId && (
 						<button
 							type="button"
+							aria-label="Clear Entity ID"
 							onClick={() => setEntityId("")}
 							className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
 						>
@@ -61,7 +72,7 @@ export function DiffForm({ loading, onSubmit }: DiffFormProps) {
 				</div>
 			</div>
 
-			<div className="grid grid-cols-2 gap-4">
+			<div className="grid gap-4 sm:grid-cols-2">
 				<div className="space-y-2">
 					<Label htmlFor="diff-ta-a">Trust Anchor A</Label>
 					<div className="relative">
@@ -76,6 +87,7 @@ export function DiffForm({ loading, onSubmit }: DiffFormProps) {
 						{taA && (
 							<button
 								type="button"
+								aria-label="Clear Trust Anchor A"
 								onClick={() => setTaA("")}
 								className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
 							>
@@ -99,6 +111,7 @@ export function DiffForm({ loading, onSubmit }: DiffFormProps) {
 						{taB && (
 							<button
 								type="button"
+								aria-label="Clear Trust Anchor B"
 								onClick={() => setTaB("")}
 								className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
 							>

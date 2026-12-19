@@ -28,4 +28,33 @@ describe("PolicySimulatorPage", () => {
 		expect(screen.queryByText(/Policy apply error:/)).toBeNull();
 		expect(screen.getByRole("tab", { name: "Resolved Metadata" })).toBeDefined();
 	});
+
+	it("recomputes saved policy inputs and clears the result while any field is invalid", () => {
+		localStorage.setItem(
+			"oidfed-explorer-policy-metadataRaw",
+			JSON.stringify('{"openid_relying_party":{"client_name":"Example"}}'),
+		);
+		localStorage.setItem(
+			"oidfed-explorer-policy-policyRaws",
+			JSON.stringify(['{"openid_relying_party":{"client_name":{"value":"Example"}}}']),
+		);
+		localStorage.setItem("oidfed-explorer-policy-critRaw", JSON.stringify("42"));
+		render(<PolicySimulatorPage />);
+		const result = () => screen.queryByRole("tab", { name: "Resolved Metadata" });
+		expect(screen.getByRole("alert").textContent).toContain("JSON array");
+		expect(result()).toBeNull();
+		const critical = screen.getByLabelText(/metadata_policy_crit/);
+		fireEvent.change(critical, { target: { value: "[]" } });
+		expect(result()).toBeTruthy();
+		fireEvent.change(critical, { target: { value: "{" } });
+		expect(result()).toBeNull();
+		fireEvent.change(critical, { target: { value: "" } });
+		fireEvent.click(screen.getByRole("button", { name: "+ Add level" }));
+		expect(result()).toBeNull();
+		fireEvent.click(screen.getByRole("button", { name: "Remove policy level 2" }));
+		expect(result()).toBeTruthy();
+		cleanup();
+		render(<PolicySimulatorPage />);
+		expect(result()).toBeTruthy();
+	});
 });

@@ -8,7 +8,7 @@ import { verifyConfiguration } from "@/lib/entity-configuration";
 import { federationCrypto } from "../../../lib/crypto.js";
 
 interface UseTrustMarkListResult {
-	readonly items: string[] | null;
+	readonly items: { issuer: string; trustMarkType: string; entities: string[] } | null;
 	readonly loading: boolean;
 	readonly error: string | null;
 	readonly fetchList: (
@@ -21,7 +21,7 @@ interface UseTrustMarkListResult {
 export function useTrustMarkList(): UseTrustMarkListResult {
 	const [settings] = useSettings();
 	const startLookup = usePublicLookup();
-	const [items, setItems] = useState<string[] | null>(null);
+	const [items, setItems] = useState<UseTrustMarkListResult["items"]>(null);
 	const [loading, setLoading] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const abortRef = useRef<AbortController | null>(null);
@@ -96,7 +96,7 @@ export function useTrustMarkList(): UseTrustMarkListResult {
 				}
 
 				if (controller.signal.aborted) return;
-				setItems(json as string[]);
+				setItems({ issuer: issuerEntityId, trustMarkType, entities: json as string[] });
 			}
 
 			execute()
