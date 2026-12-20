@@ -1,0 +1,130 @@
+[
+	{
+		"entityId": "https://ta-gov.multi.fed.oidfed.com",
+		"jwks": {
+			"keys": [
+				{
+					"kty": "EC",
+					"x": "3aA4Sz3A2hfYxyHaT7FCyymo-eIQVts8O6tEldp5Y7A",
+					"y": "eLXnsMfiq9FtWJ09jdznUanY4Axzc9IBxCHuNdjI3k8",
+					"crv": "P-256",
+					"kid": "bH73y1ZS4brpdqHclRH5TUPzHDg1mTH5Z7r0M2FWsV0",
+					"alg": "ES256",
+					"use": "sig"
+				}
+			]
+		}
+	},
+	{
+		"entityId": "https://ta-industry.multi.fed.oidfed.com",
+		"jwks": {
+			"keys": [
+				{
+					"kty": "EC",
+					"x": "dJghin8WCxJuEkJMVt8yZJD4fxG_LvvJQA-KvrabTrY",
+					"y": "B7K-UDLIdjTh8awhM6y40fac66aAL7pN99hlbxJKXFk",
+					"crv": "P-256",
+					"kid": "p9AaU3yxxbMGMiXXufRGiia45yTOR2jrqwODxZn0yis",
+					"alg": "ES256",
+					"use": "sig"
+				}
+			]
+		}
+	},
+	{
+		"entityId": "https://ta-x.xfed.fed.oidfed.com",
+		"jwks": {
+			"keys": [
+				{
+					"kty": "EC",
+					"x": "l3L0dFMcu9MVckp53GkzAJc7GnuT5w3fgd8BXJC8bgs",
+					"y": "CeIc4DTlSdvrDwBCUB56raGDzh_540ulEyhtxD1hc2g",
+					"crv": "P-256",
+					"kid": "KH2bv8KG3-qhgIe4uUVuDiF3OHdD6gc2AE8aFnvE6Ag",
+					"alg": "ES256",
+					"use": "sig"
+				}
+			]
+		}
+	},
+	{
+		"entityId": "https://ta-y.xfed.fed.oidfed.com",
+		"jwks": {
+			"keys": [
+				{
+					"kty": "EC",
+					"x": "ZiTpyC2CNMFa-m-hzH9R3cR-cSXAEJEVMNHcARWYDnk",
+					"y": "epY-4-BxKYOI3o69BFckl-fcBJkBBKYaSqEHYKSj-2I",
+					"crv": "P-256",
+					"kid": "qZWCgU-T0JppKU3nnF27zmibCBt2T8yWuOIrsig5dxI",
+					"alg": "ES256",
+					"use": "sig"
+				}
+			]
+		}
+	},
+	{
+		"entityId": "https://ta.constr.fed.oidfed.com",
+		"jwks": {
+			"keys": [
+				{
+					"kty": "EC",
+					"x": "BKjLVEYuTth_MSdC5ZigSI1_yppKiEbIh8WtPU7zvwM",
+					"y": "7ygropfiuw4DB1zC_VgZBBl3XfdMM8m28ASZmUdELwo",
+					"crv": "P-256",
+					"kid": "pZckwJauE62ALuZjsliq5f1EchLKnFYBBYPLrRo7XHQ",
+					"alg": "ES256",
+					"use": "sig"
+				}
+			]
+		}
+	},
+	{
+		"entityId": "https://ta.hier.fed.oidfed.com",
+		"jwks": {
+			"keys": [
+				{
+					"kty": "EC",
+					"x": "dSleSbxgHKbAXhCS1U39USRKty_3aPWFtEHEwJbnk28",
+					"y": "MT7fgqZYvkbyiS5pQ0kDCaMLNH8Pqb0ChBrMEKwy1mQ",
+					"crv": "P-256",
+					"kid": "moxSOAGaldLaO7Lu83q3hJ2lfX4RsAPizunfZga3Gmk",
+					"alg": "ES256",
+					"use": "sig"
+				}
+			]
+		}
+	},
+	{
+		"entityId": "https://ta.policy.fed.oidfed.com",
+		"jwks": {
+			"keys": [
+				{
+					"kty": "EC",
+					"x": "xwLt5WtrNFyFskQs5mcvhNHm-uUll8Biy4xAhX6s4Ec",
+					"y": "PuujVoGXKKfjMFrEZAmHR9Zn5aOYwpN5z4Lrk4AR5jk",
+					"crv": "P-256",
+					"kid": "fZZUBtkTJxi4ACsxkT4ro9Xf7FPDoI-J7dMEVkEMf3g",
+					"alg": "ES256",
+					"use": "sig"
+				}
+			]
+		}
+	},
+	{
+		"entityId": "https://ta.single.fed.oidfed.com",
+		"jwks": {
+			"keys": [
+				{
+					"kty": "EC",
+					"x": "FcuxQ-dt2IgSa9f0MHMWTY_rvTEw71KpuutuqhmKsww",
+					"y": "ItcSDPKxSE1xmzu-NYDkNuEwJRDDV1BcNTQbdMpBmiQ",
+					"crv": "P-256",
+					"kid": "viKjvhH9ejYKGdOc8j44ioAipweVad0M5KvYD3TLjC8",
+					"alg": "ES256",
+					"use": "sig"
+				}
+			]
+		}
+	}
+]

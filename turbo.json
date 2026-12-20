@@ -5,6 +5,13 @@
 			"dependsOn": ["^build"],
 			"outputs": ["dist/**", "build/**"]
 		},
+		"@oidfed/federations#build": {
+			"cache": false,
+			"passThroughEnv": ["GITHUB_SHA", "FED_OIDFED_PIN_REVISION"],
+			"dependsOn": ["^build"],
+			"outputs": ["dist/**", "public/**"],
+			"inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/shared/assets/logos/horizontal-nav.webp", "$TURBO_ROOT$/apps/shared/assets/oidfed-logo.svg"]
+		},
 		"typecheck": {
 			"dependsOn": ["^build"]
 		},

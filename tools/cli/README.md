@@ -56,7 +56,7 @@ Installs two equivalent binaries: `oidfed` and `openidfed`.
 
 `oidfed validate` reports chain validity in `valid` and individual Trust Mark outcomes in `trust_marks`, for both entity-ID and JWT input. Each outcome is `verified`, `invalid`, or `unevaluated`. A valid chain can contain an expired or unverifiable mark; application accreditation requirements are a separate decision. The [core guide](../../docs/features/6.4.trust-mark-validation.md#trust-marks-in-a-validated-chain) describes the checks.
 
-Try these commands against the [live demo](https://fed.oidfed.com/). To resolve a chain, expand a topology and copy the complete command under **Try with the CLI**. To choose a different entity in that topology, prefix its hostname from **Entities** with `https://` and select the corresponding full URL under **Trust anchors**.
+Try these commands against the [live demo](https://fed.oidfed.com/). Open a scenario and copy its **Try with the CLI** command. The participant list gives the full Entity IDs.
 
 ```bash
 # Fetch an entity configuration
