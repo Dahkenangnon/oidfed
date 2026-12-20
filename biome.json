@@ -56,6 +56,7 @@
 			"tools/**/test/**/*.tsx",
 			"tests/**/*.ts",
 			"examples/adapters/**/*.ts",
+			"examples/federation/src/**/*.ts",
 			"scripts/**/*.sh",
 			"scripts/**/*.ts",
 			"!apps/**/.react-router"
