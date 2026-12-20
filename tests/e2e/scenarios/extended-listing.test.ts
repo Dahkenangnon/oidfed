@@ -16,8 +16,8 @@ import { STORED_PUBLIC_JWK, storedTrustMarkToken } from "../../storage-fixtures.
 import { fixtureHostConfig, testEngine } from "../../tap/fixtures/software-crypto.js";
 import { getAuthorityEntity } from "../helpers/launcher.js";
 import { useFederation } from "../helpers/lifecycle.js";
+import { singleAnchorTopology } from "../helpers/scenarios.js";
 import { createAuthorityApp } from "../participants/authority-app.js";
-import { singleAnchorTopology } from "../topologies/single-anchor.js";
 
 describe("Extended Subordinate Listing endpoint", () => {
 	const getTestBed = useFederation(singleAnchorTopology);

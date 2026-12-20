@@ -2,8 +2,7 @@ import { entityId, FederationErrorCode } from "@oidfed/core";
 import { describe, expect, it } from "vitest";
 import { getOidcClientEntity } from "../helpers/launcher.js";
 import { useFederation } from "../helpers/lifecycle.js";
-import { crossFederationTopology } from "../topologies/cross-federation.js";
-import { multiAnchorTopology } from "../topologies/multi-anchor.js";
+import { crossFederationTopology, multiAnchorTopology } from "../helpers/scenarios.js";
 
 describe("Cross-federation registration", () => {
 	describe("multi-anchor", () => {

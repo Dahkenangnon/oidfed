@@ -20,7 +20,7 @@ import { describe, expect, it } from "vitest";
 import { SigningEntryFixture, testEngine } from "../../tap/fixtures/software-crypto.js";
 import { getAuthorityEntity } from "../helpers/launcher.js";
 import { useFederation } from "../helpers/lifecycle.js";
-import { singleAnchorTopology } from "../topologies/single-anchor.js";
+import { singleAnchorTopology } from "../helpers/scenarios.js";
 
 const topology = {
 	...singleAnchorTopology,
@@ -173,6 +173,7 @@ describe("Subordinate Events over HTTPS", () => {
 		expect(result.ok).toBe(true);
 		if (!result.ok) throw new Error(result.error.description);
 		expect(result.value.federation_registration_events).toEqual([
+			{ event: "registration", iat: expect.any(Number) },
 			{ iat: -0.5, event: "operator.review", information_uri: "http://info.example/#review" },
 		]);
 		const directory = await mkdtemp(join(tmpdir(), "oidfed-events-cli-"));

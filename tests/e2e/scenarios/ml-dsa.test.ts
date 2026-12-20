@@ -54,8 +54,7 @@ import {
 	getOidcClientEntity,
 	launchFederation,
 } from "../helpers/launcher.js";
-import { hierarchicalTopology } from "../topologies/hierarchical.js";
-import { singleAnchorTopology } from "../topologies/single-anchor.js";
+import { hierarchicalTopology, singleAnchorTopology } from "../helpers/scenarios.js";
 
 function value<T>(result: Result<T>) {
 	if (!result.ok) throw new Error(result.error.description);

@@ -6,9 +6,9 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { testEngine } from "../../tap/fixtures/software-crypto.js";
 import { getOidcClientEntity } from "../helpers/launcher.js";
 import { useFederation } from "../helpers/lifecycle.js";
+import { singleAnchorTopology } from "../helpers/scenarios.js";
 import { createLeafApp } from "../participants/leaf-app.js";
 import { createOpenIDProviderApp } from "../participants/openid-provider-app.js";
-import { singleAnchorTopology } from "../topologies/single-anchor.js";
 
 /** Submit the initial request, then follow GET redirects while retaining only the OP's cookies. */
 async function followLogin(

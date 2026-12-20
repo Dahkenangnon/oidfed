@@ -65,7 +65,7 @@ export function HomePage() {
 					<p className="mt-4 text-sm text-muted-foreground">
 						First time here?{" "}
 						<a
-							href="https://explore.oidfed.com/#/settings?import=https%3A%2F%2Fraw.githubusercontent.com%2FDahkenangnon%2Ffed-oidfed-com%2Fmain%2Fpages%2Fexplorer-settings.json"
+							href="https://explore.oidfed.com/settings?import=https%3A%2F%2Fraw.githubusercontent.com%2FDahkenangnon%2Ffed-oidfed-com%2Fmain%2Fpages%2Fexplorer-settings.json"
 							target="_blank"
 							rel="noopener noreferrer"
 							className="inline-flex items-center gap-1 font-medium text-brand-500 hover:text-brand-600"

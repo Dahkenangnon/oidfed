@@ -1,0 +1,558 @@
+:root {
+	color-scheme: light dark;
+	font:
+		100% / 1.65 system-ui,
+		sans-serif;
+	color: #19283c;
+	background: #fff;
+}
+* {
+	box-sizing: border-box;
+}
+body {
+	margin: 0;
+}
+header nav,
+main {
+	margin-inline: auto;
+	padding: 0.7rem clamp(1rem, 2.5vw, 3rem);
+}
+header {
+	border-bottom: 1px solid #cbd5df;
+}
+nav {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+}
+header nav > a:first-child {
+	display: flex;
+	align-items: center;
+	gap: 1rem;
+	color: inherit;
+	text-decoration: none;
+}
+nav img {
+	height: auto;
+	background: white;
+	border-radius: 4px;
+}
+a {
+	color: #0757a1;
+	text-underline-offset: 0.2em;
+}
+a:focus-visible {
+	outline: 3px solid #2982d2;
+	outline-offset: 3px;
+}
+main {
+	padding-block: clamp(1rem, 2vw, 1.5rem);
+}
+h1,
+h2 {
+	line-height: 1.16;
+	letter-spacing: -0.035em;
+}
+h1 {
+	font-size: clamp(2.5rem, 6vw, 4.25rem);
+	margin: 0.45em 0 0.25em;
+}
+h2 {
+	margin: 1.15em 0 0.45em;
+}
+p,
+figcaption {
+	max-width: 70ch;
+}
+figure,
+pre {
+	border: 1px solid #cad7e6;
+	border-radius: 0.75rem;
+	padding: 1.25rem;
+}
+figure {
+	margin-inline: 0;
+}
+small {
+	color: #526880;
+}
+code {
+	overflow-wrap: anywhere;
+}
+pre {
+	overflow-x: auto;
+	background: #f3f7fc;
+}
+footer {
+	border-top: 1px solid #cad7e6;
+}
+@media (prefers-color-scheme: dark) {
+	:root {
+		background: #101b2b;
+		color: #eaf1fa;
+	}
+	a {
+		color: #91c7ff;
+	}
+	small {
+		color: #a6bbd2;
+	}
+	pre {
+		background: #172434;
+	}
+}
+
+.topology {
+	display: block;
+	margin: 1.5rem auto 0;
+	width: min(100%, 52rem);
+	max-height: 22rem;
+}
+.topology rect {
+	fill: #f2f7fd;
+	stroke: #99adbe;
+}
+.topology line {
+	stroke: #657f94;
+	stroke-width: 1.5;
+}
+.topology marker path {
+	fill: #657f94;
+}
+.topology text {
+	fill: #173151;
+	text-anchor: middle;
+	font:
+		600 13px system-ui,
+		sans-serif;
+}
+.topology text.role {
+	fill: #475b74;
+	font:
+		11px system-ui,
+		sans-serif;
+}
+.topology a:hover rect,
+.topology a:focus rect {
+	stroke: #0679c8;
+	stroke-width: 2;
+}
+@media (prefers-color-scheme: dark) {
+	.topology rect {
+		fill: #1a2f48;
+		stroke: #849bb4;
+	}
+	.topology text,
+	.topology text.role {
+		fill: #e0efff;
+	}
+}
+
+body {
+	display: flex;
+	flex-direction: column;
+
+	--accent: #07558f;
+	--wash: #f3eafa;
+	--line: #d7dce4;
+	--muted: #4e5b6a;
+}
+body.landing {
+	background: linear-gradient(165deg, var(--wash), transparent 36rem);
+}
+main {
+	width: 100%;
+}
+header {
+	border-color: var(--line);
+}
+.project-links,
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.65rem 1.2rem;
+}
+.project-links a {
+	color: var(--accent);
+	text-decoration: none;
+	font-size: 0.92rem;
+}
+.project-links a:hover {
+	text-decoration: underline;
+}
+.landing main {
+	padding-top: 0;
+}
+.hero {
+	display: grid;
+	grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+	align-items: center;
+	gap: clamp(1rem, 4vw, 4rem);
+	padding-block: clamp(1rem, 3vw, 2.5rem);
+}
+.hero h1 {
+	margin: 0;
+	font-size: clamp(2.8rem, 5.1vw, 4.8rem);
+	letter-spacing: -0.045em;
+	line-height: 1.04;
+}
+.hero h1 span {
+	display: block;
+	color: var(--accent);
+}
+.hero p {
+	font-size: 1.1rem;
+	color: var(--muted);
+	max-width: 52ch;
+}
+.hero figure {
+	padding: 0;
+	border: none;
+	text-align: center;
+}
+.hero .topology {
+	margin: 0 auto;
+}
+.hero figcaption {
+	margin: 0.75rem auto 0;
+	color: var(--muted);
+	font-size: 0.86rem;
+}
+.actions {
+	margin-top: 1.6rem;
+}
+.actions a {
+	padding: 0.6rem 1rem;
+	border: 1px solid var(--accent);
+	border-radius: 0.5rem;
+	text-decoration: none;
+	font-weight: 600;
+	color: var(--accent);
+}
+.actions a:first-child {
+	background: var(--accent);
+	color: white;
+}
+@media (max-width: 46rem) {
+	.hero {
+		grid-template-columns: 1fr;
+	}
+	.hero figure {
+		max-width: 30rem;
+		width: 100%;
+		margin: 0.5rem auto;
+	}
+	nav {
+		flex-wrap: wrap;
+		gap: 0.5rem;
+	}
+}
+@media (prefers-color-scheme: dark) {
+	body {
+		--accent: #9bd3ff;
+		--wash: #231c38;
+		--line: #41475a;
+		--muted: #b8c8d8;
+	}
+	.actions a:first-child {
+		color: #132237;
+	}
+}
+
+.guide h1 {
+	font-size: clamp(2rem, 4vw, 3rem);
+	margin: 0.3rem 0;
+}
+.guide main > p,
+.landing main > p {
+	margin: 0.4rem 0;
+}
+table {
+	width: 100%;
+	border-collapse: collapse;
+	font-size: 0.94rem;
+	line-height: 1.45;
+}
+td,
+th {
+	padding: 0.45rem 0.65rem;
+	border-bottom: 1px solid var(--line);
+	text-align: left;
+	vertical-align: top;
+	overflow-wrap: anywhere;
+}
+thead {
+	background: color-mix(in srgb, var(--line) 32%, transparent);
+}
+thead th {
+	color: var(--muted);
+	font-size: 0.82rem;
+}
+tbody th {
+	font-weight: 550;
+}
+.landing tbody th {
+	width: 25%;
+}
+.guide table {
+	table-layout: fixed;
+}
+.guide thead th:first-child {
+	width: 47%;
+}
+.guide thead th:nth-child(2) {
+	width: 18%;
+}
+.row-links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.15rem 1rem;
+}
+.row-links a {
+	max-width: 100%;
+	overflow-wrap: anywhere;
+}
+.scenario-tools {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	align-items: start;
+	gap: 0 clamp(1rem, 3vw, 2.5rem);
+}
+.scenario-tools > * {
+	min-width: 0;
+}
+.scenario-tools figure {
+	margin: 0;
+	padding: 0.65rem;
+}
+.scenario-tools .topology {
+	margin: 0 auto;
+	max-height: 15rem;
+}
+figcaption {
+	font-size: 0.85rem;
+	color: var(--muted);
+}
+.command-block {
+	position: relative;
+}
+.command-block pre {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	padding: 0.65rem 3rem 0.65rem 0.8rem;
+	margin: 0.4rem 0;
+}
+.copy-command {
+	position: absolute;
+	top: 0.25rem;
+	right: 0.3rem;
+	display: grid;
+	place-items: center;
+	width: 2rem;
+	height: 2rem;
+	border: 0;
+	border-radius: 0.35rem;
+	background: transparent;
+	color: var(--muted);
+	cursor: pointer;
+}
+.copy-command[hidden],
+.copied-icon,
+.copy-command[data-copied] .clipboard-icon {
+	display: none;
+}
+.copy-command[data-copied] .copied-icon {
+	display: inline;
+}
+.copy-command:hover,
+.copy-command:focus-visible {
+	background: var(--line);
+	color: var(--accent);
+}
+.copy-command:focus-visible {
+	outline: 2px solid var(--accent);
+}
+.copy-command[data-copied] {
+	color: var(--accent);
+}
+.copy-feedback {
+	font-size: 0.875rem;
+	color: var(--muted);
+}
+.copy-feedback:not(.copy-error) {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip-path: inset(50%);
+}
+.guide-end {
+	margin-top: 1.2rem;
+	border-top: 1px solid var(--line);
+	padding-top: 1rem;
+}
+.guide-action {
+	display: inline-flex;
+	align-items: baseline;
+	gap: 0.5rem;
+	padding: 0.55rem 0.95rem;
+	border-radius: 0.45rem;
+	background: var(--accent);
+	color: #fff;
+	font-weight: 600;
+	text-decoration: none;
+}
+.actions .guide-action {
+	background: transparent;
+	padding: 0.4rem 0.15rem;
+	border: 0;
+	font-size: 0.9rem;
+	color: var(--accent);
+}
+.guide-action:hover {
+	text-decoration: underline;
+}
+@media (prefers-color-scheme: dark) {
+	.guide-end .guide-action {
+		color: #132237;
+	}
+}
+.guide .pin-table thead th:first-child {
+	width: 20%;
+}
+.guide .pin-table thead th:nth-child(2) {
+	width: 36%;
+}
+.pin-table summary {
+	color: var(--accent);
+	cursor: pointer;
+	width: fit-content;
+}
+.pin-table pre {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+	margin: 0.4rem 0;
+	padding: 0.65rem;
+}
+@media (max-width: 36rem) {
+	.guide .pin-table thead th:first-child {
+		width: 24%;
+	}
+	.pin-table td,
+	.pin-table th {
+		font-size: 0.85rem;
+	}
+}
+.explorer-menu {
+	position: relative;
+}
+.explorer-menu summary {
+	list-style: none;
+	border: 1px solid var(--line);
+	border-radius: 0.45rem;
+	padding: 0.35rem 0.7rem;
+	background: Canvas;
+	color: var(--accent);
+	font: inherit;
+	cursor: pointer;
+}
+.explorer-menu summary:focus-visible {
+	outline: 3px solid var(--accent);
+	outline-offset: 2px;
+}
+#explorer-actions {
+	position: absolute;
+	inset: auto 0 auto auto;
+	margin: 0.25rem 0 0;
+	z-index: 2;
+	width: max-content;
+	max-width: calc(100vw - 2rem);
+	border: 1px solid var(--line);
+	border-radius: 0.5rem;
+	padding: 0.25rem;
+	background: Canvas;
+	color: CanvasText;
+	box-shadow: 0 4px 18px #19283c26;
+}
+#explorer-actions a {
+	display: block;
+	padding: 0.45rem 0.7rem;
+}
+.project-links {
+	margin-left: auto;
+}
+.site-footer,
+.reader-footer {
+	text-align: center;
+	font-size: 0.82rem;
+}
+.site-footer {
+	--globe-height: clamp(5rem, 10vw, 8rem);
+	color: #d9cde7;
+	background:
+		url("/footer-globe.svg") center top / max(100%, 31rem) var(--globe-height) no-repeat,
+		linear-gradient(to bottom, transparent var(--globe-height), #211b32 var(--globe-height));
+	border: 0;
+	padding: 0.9rem 1rem 0.75rem;
+}
+.site-footer img {
+	display: block;
+	width: clamp(11rem, 20vw, 16rem);
+	height: auto;
+	margin: 0 auto;
+}
+.site-footer nav {
+	justify-content: center;
+	flex-wrap: wrap;
+	gap: 0.25rem 1.2rem;
+	max-width: 64rem;
+	margin: 0.35rem auto;
+	padding: 0.5rem 0 0.2rem;
+	border-top: 1px solid #594869;
+}
+.site-footer a {
+	color: #edd5ff;
+}
+.credit,
+.reader-footer {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 0.15rem 0.8rem;
+}
+.reader-footer {
+	border-top: 1px solid var(--line);
+	color: var(--muted);
+	padding: 0.3rem 1rem 1rem;
+	background: url("/footer-globe.svg") center bottom / 6rem 0.75rem no-repeat;
+}
+@media (max-width: 46rem) {
+	.scenario-tools {
+		grid-template-columns: 1fr;
+	}
+	td,
+	th {
+		padding: 0.45rem 0.35rem;
+	}
+	.landing tbody th {
+		width: 34%;
+	}
+	.guide thead th:first-child {
+		width: 42%;
+	}
+	.guide thead th:nth-child(2) {
+		width: 24%;
+	}
+}
+
+.demo-guide {
+	max-width: 76ch;
+}
+.demo-guide table {
+	table-layout: auto;
+}
+.demo-guide pre {
+	padding: 0.75rem 1rem;
+}

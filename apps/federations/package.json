@@ -1,0 +1,31 @@
+{
+	"name": "@oidfed/federations",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"scripts": {
+		"build": "tsc && node dist/build-catalog.js",
+		"typecheck": "tsc --noEmit",
+		"start": "node dist/server.js"
+	},
+	"dependencies": {
+		"@oidfed/federation-examples": "workspace:*",
+		"express": "^5.3.0"
+	},
+	"devDependencies": {
+		"@types/markdown-it": "^14.2.0",
+		"markdown-it": "^15.0.3",
+		"@types/node": "^22.20.5",
+		"@types/express": "^5.0.6",
+		"typescript": "^6.0.3",
+		"tsx": "^4.23.15",
+		"@playwright/test": "^1.65.1",
+		"@oidfed/core": "workspace:*",
+		"@oidfed/crypto": "workspace:*"
+	},
+	"files": [
+		"dist",
+		"ecosystem.config.cjs",
+		"anchor-pins.json"
+	]
+}

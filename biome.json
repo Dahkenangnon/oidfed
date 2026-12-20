@@ -33,7 +33,7 @@
 			}
 		},
 		{
-			"includes": ["apps/shared/**"],
+			"includes": ["apps/shared/**", "apps/federations/**"],
 			"formatter": { "enabled": true },
 			"linter": { "enabled": true },
 			"assist": { "actions": { "source": { "organizeImports": "on" } } }
@@ -56,6 +56,8 @@
 			"tools/**/test/**/*.tsx",
 			"tests/**/*.ts",
 			"examples/adapters/**/*.ts",
+			"examples/federation/src/**/*.ts",
+			"apps/federations/test/**/*.mjs",
 			"scripts/**/*.sh",
 			"scripts/**/*.ts",
 			"!apps/**/.react-router"

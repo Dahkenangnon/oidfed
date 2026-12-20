@@ -12,6 +12,7 @@ import { Alert, AlertDescription, Button, Card, CardContent } from "@oidfed/ui";
 import { AlertTriangle, CheckCircle2, Loader2, Shield, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Settings } from "@/lib/settings";
+import { anchorChanges } from "../lib/anchor-pins";
 import {
 	diffAnchors,
 	type FetchError,
@@ -23,22 +24,29 @@ import {
 interface UrlImportPreviewProps {
 	readonly importUrl: string;
 	readonly currentSettings: Settings;
-	readonly onApplyMerge: (next: Settings) => Promise<boolean> | boolean;
-	readonly onApplyReplace: (next: Settings) => Promise<boolean> | boolean;
+	readonly onApply: (next: Settings) => void;
 	readonly onDismiss: () => void;
 }
 
 type LoadState =
 	| { readonly status: "loading" }
 	| { readonly status: "preview"; readonly fetched: FetchedSettings }
+	| {
+			readonly status: "review";
+			readonly mode: "merge" | "replace";
+			readonly changes: string[];
+			readonly fetched: FetchedSettings;
+			readonly before: Settings;
+			readonly next: Settings;
+			readonly added: number;
+	  }
 	| { readonly status: "error"; readonly error: FetchError }
 	| { readonly status: "applied"; readonly mode: "merge" | "replace"; readonly added: number };
 
 export function UrlImportPreview({
 	importUrl,
 	currentSettings,
-	onApplyMerge,
-	onApplyReplace,
+	onApply,
 	onDismiss,
 }: UrlImportPreviewProps) {
 	const [state, setState] = useState<LoadState>({ status: "loading" });
@@ -75,6 +83,17 @@ export function UrlImportPreview({
 		return () => ctrl.abort();
 	}, [importUrl]);
 
+	async function review(fetched: FetchedSettings, mode: "merge" | "replace") {
+		const next =
+			mode === "merge" ? mergeSettings(currentSettings, fetched.settings) : fetched.settings;
+		const added =
+			mode === "merge"
+				? diffAnchors(currentSettings.trustAnchors, next.trustAnchors).toAdd.length
+				: next.trustAnchors.length;
+		const changes = await anchorChanges(currentSettings.trustAnchors, next.trustAnchors);
+		setState({ status: "review", before: currentSettings, fetched, next, mode, changes, added });
+	}
+
 	return (
 		<Card className="border-brand-500/30 bg-brand-500/5">
 			<CardContent className="space-y-4 p-5">
@@ -108,26 +127,54 @@ export function UrlImportPreview({
 									fetched={state.fetched}
 									current={currentSettings}
 									confirmReplace={confirmReplace}
-									onMerge={async () => {
-										const next = mergeSettings(currentSettings, state.fetched.settings);
-										const { toAdd } = diffAnchors(
-											currentSettings.trustAnchors,
-											state.fetched.settings.trustAnchors,
-										);
-										if ((await onApplyMerge(next)) === false) return;
-										setState({ status: "applied", mode: "merge", added: toAdd.length });
-									}}
+									onMerge={() => review(state.fetched, "merge")}
 									onAskReplace={() => setConfirmReplace(true)}
 									onCancelReplace={() => setConfirmReplace(false)}
-									onConfirmReplace={async () => {
-										if ((await onApplyReplace(state.fetched.settings)) === false) return;
-										setState({
-											status: "applied",
-											mode: "replace",
-											added: state.fetched.settings.trustAnchors.length,
-										});
-									}}
+									onConfirmReplace={() => review(state.fetched, "replace")}
 								/>
+							) : state.status === "review" ? (
+								<section aria-label="Confirm settings import" className="space-y-3">
+									<h3 className="font-semibold">Review settings changes</h3>
+									{state.changes.length > 0 && (
+										<>
+											<p className="text-sm">
+												Review each anchor and check any key fingerprints against your independent
+												source.
+											</p>
+											<ul className="max-h-72 overflow-auto space-y-2 text-xs">
+												{state.changes.map((change) => (
+													<li key={change} className="whitespace-pre-wrap break-all">
+														{change}
+													</li>
+												))}
+											</ul>
+										</>
+									)}
+									<div className="flex gap-2">
+										<Button
+											onClick={() => {
+												if (state.before !== currentSettings) {
+													setState({ status: "preview", fetched: state.fetched });
+													setConfirmReplace(false);
+													return;
+												}
+												onApply(state.next);
+												setState({ status: "applied", mode: state.mode, added: state.added });
+											}}
+										>
+											Confirm import
+										</Button>
+										<Button
+											variant="outline"
+											onClick={() => {
+												setState({ status: "preview", fetched: state.fetched });
+												setConfirmReplace(false);
+											}}
+										>
+											Back
+										</Button>
+									</div>
+								</section>
 							) : (
 								<AppliedRow mode={state.mode} added={state.added} onDismiss={onDismiss} />
 							)}

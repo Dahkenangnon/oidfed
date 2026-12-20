@@ -166,3 +166,7 @@ For a Wallet or Verifier Attestation referencing a Status List, include this add
 ```json
 {"status":{"attester":"https://provider.example","uri":"https://provider.example/status","jwt":"<signed Status List Token>","retrievedAt":1796600000}}
 ```
+
+## Public demo anchor pins
+
+Use the [public anchor JWKS file](../../federations/anchor-pins.json) at the operator-reviewed Git revision. After cutover, the hosted catalog’s [Public anchor keys](https://fed.oidfed.com/anchor-pins/) page shows the revision and links to that exact file. Localhost displays disposable keys for the current run. In Explorer Settings, choose the exact Entity ID, paste its JWKS, and save the pin. The settings import provides the anchor IDs.

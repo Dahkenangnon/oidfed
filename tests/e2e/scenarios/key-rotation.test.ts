@@ -14,8 +14,7 @@ import {
 } from "../../tap/fixtures/software-crypto.js";
 import { federationSigningKey, getAuthorityEntity, getEntity } from "../helpers/launcher.js";
 import { useFederation } from "../helpers/lifecycle.js";
-import { hierarchicalTopology } from "../topologies/hierarchical.js";
-import { singleAnchorTopology } from "../topologies/single-anchor.js";
+import { hierarchicalTopology, singleAnchorTopology } from "../helpers/scenarios.js";
 
 describe("Key rotation", () => {
 	describe("single-anchor", () => {

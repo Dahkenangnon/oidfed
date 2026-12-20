@@ -27,8 +27,8 @@ import {
 	testEngine,
 } from "../../tap/fixtures/software-crypto.js";
 import { useFederation } from "../helpers/lifecycle.js";
+import { singleAnchorTopology } from "../helpers/scenarios.js";
 import { walletFederationParticipants } from "../helpers/wallet-federation.js";
-import { singleAnchorTopology } from "../topologies/single-anchor.js";
 
 const options = { engine: testEngine };
 const formats = { "dc+sd-jwt": {} };

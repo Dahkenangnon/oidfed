@@ -34,7 +34,7 @@ export async function pinDescription(value: unknown) {
 		.join("\n");
 }
 
-export async function confirmPins(
+export async function anchorChanges(
 	before: Settings["trustAnchors"],
 	after: Settings["trustAnchors"],
 ) {
@@ -46,6 +46,14 @@ export async function confirmPins(
 		const to = next ? await pinDescription(next.jwks) : "Remove anchor";
 		if (from !== to) changes.push(`${id}\nCurrent: ${from}\nProposed: ${to}`);
 	}
+	return changes;
+}
+
+export async function confirmPins(
+	before: Settings["trustAnchors"],
+	after: Settings["trustAnchors"],
+) {
+	const changes = await anchorChanges(before, after);
 	return (
 		!changes.length ||
 		window.confirm(

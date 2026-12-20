@@ -2,7 +2,7 @@ import { entityId, InternalErrorCode, resolveTrustChains, validateTrustChain } f
 import { describe, expect, it } from "vitest";
 import { testEngine } from "../../tap/fixtures/software-crypto.js";
 import { useFederation } from "../helpers/lifecycle.js";
-import { constrainedTopology } from "../topologies/constrained.js";
+import { constrainedTopology } from "../helpers/scenarios.js";
 
 describe("Constraint enforcement — maxPathLength", () => {
 	const getTestBed = useFederation(constrainedTopology);
@@ -40,20 +40,15 @@ describe("Constraint enforcement — maxPathLength", () => {
 
 		// Chain resolution may succeed but validation should fail due to constraint violation
 		const firstChain = result.chains[0];
-		if (firstChain) {
-			const validation = await validateTrustChain([...firstChain.statements], trustAnchors, {
-				verboseErrors: true,
-				engine: testEngine,
-			});
-			expect(validation.errors.length).toBeGreaterThan(0);
-			const hasConstraintError = validation.errors.some(
-				(e) =>
-					e.code === InternalErrorCode.ConstraintViolation || e.message.includes("max_path_length"),
-			);
-			expect(hasConstraintError).toBe(true);
-		} else {
-			// If resolution itself caught the constraint, that's also acceptable
-			expect(result.errors.length).toBeGreaterThan(0);
-		}
+		expect(firstChain).toBeDefined();
+		if (!firstChain) throw new Error("Expected the nested candidate chain");
+		const validation = await validateTrustChain([...firstChain.statements], trustAnchors, {
+			verboseErrors: true,
+			engine: testEngine,
+		});
+		expect(validation.valid).toBe(false);
+		expect(
+			validation.errors.some((error) => error.code === InternalErrorCode.ConstraintViolation),
+		).toBe(true);
 	});
 });

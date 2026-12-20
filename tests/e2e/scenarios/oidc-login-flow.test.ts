@@ -4,8 +4,7 @@ import { entityId } from "@oidfed/core";
 import { describe, expect, it } from "vitest";
 import { getOidcClientEntity, type OidcClientEntityInstance } from "../helpers/launcher.js";
 import { useFederation } from "../helpers/lifecycle.js";
-import { hierarchicalTopology } from "../topologies/hierarchical.js";
-import { singleAnchorTopology } from "../topologies/single-anchor.js";
+import { hierarchicalTopology, requestUriTopology } from "../helpers/scenarios.js";
 
 /**
  * Perform automatic registration and send auth request to OP.
@@ -13,9 +12,7 @@ import { singleAnchorTopology } from "../topologies/single-anchor.js";
  *
  * The OP participant now bridges federation registration into oidc-provider's
  * client adapter, so on success the auth endpoint advances past client lookup.
- * For the GET-query delivery mode this typically yields a 302 redirect to the
- * interaction endpoint (login prompt) or a 200 HTML form. Federation-layer
- * failures still surface as 400.
+ * The fixture redirects to its login interaction after it accepts the request.
  */
 async function performFederatedAuthRequest(params: {
 	rpEntity: OidcClientEntityInstance;
@@ -53,20 +50,20 @@ async function performFederatedAuthRequest(params: {
 
 	// 3. Send auth request to OP. The participant pre-registers the client via
 	// processAutomaticRegistration, so oidc-provider proceeds past client lookup
-	// and returns 302 (to its interaction endpoint) or 200 (HTML form) — anything
-	// below 500. Federation-layer rejections would still surface as 400.
+	// and redirects to the interaction endpoint.
 	const authResponse = await fetch(regResult.authorizationUrl, {
 		redirect: "manual",
 	});
 
-	expect(authResponse.status).toBeLessThan(500);
+	expect(authResponse.headers.get("location")).toMatch(/\/interaction\//);
+	expect([302, 303]).toContain(authResponse.status);
 
 	return { regResult, authResponse };
 }
 
 describe("Full OIDC login flow", () => {
 	describe("single-anchor", () => {
-		const getTestBed = useFederation(singleAnchorTopology);
+		const getTestBed = useFederation(requestUriTopology);
 
 		it("discovers OP and performs automatic registration", async () => {
 			const { server, entities, trustAnchors } = getTestBed();
@@ -103,7 +100,8 @@ describe("Full OIDC login flow", () => {
 			});
 
 			// Federation pre-registration succeeded; oidc-provider proceeds past client lookup.
-			expect(authResponse.status).toBeLessThan(500);
+			expect(authResponse.headers.get("location")).toMatch(/\/interaction\//);
+			expect([302, 303]).toContain(authResponse.status);
 		});
 
 		it("OP fetches Request Object from RP via request_uri delivery", async () => {
@@ -148,7 +146,8 @@ describe("Full OIDC login flow", () => {
 
 			// The OP fetched the JWT, pre-registered, and forwarded to node-oidc-provider
 			// — which advances past client lookup. Federation-layer rejections would surface as 400.
-			expect(authResponse.status).toBeLessThan(500);
+			expect(authResponse.headers.get("location")).toMatch(/\/interaction\//);
+			expect([302, 303]).toContain(authResponse.status);
 			// The store entry was consumed by the OP's single-use fetch.
 			expect(store.has(hostedId)).toBe(false);
 		});

@@ -2,7 +2,7 @@ import { entityId, resolveTrustChains, validateTrustChain } from "@oidfed/core";
 import { describe, expect, it } from "vitest";
 import { testEngine } from "../../tap/fixtures/software-crypto.js";
 import { useFederation } from "../helpers/lifecycle.js";
-import { hierarchicalTopology } from "../topologies/hierarchical.js";
+import { hierarchicalTopology } from "../helpers/scenarios.js";
 
 describe("Metadata policy enforcement", () => {
 	describe("hierarchical", () => {
