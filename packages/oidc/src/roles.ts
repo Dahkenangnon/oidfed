@@ -218,11 +218,11 @@ abstract class ClientRole implements EntityRole {
 
 	/**
 	 * Sign private_key_jwt authentication with a protocol signer; an initialized host identity is
-	 * required.
+	 * required. Pass the registered clientId when the OP assigns one.
 	 */
 	async createClientAssertion(
 		audience: string,
-		options?: BoundFederationOptions<ClientAssertionOptions>,
+		options?: BoundFederationOptions<ClientAssertionOptions> & { readonly clientId?: string },
 	): Promise<string> {
 		if (!this.context) {
 			throw new Error("Role has not been initialized.");
@@ -234,7 +234,7 @@ abstract class ClientRole implements EntityRole {
 		);
 
 		return createClientAssertion(
-			this.context.entityId as EntityId,
+			options?.clientId ?? this.context.entityId,
 			audience,
 			signer,
 			bindFederationOptions(this.context, this.context.options, this.config.options, options),
@@ -477,7 +477,8 @@ export interface OidcProviderRoleConfig extends RegistrationAccreditationPolicy 
 	/** Opt in to adapter-issued read-only registration access; the host enforces token permissions. Default disabled. */
 	readonly registrationManagement?: ExplicitRegistrationHandlerConfig["registrationManagement"];
 	readonly options?: BoundFederationOptions;
-	readonly registrationPath?: string;
+	/** Set false for an automatic-only provider. The default mounts /registration. */
+	readonly registrationPath?: string | false;
 	readonly metadata?: Record<string, unknown>;
 	readonly trustAnchors?: TrustAnchorSet;
 	/** Lifetime in seconds of signed registration responses. */
@@ -594,14 +595,24 @@ abstract class ProviderRole implements EntityRole {
 	validateMetadata(metadata: Readonly<Record<string, unknown>>, context: EntityContext): void {
 		// Federation §12.2 requires both the endpoint and its explicit capability.
 		const methods = metadata.client_registration_types_supported;
-		if (
-			!Array.isArray(methods) ||
-			!methods.every((method) => typeof method === "string") ||
-			!methods.includes("explicit")
-		)
+		if (!Array.isArray(methods) || !methods.every((method) => typeof method === "string"))
+			throw new TypeError(
+				this.config.registrationPath === false
+					? "Expected automatic registration capability"
+					: "An installed registration endpoint requires client_registration_types_supported to include explicit",
+			);
+		if (this.config.registrationPath === false) {
+			if (
+				!methods.includes("automatic") ||
+				methods.includes("explicit") ||
+				metadata.federation_registration_endpoint !== undefined
+			)
+				throw new TypeError("An automatic-only provider cannot advertise explicit registration");
+		} else if (!methods.includes("explicit")) {
 			throw new TypeError(
 				"An installed registration endpoint requires client_registration_types_supported to include explicit",
 			);
+		}
 		assertPublicationMetadata(this.type, metadata, context?.crypto);
 		if (
 			methods.includes("automatic") ||
@@ -613,17 +624,20 @@ abstract class ProviderRole implements EntityRole {
 			);
 	}
 
-	/** Bind the role to one host, publish its registration endpoint, and install its handler. */
+	/** Bind the role to one host and install the explicit registration endpoint when enabled. */
 	initialize(context: EntityContext): void {
 		assertRoleOwner(this.context, context);
 		this.context = context;
-		const registrationPath = this.config.registrationPath ?? "/registration";
-		const registrationUrl = new URL(registrationPath, context.entityId).toString();
 		const trustAnchors = assertNonEmptyTrustAnchors(
 			this.config.trustAnchors ?? context.trustAnchors,
 		);
 
-		this.metadata.federation_registration_endpoint = registrationUrl;
+		if (this.config.registrationPath === false) return;
+		const registrationPath = this.config.registrationPath ?? "/registration";
+		this.metadata.federation_registration_endpoint = new URL(
+			registrationPath,
+			context.entityId,
+		).toString();
 
 		const handler = createExplicitRegistrationHandler({
 			opEntityId: context.entityId as EntityId,
@@ -771,7 +785,7 @@ abstract class ProviderRole implements EntityRole {
 	 */
 	async processExplicitRegistration(request: Request): Promise<Response> {
 		const registrationPath = this.config.registrationPath ?? "/registration";
-		const handler = this.routes.get(registrationPath);
+		const handler = registrationPath === false ? undefined : this.routes.get(registrationPath);
 		if (!handler) {
 			throw new Error("Explicit registration handler is not mounted.");
 		}
@@ -781,7 +795,7 @@ abstract class ProviderRole implements EntityRole {
 
 /**
  * Provider role for `openid_provider` metadata. Host initialization installs an Explicit Registration
- * endpoint and requires nonempty Trust Anchors. Its composed metadata must declare
+ * endpoint by default. An automatic-only provider can set registrationPath to false. With the endpoint enabled, metadata must declare
  * `client_registration_types_supported` containing `explicit`, including when automatic processing is
  * also used. Automatic registration and PAR processing additionally require a replay store.
  */
@@ -868,7 +882,7 @@ export class OAuthClientRole extends ClientRole {
 export type OAuthAuthorizationServerRoleConfig = OidcProviderRoleConfig;
 /**
  * Provider role for `oauth_authorization_server` metadata. Host initialization installs an Explicit
- * Registration endpoint and requires nonempty Trust Anchors. Its composed metadata must declare
+ * Registration endpoint by default. An automatic-only provider can set registrationPath to false. With the endpoint enabled, metadata must declare
  * `client_registration_types_supported` containing `explicit`, including when automatic processing is
  * also used. Automatic registration and PAR processing additionally require a replay store.
  */

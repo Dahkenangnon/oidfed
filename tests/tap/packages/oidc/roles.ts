@@ -73,6 +73,37 @@ export default (QUnit: QUnit) => {
 			);
 		});
 
+		test("automatic-only OP does not publish or mount explicit registration", async (t) => {
+			const fed = await createMockFederation();
+			const role = new OidcProviderRole({
+				registrationPath: false,
+				metadata: { client_registration_types_supported: ["automatic"] },
+			});
+			const ctx = fixtureRoleContext(role, {
+				entityId: OP_ID,
+				crypto: FixtureCrypto.fromJWK(fed.leafSigningKey),
+				trustAnchors: fed.trustAnchors,
+			});
+			role.initialize(ctx);
+			const metadata = { client_registration_types_supported: ["automatic"] };
+			role.validateMetadata(metadata, { ...ctx, storage: replayStorage(new MemoryReplayStore()) });
+			t.throws(
+				() => role.validateMetadata({ ...metadata, federation_registration_endpoint: OP_ID }, ctx),
+				/automatic-only/,
+			);
+			t.equal(role.routes.size, 0);
+			t.strictEqual(role.metadata.federation_registration_endpoint, undefined);
+			t.throws(
+				() =>
+					role.validateMetadata(
+						{ client_registration_types_supported: ["automatic", "explicit"] },
+						ctx,
+					),
+				/automatic-only/,
+			);
+			await t.rejects(role.processExplicitRegistration(new Request(OP_ID)), /not mounted/);
+		});
+
 		test("OidcProviderRole role composition works with configured trust anchors", async (t) => {
 			const fed = await createMockFederation();
 			const trustAnchorConfig = fed.trustAnchors.get(TA_ID);
@@ -602,6 +633,15 @@ export default (QUnit: QUnit) => {
 			const decoded = decodeEntityStatement(jwt);
 			t.true(decoded.ok);
 			if (decoded.ok) t.equal(decoded.value.payload.iss, LEAF_ID);
+			const assigned = decodeEntityStatement(
+				await rp.createClientAssertion(OP_ID, { clientId: "assigned-id" }),
+			);
+			t.true(assigned.ok);
+			if (assigned.ok) {
+				t.equal(assigned.value.payload.iss, "assigned-id");
+				t.equal(assigned.value.payload.sub, "assigned-id");
+				t.equal(assigned.value.payload.aud, OP_ID);
+			}
 		});
 	});
 };

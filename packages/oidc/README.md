@@ -153,3 +153,7 @@ See the [OIDC API reference](https://oidfed.com/docs/api/oidc) for public roles,
 ## License
 
 [Apache-2.0](LICENSE) — see [`NOTICE`](NOTICE) for attribution.
+
+For an automatic-only provider, set `registrationPath: false` and declare `client_registration_types_supported: ["automatic"]`. An explicit registration endpoint is published by default.
+
+For token endpoint authentication, call `rp.createClientAssertion(issuer, { clientId: registration.clientId })` with the ID returned by explicit registration. Omit `clientId` to use the RP Entity ID. Both use the configured client assertion signer.

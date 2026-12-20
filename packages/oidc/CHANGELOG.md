@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Automatic-only providers can set `registrationPath: false` to omit the explicit registration endpoint.
+- Relying parties can pass an OP-assigned `clientId` to `createClientAssertion` for token endpoint authentication.
+
 ## [3.0.1] - 2026-12-05
 
 ### Fixes
