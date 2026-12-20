@@ -2,8 +2,7 @@ import { decodeEntityStatement, entityId, isOk } from "@oidfed/core";
 import { describe, expect, it } from "vitest";
 import { getOidcClientEntity } from "../helpers/launcher.js";
 import { useFederation } from "../helpers/lifecycle.js";
-import { hierarchicalTopology } from "../topologies/hierarchical.js";
-import { singleAnchorTopology } from "../topologies/single-anchor.js";
+import { hierarchicalTopology, singleAnchorTopology } from "../helpers/scenarios.js";
 
 describe("Automatic registration", () => {
 	describe("single-anchor", () => {

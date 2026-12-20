@@ -2,7 +2,7 @@ import { decodeEntityStatement, entityId, isOk } from "@oidfed/core";
 import { describe, expect, it } from "vitest";
 import { getOidcClientEntity } from "../helpers/launcher.js";
 import { useFederation } from "../helpers/lifecycle.js";
-import { singleAnchorTopology } from "../topologies/single-anchor.js";
+import { requestUriTopology } from "../helpers/scenarios.js";
 
 /**
  * Per-delivery-mode end-to-end exercises against a real federation OP.
@@ -12,7 +12,7 @@ import { singleAnchorTopology } from "../topologies/single-anchor.js";
  */
 describe("Automatic registration — Request Object delivery modes", () => {
 	describe("single-anchor", () => {
-		const getTestBed = useFederation(singleAnchorTopology);
+		const getTestBed = useFederation(requestUriTopology);
 
 		it("form_post: returns formParams + authorizationEndpoint; POST is accepted by OP", async () => {
 			const { server, entities, trustAnchors } = getTestBed();
@@ -50,15 +50,16 @@ describe("Automatic registration — Request Object delivery modes", () => {
 				expect(payload.client_id).toBe(rpId);
 			}
 
-			// POST the formParams to the authorization endpoint — verifies the OP
-			// at minimum doesn't 5xx on a Request Object delivered via POST.
+			// The OP must accept the signed form and redirect to its login interaction.
 			const body = new URLSearchParams(result.formParams).toString();
 			const response = await fetch(result.authorizationEndpoint, {
 				method: "POST",
+				redirect: "manual",
 				headers: { "Content-Type": "application/x-www-form-urlencoded" },
 				body,
 			});
-			expect(response.status).toBeLessThan(500);
+			expect(response.headers.get("location")).toMatch(/\/interaction\//);
+			expect([302, 303]).toContain(response.status);
 		});
 
 		it("par: lib POSTs to PAR endpoint and returns urn-style authorizationUrl", async () => {

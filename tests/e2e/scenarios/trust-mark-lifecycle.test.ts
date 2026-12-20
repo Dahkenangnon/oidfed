@@ -10,8 +10,7 @@ import { describe, expect, it } from "vitest";
 import { SigningEntryFixture, testEngine } from "../../tap/fixtures/software-crypto.js";
 import { getAuthorityEntity } from "../helpers/launcher.js";
 import { useFederation } from "../helpers/lifecycle.js";
-import { hierarchicalTopology } from "../topologies/hierarchical.js";
-import { singleAnchorTopology } from "../topologies/single-anchor.js";
+import { hierarchicalTopology, singleAnchorTopology } from "../helpers/scenarios.js";
 
 function trustMarkType(port: number): string {
 	return `https://ta.ofed.test:${port}/trust-marks/certified`;

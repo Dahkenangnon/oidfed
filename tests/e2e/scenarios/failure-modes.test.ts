@@ -3,8 +3,7 @@ import { describe, expect, it } from "vitest";
 import { generateSigningKey, testEngine } from "../../tap/fixtures/software-crypto.js";
 import { launchFederation } from "../helpers/launcher.js";
 import { useFederation } from "../helpers/lifecycle.js";
-import { hierarchicalTopology } from "../topologies/hierarchical.js";
-import { singleAnchorTopology } from "../topologies/single-anchor.js";
+import { hierarchicalTopology, singleAnchorTopology } from "../helpers/scenarios.js";
 
 describe("Failure modes", () => {
 	describe("single-anchor", () => {

@@ -13,8 +13,8 @@ import {
 } from "../../tap/fixtures/software-crypto.js";
 import { getAuthorityEntity } from "../helpers/launcher.js";
 import { useFederation } from "../helpers/lifecycle.js";
+import { singleAnchorTopology } from "../helpers/scenarios.js";
 import { createLeafApp } from "../participants/leaf-app.js";
-import { singleAnchorTopology } from "../topologies/single-anchor.js";
 
 describe("Wallet federation over HTTPS", () => {
 	const bed = useFederation({ ...singleAnchorTopology, name: "wallet" });

@@ -2,7 +2,7 @@ import { decodeEntityStatement, isOk } from "@oidfed/core";
 import { describe, expect, it } from "vitest";
 import { startDevFederation } from "../../../scripts/dev-federation.js";
 import { useFederation } from "../helpers/lifecycle.js";
-import { singleAnchorTopology } from "../topologies/single-anchor.js";
+import { singleAnchorTopology } from "../helpers/scenarios.js";
 
 /** Decode EC JWT and verify iss === sub === entityId, jwks present, exp > now */
 function verifyEntityConfiguration(jwt: string, expectedEntityId: string) {

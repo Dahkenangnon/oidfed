@@ -2,7 +2,7 @@ import { decodeEntityStatement, isOk } from "@oidfed/core";
 import { describe, expect, it } from "vitest";
 import { getAuthorityEntity } from "../helpers/launcher.js";
 import { useFederation } from "../helpers/lifecycle.js";
-import { singleAnchorTopology } from "../topologies/single-anchor.js";
+import { singleAnchorTopology } from "../helpers/scenarios.js";
 
 function trustMarkType(port: number): string {
 	return `https://ta.ofed.test:${port}/trust-marks/certified`;

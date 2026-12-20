@@ -1,13 +1,13 @@
-import { entityId, resolveTrustChains, validateTrustChain } from "@oidfed/core";
+import { entityId, InternalErrorCode, resolveTrustChains, validateTrustChain } from "@oidfed/core";
 import { describe, expect, it } from "vitest";
 import { testEngine } from "../../tap/fixtures/software-crypto.js";
 import { useFederation } from "../helpers/lifecycle.js";
-import { policyOperatorsTopology } from "../topologies/policy-operators.js";
+import { policyOperatorsTopology } from "../helpers/scenarios.js";
 
 describe("Metadata policy operators", () => {
 	const getTestBed = useFederation(policyOperatorsTopology);
 
-	it("value operator overrides token_endpoint_auth_methods_supported", async () => {
+	it("value operator narrows the OP scopes", async () => {
 		const { server, trustAnchors } = getTestBed();
 		const port = server.port;
 
@@ -26,9 +26,9 @@ describe("Metadata policy operators", () => {
 
 		const opMetadata = validation.chain.resolvedMetadata.openid_provider as Record<string, unknown>;
 
-		// `value` operator forces token_endpoint_auth_methods_supported to ["private_key_jwt"]
-		// regardless of the OP's original claim of ["client_secret_basic"]
-		expect(opMetadata.token_endpoint_auth_methods_supported).toEqual(["private_key_jwt"]);
+		// `value` operator forces scopes_supported to ["openid"]
+		// regardless of the OP's original claim of ["openid", "profile", "email"]
+		expect(opMetadata.scopes_supported).toEqual(["openid"]);
 	});
 
 	it("add operator appends ES256 to id_token_signing_alg_values_supported", async () => {
@@ -94,5 +94,34 @@ describe("Metadata policy operators", () => {
 
 		// essential: true means the claim must be present — OP declares it as ["public"]
 		expect(opMetadata.subject_types_supported).toEqual(["public"]);
+	});
+});
+
+describe("Missing essential metadata", () => {
+	const getTestBed = useFederation({
+		...policyOperatorsTopology,
+		entities: policyOperatorsTopology.entities.map((entity) => {
+			if (!entity.metadata.openid_provider) return entity;
+			const metadata = { ...entity.metadata.openid_provider };
+			delete metadata.subject_types_supported;
+			return { ...entity, metadata: { ...entity.metadata, openid_provider: metadata } };
+		}),
+	});
+	it("rejects the OP when the superior requires an absent claim", async () => {
+		const { server, trustAnchors } = getTestBed();
+		const options = { engine: testEngine, verboseErrors: true };
+		const { chains } = await resolveTrustChains(
+			entityId(`https://op.ofed.test:${server.port}`),
+			trustAnchors,
+			options,
+		);
+		expect(chains).toHaveLength(1);
+		const candidate = chains[0];
+		if (!candidate) throw new Error("Expected candidate OP chain");
+		const checked = await validateTrustChain([...candidate.statements], trustAnchors, options);
+		expect(checked.valid).toBe(false);
+		expect(
+			checked.errors.some((error) => error.code === InternalErrorCode.MetadataPolicyViolation),
+		).toBe(true);
 	});
 });

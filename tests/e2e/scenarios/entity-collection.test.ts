@@ -15,7 +15,7 @@ import { describe, expect, it } from "vitest";
 import { SigningEntryFixture, testEngine } from "../../tap/fixtures/software-crypto.js";
 import { getAuthorityEntity } from "../helpers/launcher.js";
 import { useFederation } from "../helpers/lifecycle.js";
-import { singleAnchorTopology } from "../topologies/single-anchor.js";
+import { singleAnchorTopology } from "../helpers/scenarios.js";
 
 describe("Entity Collection over HTTPS", () => {
 	const bed = useFederation({ ...singleAnchorTopology, name: "entity-collection" });

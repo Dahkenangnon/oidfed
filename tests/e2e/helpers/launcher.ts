@@ -1,13 +1,7 @@
 import type { AuthorityConfig } from "@oidfed/authority";
 import { Intermediate, TrustAnchor } from "@oidfed/authority";
-import type { EntityRole, EntityType, JWK, SubordinateRecord, TrustAnchorSet } from "@oidfed/core";
-import {
-	assertStorageCapabilities,
-	entityId,
-	MemoryFederationStorage,
-	sanitizeSubordinateMetadata,
-	stripPrivateFields,
-} from "@oidfed/core";
+import type { EntityRole, EntityType, JWK, TrustAnchorSet } from "@oidfed/core";
+import { entityId, MemoryFederationStorage, stripPrivateFields } from "@oidfed/core";
 import { type BuiltinJwsAlgorithm, CLASSICAL_ALGORITHMS } from "@oidfed/crypto";
 import { createWebCryptoEngine } from "@oidfed/crypto/web";
 import { Leaf } from "@oidfed/leaf";
@@ -28,12 +22,12 @@ import {
 	type RequestObjectStore,
 } from "../participants/leaf-app.js";
 import { createOpenIDProviderApp } from "../participants/openid-provider-app.js";
-import type { EntityDefinition, TopologyDefinition } from "../topologies/types.js";
 import {
 	createAndStartFederationTestServer,
 	type FederationServerOptions,
 	type FederationTestServer,
 } from "./federation-server.js";
+import { boundScenario, type EntityDefinition, type TopologyDefinition } from "./scenarios.js";
 
 export interface LaunchOptions extends FederationServerOptions {
 	/** Explicit federation signing algorithm by entity. Protocol keys remain independent. */
@@ -96,9 +90,22 @@ export async function launchFederation(
 		: testEngine;
 	const policy = { allowedFederationAlgorithms: algorithms };
 
-	// Rewrite URLs to include ephemeral port
-	const rewriteUrl = (url: string): string =>
-		url.replace(/https:\/\/([^/]+)/g, `https://$1:${port}`);
+	// Derived test fixtures can add participants or external URIs. Only bind known participant origins.
+	const localOrigins = new Map(
+		topology.entities.map(({ id }) => {
+			const address = new URL(id);
+			address.port = String(port);
+			return [id, address.href.replace(/\/$/, "")] as const;
+		}),
+	);
+	const rewriteUrl = (value: string): string => {
+		if (!value.startsWith("https://")) return value;
+		const original = new URL(value);
+		const origin = localOrigins.get(original.origin);
+		return origin ? origin + value.slice(original.origin.length) : value;
+	};
+	const bound = boundScenario(topology, port);
+	const published = new Map(bound?.entities.map((entity) => [entity.id, entity.metadata]));
 
 	const rewriteMetadata = (
 		metadata: Record<string, Record<string, unknown>>,
@@ -196,7 +203,6 @@ export async function launchFederation(
 	);
 
 	const entities = new Map<string, EntityInstance>();
-	const authorityStorages = new Map<string, MemoryFederationStorage>();
 	const apps = new Map<string, Express>();
 	const requestObjectStores = new Map<string, RequestObjectStore>();
 
@@ -215,7 +221,11 @@ export async function launchFederation(
 
 		const eid = rewriteUrl(entity.id);
 		const keys = getKeys(entity.id);
-		const metadata = addProtocolJwks(entity, rewriteMetadata(entity.metadata), keys);
+		const metadata = addProtocolJwks(
+			entity,
+			published.get(eid) ?? rewriteMetadata(entity.metadata),
+			keys,
+		);
 		const storage = new MemoryFederationStorage({
 			namespace: eid,
 			capabilities: [
@@ -233,7 +243,6 @@ export async function launchFederation(
 			],
 			engine: testEngine,
 		});
-		authorityStorages.set(entity.id, storage);
 
 		const authorityHints = entity.authorityHints?.map((h) => entityId(rewriteUrl(h)));
 
@@ -303,7 +312,11 @@ export async function launchFederation(
 
 		const eid = rewriteUrl(entity.id);
 		const keys = getKeys(entity.id);
-		const metadata = addProtocolJwks(entity, rewriteMetadata(entity.metadata), keys);
+		const metadata = addProtocolJwks(
+			entity,
+			published.get(eid) ?? rewriteMetadata(entity.metadata),
+			keys,
+		);
 		const crypto = new FixtureCrypto(federationSigningKey(keys.signing), { engine });
 		const oidcProtocolKeyProvider = new PurposeBindingsFixture({
 			requestObjectSigner: new SigningEntryFixture(keys.protocolSigning),
@@ -314,13 +327,17 @@ export async function launchFederation(
 
 		const authorityHints = entity.authorityHints?.map((h) => entityId(rewriteUrl(h))) ?? [];
 
+		const selectedLoginAnchor = entity.loginAnchor && entityId(rewriteUrl(entity.loginAnchor));
+		const leafAnchors = selectedLoginAnchor
+			? new Map([...trustAnchors].filter(([id]) => id === selectedLoginAnchor))
+			: trustAnchors;
 		const roles: EntityRole[] = [];
 		let oidcClient: OidcRelyingPartyRole | undefined;
 		if (entity.protocolRole === "rp") {
 			const assertionAlgorithm = options?.clientAssertionAlgorithms?.get(entity.id);
 			oidcClient = new OidcRelyingPartyRole({
 				signing: oidcProtocolKeyProvider,
-				trustAnchors,
+				trustAnchors: leafAnchors,
 				...(assertionAlgorithm && {
 					options: { allowedAlgorithms: [...CLASSICAL_ALGORITHMS, assertionAlgorithm] },
 				}),
@@ -338,7 +355,7 @@ export async function launchFederation(
 			authorityHints,
 			metadata: metadata as Record<string, Record<string, unknown>>,
 			roles,
-			trustAnchors,
+			trustAnchors: leafAnchors,
 		};
 		if (entity.trustMarks) leafConfig.trustMarks = entity.trustMarks;
 		if (entity.entityConfigurationTtlSeconds !== undefined) {
@@ -377,40 +394,34 @@ export async function launchFederation(
 		}
 	}
 
-	// 5. Register subordinates in parent authority stores
+	// 5. Enroll each participant through its immediate superior’s lifecycle API.
 	for (const entity of topology.entities) {
 		if (!entity.authorityHints) continue;
 
 		for (const parentId of entity.authorityHints) {
-			const storage = authorityStorages.get(parentId);
-			if (!storage) continue;
+			if (!entities.has(parentId)) continue;
+			const parent = getAuthorityEntity(entities, parentId);
 
 			const keys = getKeys(entity.id);
 			const eid = rewriteUrl(entity.id);
-			const metadata = addProtocolJwks(entity, rewriteMetadata(entity.metadata), keys);
-			// Strip the subordinate's own operational federation_entity claims —
-			// those belong only in its own Entity Configuration, not in the parent's
-			// Subordinate Statement.
-			const subordinateMetadata = sanitizeSubordinateMetadata(metadata as Record<string, unknown>);
-
+			const metadata = addProtocolJwks(
+				entity,
+				published.get(eid) ?? rewriteMetadata(entity.metadata),
+				keys,
+			);
 			// Parent's constraints apply to all subordinate statements it issues
 			const parentEntity = topology.entities.find((e) => e.id === parentId);
 			const parentConstraints = parentEntity?.constraints;
 
-			const record: SubordinateRecord = {
+			await parent.server.registerSubordinate({
 				entityId: entityId(eid),
 				jwks: { keys: [keys.public] },
-				...(subordinateMetadata !== undefined ? { metadata: subordinateMetadata } : {}),
+				metadata: metadata as Record<string, Record<string, unknown>>,
 				...(entity.metadataPolicy !== undefined ? { metadataPolicy: entity.metadataPolicy } : {}),
 				...(parentConstraints !== undefined ? { constraints: parentConstraints } : {}),
 				entityTypes: getEntityTypes(entity) as EntityType[],
 				isIntermediate: entity.role === "intermediate",
-				createdAt: Date.now() / 1000,
-				updatedAt: Date.now() / 1000,
-			};
-
-			assertStorageCapabilities(storage, ["subordinate:write"], "Seed the integration topology");
-			await storage.subordinate.register(record);
+			});
 		}
 	}
 

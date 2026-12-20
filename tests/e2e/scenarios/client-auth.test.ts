@@ -7,7 +7,7 @@ import {
 } from "../../tap/fixtures/software-crypto.js";
 import { getOidcClientEntity } from "../helpers/launcher.js";
 import { useFederation } from "../helpers/lifecycle.js";
-import { singleAnchorTopology } from "../topologies/single-anchor.js";
+import { singleAnchorTopology } from "../helpers/scenarios.js";
 
 describe("Client authentication", () => {
 	describe("single-anchor", () => {

@@ -2,7 +2,7 @@ import { entityId } from "@oidfed/core";
 import { describe, expect, it } from "vitest";
 import { getOidcClientEntity } from "../helpers/launcher.js";
 import { useFederation } from "../helpers/lifecycle.js";
-import { singleAnchorTopology } from "../topologies/single-anchor.js";
+import { singleAnchorTopology } from "../helpers/scenarios.js";
 
 describe("JTI replay detection", () => {
 	const getTestBed = useFederation(singleAnchorTopology);

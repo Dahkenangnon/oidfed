@@ -8,7 +8,7 @@ import {
 } from "../../tap/fixtures/software-crypto.js";
 import { federationSigningKey, getAuthorityEntity } from "../helpers/launcher.js";
 import { useFederation } from "../helpers/lifecycle.js";
-import { singleAnchorTopology } from "../topologies/single-anchor.js";
+import { singleAnchorTopology } from "../helpers/scenarios.js";
 
 describe("Federation API endpoints", () => {
 	const getTestBed = useFederation(singleAnchorTopology);
