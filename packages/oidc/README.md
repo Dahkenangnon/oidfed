@@ -91,8 +91,9 @@ export async function createRelyingParty(
 }
 ```
 
-### OP Composition Example
+After explicit registration, pass the OP-assigned client ID to `rp.createClientAssertion(issuer, { clientId: registration.clientId })` for token endpoint authentication. For automatic registration, omit `clientId` to use the RP Entity ID. Both flows use the configured client assertion signer.
 
+### OP Composition Example
 
 This example assumes `opProtocolPublicKeys` contains the OP’s RSA and EC protocol public keys, matching its RS256 and ES256 support. Keep these separate from its Federation Entity Keys. Supply replay-capable storage for automatic registration. The role mounts Explicit Registration at `/register`. Your application calls the automatic registration and PAR handlers from its own protocol routes.
 
@@ -146,6 +147,8 @@ export async function createExampleOp(
 }
 ```
 
+For an automatic-only OP, set `registrationPath: false` and declare `client_registration_types_supported: ["automatic"]`. The example above enables both modes and publishes its explicit registration endpoint at `/register`.
+
 ## Documentation
 
 See the [OIDC API reference](https://oidfed.com/docs/api/oidc) for public roles, registration contracts, protocol signing purposes, and metadata validation methods.
@@ -153,7 +156,3 @@ See the [OIDC API reference](https://oidfed.com/docs/api/oidc) for public roles,
 ## License
 
 [Apache-2.0](LICENSE) — see [`NOTICE`](NOTICE) for attribution.
-
-For an automatic-only provider, set `registrationPath: false` and declare `client_registration_types_supported: ["automatic"]`. An explicit registration endpoint is published by default.
-
-For token endpoint authentication, call `rp.createClientAssertion(issuer, { clientId: registration.clientId })` with the ID returned by explicit registration. Omit `clientId` to use the RP Entity ID. Both use the configured client assertion signer.
