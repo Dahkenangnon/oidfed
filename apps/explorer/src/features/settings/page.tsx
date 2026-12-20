@@ -136,18 +136,10 @@ export function SettingsPage() {
 
 			{importUrl ? (
 				<UrlImportPreview
+					key={importUrl}
 					importUrl={importUrl}
 					currentSettings={settings}
-					onApplyMerge={async (next) => {
-						if (!(await confirmPins(settings.trustAnchors, next.trustAnchors))) return false;
-						update(next);
-						return true;
-					}}
-					onApplyReplace={async (next) => {
-						if (!(await confirmPins(settings.trustAnchors, next.trustAnchors))) return false;
-						update(next);
-						return true;
-					}}
+					onApply={update}
 					onDismiss={clearImportParam}
 				/>
 			) : null}
