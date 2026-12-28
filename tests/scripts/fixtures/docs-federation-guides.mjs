@@ -32,16 +32,34 @@ const httpClient = (input, init) => {
 };
 // This isolated process also routes calls from examples using the default transport.
 globalThis.fetch = httpClient;
-const registrations = new Map();
 const opTokenKey = await generateSoftwareKey("RS256");
-const fed = await createAcademicFederation(
-	{ keys: [opTokenKey.publicKey] },
-	async (id, metadata) => { registrations.set(id, metadata); },
-	{ httpClient },
-);
-for (const host of [fed.eduGain, fed.swamid, fed.umu, fed.inCommon, fed.op, fed.rp]) {
-	hosts.set(host.entityId, host);
+async function checkAutomaticRegistration(options) {
+	const registrations = [];
+	const fed = await createAcademicFederation(
+		{ keys: [opTokenKey.publicKey] },
+		async (id) => { registrations.push(id); },
+		{ httpClient, ...options },
+	);
+	for (const host of [fed.eduGain, fed.swamid, fed.umu, fed.inCommon, fed.op, fed.rp]) {
+		hosts.set(host.entityId, host);
+	}
+
+	let requestObject;
+	await beginUmeaOpLogin(fed.rpRole, "session-state", "session-nonce", (endpoint, fields) => {
+		assert.equal(endpoint, fed.op.entityId + "/auth");
+		requestObject = fields.request;
+	});
+	assert.ok(requestObject);
+	assert.equal(checked(await acceptLigoWikiRequest(fed.opRole, requestObject)).rpEntityId, fed.rp.entityId);
+	const replay = await acceptLigoWikiRequest(fed.opRole, requestObject);
+	assert.equal(replay.ok, false);
+	assert.match(replay.error.description, /already been used/i);
+	assert.deepEqual(registrations, [fed.rp.entityId]);
+	return fed;
 }
+
+await checkAutomaticRegistration({ clock: { now: () => 1_700_000_000 } });
+const fed = await checkAutomaticRegistration({});
 
 for (const result of [
 	await discoverUmeaOp(fed.rp),
@@ -53,16 +71,6 @@ for (const result of [
 	assert.equal(discovered.trustChain.trustAnchorId, fed.eduGain.entityId);
 }
 assert.throws(() => requireCampus(new Map(), { engine, httpClient }), /Configure the eduGAIN anchor/);
-
-let requestObject;
-await beginUmeaOpLogin(fed.rpRole, "session-state", "session-nonce", (endpoint, fields) => {
-	assert.equal(endpoint, fed.op.entityId + "/auth");
-	requestObject = fields.request;
-});
-assert.ok(requestObject);
-assert.equal(checked(await acceptLigoWikiRequest(fed.opRole, requestObject)).rpEntityId, fed.rp.entityId);
-assert.ok(registrations.has(fed.rp.entityId));
-assert.equal((await acceptLigoWikiRequest(fed.opRole, requestObject)).ok, false);
 
 const umuKeys = JSON.parse(Buffer.from((await fed.umu.getEntityConfiguration()).split(".")[1], "base64url")).jwks;
 const replacement = await generateSoftwareKey();
