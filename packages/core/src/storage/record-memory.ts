@@ -64,9 +64,7 @@ export class MemorySubordinateStore implements SubordinateStore {
 			);
 		}
 		if (filter?.intermediate !== undefined) {
-			results = results.filter(
-				(record) => (record.isIntermediate ?? false) === filter.intermediate,
-			);
+			results = results.filter((record) => record.isIntermediate === filter.intermediate);
 		}
 		// Federation §8.2.1 defines true; false is unspecified.
 		// Here false adds no restriction; supplied mark types still filter.

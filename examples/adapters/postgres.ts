@@ -167,7 +167,7 @@ function operations(
 				`SELECT id, payload FROM oidfed.oidfed_storage_record
 				 WHERE namespace_key = $8 AND namespace = $1 AND kind = 'subordinate'
 				   AND ($2::text[] IS NULL OR (payload->'entityTypes') ?| $2)
-				   AND ($3::boolean IS NULL OR COALESCE((payload->>'isIntermediate')::boolean, false) = $3)
+				   AND ($3::boolean IS NULL OR (payload->>'isIntermediate')::boolean = $3)
 				   AND ($4::float8 IS NULL OR (payload->>'updatedAt')::float8 >= $4)
 				   AND ($5::float8 IS NULL OR (payload->>'updatedAt')::float8 <= $5)
 				   AND ($6::bytea IS NULL OR

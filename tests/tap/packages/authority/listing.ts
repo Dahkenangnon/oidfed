@@ -35,6 +35,7 @@ export default (QUnit: QUnit) => {
 	{
 		const LIST_SUB1 = entityId("https://sub1.example.com");
 		const LIST_SUB2 = entityId("https://sub2.example.com");
+		const LIST_SUB3 = entityId("https://sub3.example.com");
 
 		function makeListRecord(
 			id: ReturnType<typeof entityId>,
@@ -91,11 +92,18 @@ export default (QUnit: QUnit) => {
 				const { ctx, subordinate: subordinates } = await createTestContext();
 				await subordinates.register(makeListRecord(LIST_SUB1, { isIntermediate: true }));
 				await subordinates.register(makeListRecord(LIST_SUB2, { isIntermediate: false }));
+				await subordinates.register(makeListRecord(LIST_SUB3));
 				const handler = createListHandler(ctx);
-				const res = await handler(
-					new Request("https://authority.example.com/federation_list?intermediate=true"),
-				);
-				t.deepEqual(await res.json(), [LIST_SUB1]);
+				for (const [query, expected] of [
+					["", [LIST_SUB1, LIST_SUB2, LIST_SUB3]],
+					["?intermediate=true", [LIST_SUB1]],
+					["?intermediate=false", [LIST_SUB2]],
+				] satisfies [string, string[]][]) {
+					const res = await handler(
+						new Request(`https://authority.example.com/federation_list${query}`),
+					);
+					t.deepEqual(await res.json(), expected, query);
+				}
 			});
 
 			test("filters by trust_marked when trust mark store is available", async (t) => {
@@ -1171,15 +1179,23 @@ export default (QUnit: QUnit) => {
 				const { ctx, subordinate: subordinates } = await createTestContext();
 				await subordinates.register(makeXListRecord(XLIST_SUB_A, { isIntermediate: true }));
 				await subordinates.register(makeXListRecord(XLIST_SUB_B, { isIntermediate: false }));
+				await subordinates.register(makeXListRecord(XLIST_SUB_C));
 				const handler = createExtendedListHandler(ctx);
-				const res = await handler(new Request(`${XLIST_BASE_URL}?intermediate=true`));
-				const body = (await res.json()) as {
-					immediate_subordinate_entities: Array<{ id: string }>;
-				};
-				t.deepEqual(
-					body.immediate_subordinate_entities.map((e) => e.id),
-					[XLIST_SUB_A],
-				);
+				for (const [query, expected] of [
+					["", [XLIST_SUB_A, XLIST_SUB_B, XLIST_SUB_C]],
+					["?intermediate=true", [XLIST_SUB_A]],
+					["?intermediate=false", [XLIST_SUB_B]],
+				] satisfies [string, string[]][]) {
+					const res = await handler(new Request(`${XLIST_BASE_URL}${query}`));
+					const body = (await res.json()) as {
+						immediate_subordinate_entities: Array<{ id: string }>;
+					};
+					t.deepEqual(
+						body.immediate_subordinate_entities.map((entity) => entity.id),
+						expected,
+						query,
+					);
+				}
 			});
 
 			test("inherits trust_marked filter from base endpoint", async (t) => {
