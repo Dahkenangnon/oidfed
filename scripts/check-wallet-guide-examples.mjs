@@ -9,6 +9,7 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const sources = [
 	"docs/features/8.2.caching.md",
 	"docs/features/16.2.wallet-discovery.md",
+	"docs/features/16.13.wallet-offline.md",
 	"docs/features/16.4.wallet-attestation-issuance.md",
 	"docs/features/16.5.wallet-attestation-verification.md",
 	"docs/features/16.8.wallet-request-validation.md",

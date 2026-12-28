@@ -90,7 +90,7 @@ atomically recorded before the endpoint runs; production processes serving the s
 authority must share replay state.
 
 Authorities can publish signed subordinate histories through the optional
-[Subordinate Events endpoint](https://oidfed.com/docs/features/13.1.subordinate-events#lifecycle-recording-and-endpoint-responses).
+[Subordinate Events endpoint](https://oidfed.com/docs/features/13.subordinate-events#lifecycle-recording-and-endpoint-responses).
 
 HTTP routes follow the URLs advertised in `metadata.federation_entity`. The
 Entity Configuration route is derived from the configured Entity Identifier path,

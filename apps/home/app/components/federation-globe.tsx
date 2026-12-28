@@ -137,7 +137,7 @@ export function FederationGlobe({ track, topology }: { track: Track; topology: T
 			<figcaption>
 				<div className="atlas-citation">
 					<q>an agreement between parties that trust each other</q>
-					<cite><a href="https://openid.net/specs/openid-federation-1_0.html#abstract">OpenID Federation 1.0 · Abstract</a></cite>
+					<cite><a target="_blank" rel="noopener noreferrer" href="https://openid.net/specs/openid-federation-1_0.html#abstract">OpenID Federation 1.0 · Abstract</a></cite>
 				</div>
 				<button type="button" onClick={() => setPaused(!paused)} aria-label={paused ? "Resume globe rotation" : "Pause globe rotation"} title={paused ? "Resume rotation" : "Pause rotation"}>
 					{paused ? <Play size={15} /> : <Pause size={15} />}

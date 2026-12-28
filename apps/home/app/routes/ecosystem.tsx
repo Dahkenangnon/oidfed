@@ -11,6 +11,7 @@ import {
 	Library,
 } from "lucide-react";
 import { RegionPill, RowHeader, SectionIntro, SectionTitle } from "../components/section-ui";
+import { externalLinkProps } from "../lib/links";
 import { catalogue } from "../lib/federation-catalogue";
 import "./ecosystem.css";
 import { ResourceHeading } from "../components/resource-heading";
@@ -84,12 +85,11 @@ const sectorGroups = [
 				href: "https://connect2id.com/learn/openid-federation",
 			},
 			{
-				name: "Sweden Connect technical framework",
-				status: "October 2026 technical framework",
+				name: "Sweden Connect sandbox",
+				status: "Public test federation",
 				region: "SE",
-				detail:
-					"Sweden Connect publishes its OpenID Connect profile, federation metadata requirements, and links to the Swedish OpenID Federation deployment profile.",
-				href: "https://docs.swedenconnect.se/technical-framework/index.html",
+				detail: "Register an OpenID Connect relying party to test it against providers in the sandbox federation.",
+				href: "https://sandbox.swedenconnect.se/home/oidc",
 			},
 		],
 	},
@@ -114,11 +114,17 @@ const sectorGroups = [
 			},
 			{
 				name: "eduGAIN — OpenID Federation pilot",
-				status: "Pilot findings (August 2026)",
+				status: "Second-phase pilot",
 				region: "GÉANT",
-				detail:
-					"The UK Federation shares what it learned from testing OpenID Federation alongside eduGAIN’s SAML infrastructure.",
-				href: "https://trustandidentity.jiscinvolve.org/wp/2026/08/05/reflecting-on-the-uk-federations-participation-in-the-edugain-openid-federation-pilot/",
+				detail: "GARR reports that IDEM is participating in the second phase of the pilot as eduGAIN develops its federation profile.",
+				href: "https://ws26.garr.it/en/documents/983-ws26-04-11-vaghetti/file#page=9",
+			},
+			{
+				name: "Credential Engine Issuer Identity Registry",
+				status: "Public registry",
+				region: "US",
+				detail: "Verifiers can retrieve signed issuer metadata through the registry’s public OpenID Federation 1.0 API.",
+				href: "https://credentialengine.org/iir-governance-framework/",
 			},
 			{
 				name: "DC4EU final report (Feb 2026)",
@@ -143,6 +149,13 @@ const sectorGroups = [
 		Icon: Bot,
 		title: "AI agents & agentic identity (emerging)",
 		entries: [
+			{
+				name: "AAuth Protocol 1.0",
+				status: "Draft 00",
+				region: "OIDF",
+				detail: "Participants can use Well-Known Binding to bind their metadata documents and public key sets to an OpenID Federation trust chain.",
+				href: "https://openid.net/specs/aauth-protocol-1_0-00.html#section-11.2",
+			},
 			{
 				name: "OpenID Foundation — Identity Management for Agentic AI (Oct 2025)",
 				status: "Whitepaper",
@@ -368,10 +381,28 @@ const pageSections = [
 
 const standardsUpdates = [
 	{
+		date: "2026-12-18",
+		title: "Entity Collection vote scheduled",
+		href: "https://openid.net/notice-of-vote-for-proposed-implementers-draft-of-openid-federation-entity-collection-endpoint/",
+		description: "Public review closes on 31 December 2026. The vote on the first Implementer’s Draft is scheduled for 1–15 January 2027.",
+	},
+	{
+		date: "2026-12-18",
+		title: "OAuth Trust Framework for JWT Authorization Grants, revision 01",
+		href: "https://datatracker.ietf.org/doc/draft-mcguinness-oauth-id-assertion-framework/01/",
+		description: "The revised individual draft covers JWT grant issuers more broadly and moves its OpenID Federation trust method to a companion draft.",
+	},
+	{
 		date: "2026-12-07",
 		title: "First draft of Well-Known Binding",
 		href: "https://openid.net/specs/openid-federation-well-known-binding-1_0-00.html",
 		description: "Entities can bind their well-known documents and protocol keys to their signed Entity Configuration.",
+	},
+	{
+		date: "2026-12-03",
+		title: "Wallet Architectures enters public review",
+		href: "https://openid.net/public-review-period-for-proposed-implementers-draft-of-openid-federation-for-wallet-architectures/",
+		description: "Public review of Draft 06 as the proposed first Implementer’s Draft runs through 17 January 2027.",
 	},
 	{
 		date: "2026-11-20",
@@ -517,6 +548,10 @@ function Interoperability() {
 					<SectionIntro>
 						Interop reports show which federation operations independent implementations exercised together.
 					</SectionIntro>
+					<p className="mt-3 text-sm">
+						The <a className="site-link" target="_blank" rel="noopener noreferrer" href="https://openid.net/certification/federation_testing/">OpenID Foundation conformance testing guide</a> covers
+						early-stage test plans for deployed federation entities, OpenID Providers, and relying parties.
+					</p>
 				</div>
 
 				<div className="mt-10 grid gap-5 sm:grid-cols-2">
@@ -550,6 +585,11 @@ function Interoperability() {
 						</a>
 					))}
 				</div>
+				<h3 className="mt-8 font-heading font-semibold">Upcoming workshop</h3>
+				<p className="mt-2 text-sm">
+					<a className="site-link" target="_blank" rel="noopener noreferrer" href="https://indico.kit.edu/event/5756/">TIIME OpenID Federation Workshop</a>
+					{" · "}Karlsruhe, <time dateTime="2027-03-05">5 March 2027</time>
+				</p>
 			</div>
 		</section>
 	);
@@ -757,7 +797,7 @@ function SpecStatus() {
 	return (
 		<section id="specifications" className="max-w-6xl border-b border-border py-10">
 			<SectionTitle>Specifications</SectionTitle>
-			<SectionIntro>Publisher status and OidFed implementation versions are shown separately. Statuses checked on 9 December 2026.</SectionIntro>
+			<SectionIntro>Publisher status and OidFed implementation versions are shown separately. Statuses checked on 28 December 2026.</SectionIntro>
 			{catalogue.map(({ title, publications }) => (
 				<table key={title} className="ecosystem-catalogue">
 					<caption>{title}</caption>
@@ -769,12 +809,12 @@ function SpecStatus() {
 					<tbody>{publications.map((item) => (
 						<tr key={item.href}>
 							<th scope="row">
-								<a className="site-link" href={item.href}>{item.title}</a>
+								<a className="site-link" href={item.href} {...externalLinkProps(item.href)}>{item.title}</a>
 								<small>{item.publisher}</small>
 							</th>
 							<td>{item.status}{item.implemented && <small>OidFed implements {item.implemented}</small>}</td>
 							<td>{item.use}
-								{item.companions?.map(({ label, href }) => <a key={href} className="site-link block" href={href}>{label}</a>)}
+								{item.companions?.map(({ label, href }) => <a key={href} className="site-link block" href={href} {...externalLinkProps(href)}>{label}</a>)}
 							</td>
 						</tr>
 					))}</tbody>
@@ -794,7 +834,7 @@ function StandardsUpdates() {
 				{standardsUpdates.map(({ date, title, href, description }) => (
 					<li key={href} className="grid gap-1 py-3 sm:grid-cols-[8rem_1fr]">
 						<time className="text-sm text-muted-foreground" dateTime={date}>{updateDate.format(new Date(date))}</time>
-						<div><a className="site-link font-semibold" href={href}>{title}</a><p className="mt-1 text-sm">{description}</p></div>
+						<div><a className="site-link font-semibold" href={href} {...externalLinkProps(href)}>{title}</a><p className="mt-1 text-sm">{description}</p></div>
 					</li>
 				))}
 			</ul>

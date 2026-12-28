@@ -39,7 +39,7 @@ const PACKAGE_PATH = new RegExp(`^/docs/api/(${DOCS_PACKAGES.join("|")})(?:/|$)`
 const TITLE_OVERRIDES: Record<string, string> = {
 	"/docs": "OpenID Federation Documentation & API Reference",
 	"/docs/api": "OpenID Federation API Reference",
-	"/docs/features": "OpenID Federation Feature Guides",
+	"/docs/examples": "OpenID Federation Examples",
 	"/docs/features/4.1.metadata-publication": "Publish partial, not effective, metadata",
 };
 
@@ -112,7 +112,7 @@ function crumbName(path: string): string {
 	const api = docsPackage(path);
 	if (path === "/docs") return "Documentation";
 	if (path === "/docs/api") return "API reference";
-	if (path === "/docs/features") return "Feature guides";
+	if (path === "/docs/examples") return "Examples";
 	if (api && path === `/docs/api/${api}`) return `${PACKAGE_LABELS[api]} API`;
 	return path;
 }
@@ -125,16 +125,13 @@ function sectionFor(path: string): string {
 	return "Documentation";
 }
 
-/**
- * List ancestors with their own documentation pages. Example pages link
- * back to `/docs` because the examples directory has no index.
- */
+/** List ancestors with their own documentation pages. */
 function trail(path: string): string[] {
 	const api = docsPackage(path);
 	const ancestors = ["/docs"];
 	if (path.startsWith("/docs/api")) ancestors.push("/docs/api");
 	if (api) ancestors.push(`/docs/api/${api}`);
-	if (path.startsWith("/docs/features")) ancestors.push("/docs/features");
+	if (path.startsWith("/docs/examples/")) ancestors.push("/docs/examples");
 	return [...new Set(ancestors.filter((ancestor) => ancestor !== path)), path];
 }
 

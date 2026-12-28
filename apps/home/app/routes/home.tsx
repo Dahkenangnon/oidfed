@@ -164,6 +164,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 						<p>
 							Suppose a group of universities wants students to use services across campuses.
 							Choose the service your university will bring to their federation.
+							{" "}<Link className="site-link" to="/docs/quickstart">Run the single-file Quickstart</Link>.
 						</p>
 						<div className="walk-choices">
 							<Choice
@@ -309,7 +310,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 							the effective metadata and expiry for that chain. If the campus rules require Trust
 							Marks, check their validation outcomes before accepting the service.
 						</p>
-						<a className="site-link" href={EXPLORER + t.explorerTool}>
+						<a target="_blank" rel="noopener noreferrer" className="site-link" href={EXPLORER + t.explorerTool}>
 							{t.explorerLabel} in Explorer →
 						</a>
 					</Step>
@@ -341,7 +342,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 								Explorer. Validate its chain against the campus Trust Anchor that the partner
 								has pinned, then compare the effective metadata for that path.
 							</p>
-							<a className="site-link" href={EXPLORER + "/chain"}>
+							<a target="_blank" rel="noopener noreferrer" className="site-link" href={EXPLORER + "/chain"}>
 								Inspect a trust chain →
 							</a>
 						</div>
@@ -352,7 +353,7 @@ export default function Home({ loaderData }: Route.ComponentProps) {
 								trust chain and statement expiry. Use the JSON results to alert your university’s
 								operations team before a statement expires.
 							</p>
-							<a className="site-link" href={REPOSITORY + "/blob/main/tools/cli/docs/readme.md"}>
+							<a target="_blank" rel="noopener noreferrer" className="site-link" href={REPOSITORY + "/blob/main/tools/cli/docs/readme.md"}>
 								CLI command reference →
 							</a>
 						</div>

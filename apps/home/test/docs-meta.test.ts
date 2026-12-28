@@ -67,7 +67,7 @@ test("a TypeScript example is titled and described as an example", () => {
 test("the index pages carry the subject a search listing needs", () => {
 	const index = (path: string) =>
 		docsSeo({ heading: "Documentation", description: "d", path }).title;
-	for (const path of ["/docs", "/docs/api", "/docs/features"]) {
+	for (const path of ["/docs", "/docs/api", "/docs/examples"]) {
 		assert.match(index(path), /OpenID Federation/, path);
 	}
 });

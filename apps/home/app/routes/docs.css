@@ -149,12 +149,15 @@
 	outline-offset: -2px;
 }
 
-.docs-nav > .docs-nav-link:last-child {
-	border-block-start: 1px solid var(--border);
-	border-start-start-radius: 0;
-	border-start-end-radius: 0;
-	padding-block: 0.75rem;
+.docs-search input {
+	display: block;
+	width: 100%;
+	border: 1px solid currentColor;
+	border-radius: .375rem;
+	padding: .35rem .5rem;
 }
+.docs-search :is(p, li) { margin-top: .4rem; font-size: .875rem; }
+.docs-search a { text-decoration: underline; }
 
 @media (pointer: coarse) {
 	.docs-nav-link,

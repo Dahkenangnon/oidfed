@@ -2,6 +2,7 @@ import { ChevronRight, Pencil } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { isRouteErrorResponse, Link, useLocation } from "react-router";
 import { movedFragments } from "../lib/api-bookmarks.server";
+import { DocsSearch } from "../components/docs-search";
 import { DocsArticle } from "../components/docs-article";
 import { guideCatalog, packagePages, renderDocumentation } from "../lib/docs.server";
 import { docsSeo } from "../lib/docs-meta";
@@ -9,8 +10,15 @@ import { buildMeta, DOMAIN } from "../lib/seo";
 import type { Route } from "./+types/docs";
 import "./docs.css";
 
-const featureIndex = "/docs/features";
 const migrationGuide = "/docs/features/11.9.migration-v3";
+const gettingStarted = [
+	["/docs", "Introduction"],
+	["/docs/quickstart", "Quickstart"],
+	["/docs/concepts", "Concepts"],
+	["/docs/packages", "Choose packages"],
+	["/docs/examples", "Example scenarios"],
+	[migrationGuide, "Migrate to v3"],
+] as const;
 type DocsNavigation = Pick<Route.ComponentProps["loaderData"], "path" | "topics" | "apiPages">;
 
 export function loader({ params }: Route.LoaderArgs) {
@@ -77,7 +85,9 @@ export default function Documentation({ loaderData }: Route.ComponentProps) {
 	useEffect(() => {
 		const id = hash.slice(1);
 		if (id && Object.hasOwn(loaderData.previous, id) && !document.getElementById(id)) {
-			window.location.replace(loaderData.previous[id]!);
+			const url = new URL(loaderData.previous[id]!, window.location.origin);
+			url.search = window.location.search;
+			window.location.replace(url.href);
 		}
 	}, [hash, loaderData.previous]);
 
@@ -137,24 +147,25 @@ export default function Documentation({ loaderData }: Route.ComponentProps) {
 function DocumentationNav({ path, topics, apiPages }: DocsNavigation) {
 	return (
 		<nav aria-label="Documentation" className="docs-nav">
-			<ul aria-label="Getting started">
-				<li><DocumentationLink href="/docs" label="Overview" /></li>
-				<li><DocumentationLink href={featureIndex} label="Guide index" /></li>
-			</ul>
-			<section aria-label="Guide topics">
-				<h2 className="docs-nav-heading">Topics</h2>
+			<DocsSearch />
+			<section aria-label="Getting started">
+				<h2 className="docs-nav-heading">Getting started</h2>
 				<ul>
-					{topics.map((topic) => (
-						<NavigationBranch
-							key={topic.path}
-							href={topic.path}
-							label={guideLabel(topic.label)}
-							currentPath={path}
-							pages={topic.guides.filter((guide) => guide.path !== migrationGuide)}
-						/>
+					{gettingStarted.map(([href, label]) => (
+						<li key={href}><DocumentationLink href={href} label={label} /></li>
 					))}
 				</ul>
 			</section>
+			{[
+				{ label: "Core", topics: topics.slice(0, 11) },
+				{ label: "Federation extensions", topics: topics.slice(11, 14) },
+				{ label: "Protocol workflows", topics: topics.slice(14) },
+			].map((group) => <section key={group.label} aria-label={group.label}>
+				<h2 className="docs-nav-heading">{group.label}</h2>
+				<ul>{group.topics.map((topic) => <NavigationBranch key={topic.path} href={topic.path}
+					label={guideLabel(topic.label)} currentPath={path}
+					pages={topic.guides.filter((guide) => guide.path !== migrationGuide)} />)}</ul>
+			</section>)}
 			<section aria-label="API reference">
 				<h2 className="docs-nav-heading">API reference</h2>
 				<ul>
@@ -170,7 +181,6 @@ function DocumentationNav({ path, topics, apiPages }: DocsNavigation) {
 					))}
 				</ul>
 			</section>
-			<DocumentationLink href={migrationGuide} label="Migrate to v3" />
 		</nav>
 	);
 }

@@ -133,6 +133,21 @@ try {
 		const readme = join(staging, entry.displayName, "README.md");
 		writeFileSync(readme, `\nDefined in: ${url ? `[${path}](${url})` : path}\n`, { flag: "a" });
 	}
+	const descriptions = {
+		"@oidfed/authority": "Run a Trust Anchor or Intermediate and enroll subordinates.",
+		"@oidfed/core": "Discover and validate trust chains, metadata policies, and Trust Marks.",
+		"@oidfed/crypto": "Configure crypto engines, signers, keyrings, and compact JWS operations.",
+		"@oidfed/crypto/web": "Use the Web Crypto engine and software signer.",
+		"@oidfed/crypto/jose": "Use the optional JOSE adapter.",
+		"@oidfed/leaf": "Publish a Leaf's signed Entity Configuration and attach roles.",
+		"@oidfed/oidc": "Integrate OpenID Connect registration and OAuth roles.",
+		"@oidfed/wallet": "Integrate wallet, issuer, and verifier roles and check attestations.",
+	};
+	const modules = Object.keys(exportsByPackage).sort().map((name) => {
+		if (!descriptions[name]) throw new Error(`Missing API module description: ${name}`);
+		return `- [${name}](${name}/README.md) — ${descriptions[name]}`;
+	});
+	writeFileSync(join(staging, "README.md"), ["# OidFed API reference", "", "## Modules", "", ...modules, ""].join("\n"));
 	writeFileSync(join(staging, "exports.json"), JSON.stringify(exportsByPackage));
 
 	// Readers can continue serving the previous build until each replacement page is complete.

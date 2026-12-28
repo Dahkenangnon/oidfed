@@ -96,7 +96,7 @@ export async function inspectParticipant(taKeys: JWKSet, options: FederationOpti
 
 ## Subordinate Events
 
-Core provides event schemas, media types, and a client that verifies signed histories against trusted authority keys. See the [core guide](https://oidfed.com/docs/features/13.1.subordinate-events#retrieve-and-verify-a-history-response) for request and verification options.
+Core provides event schemas, media types, and a client that verifies signed histories against trusted authority keys. See the [core guide](https://oidfed.com/docs/features/13.subordinate-events#retrieve-and-verify-a-history-response) for request and verification options.
 
 ## Entity Collection
 

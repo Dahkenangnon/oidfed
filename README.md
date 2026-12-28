@@ -93,7 +93,7 @@ export async function createRelyingParty(crypto: CryptoContext, trustAnchors: Tr
     metadata: {
       redirect_uris: [`${entityId}/callback`],
       response_types: ["code"],
-      client_registration_types_supported: ["automatic", "explicit"],
+      client_registration_types: ["automatic", "explicit"],
     },
   });
   const leaf = await Leaf.create({
@@ -108,7 +108,7 @@ export async function createRelyingParty(crypto: CryptoContext, trustAnchors: Tr
 }
 ```
 
-Use the Leaf's `handleRequest()` to serve federation requests, and call the role from your OIDC application. The [host and role guide](https://oidfed.com/docs/features/1.1.entity-roles) explains how to choose an appropriate host. The [participant walkthrough](https://oidfed.com/#quickstart) shows how to publish, enroll, and monitor a Leaf for your chosen OIDC or Wallet role.
+Use the Leaf's `handleRequest()` to serve federation requests, and call the role from your OIDC application. The [host and role guide](https://oidfed.com/docs/features/1.1.entity-roles) explains how to choose an appropriate host. Run the [single-file Quickstart](https://oidfed.com/docs/quickstart) to publish a Leaf and verify its trust chain.
 
 ## Resources
 
@@ -116,3 +116,4 @@ Use the Leaf's `handleRequest()` to serve federation requests, and call the role
 - [Demo federations](https://fed.oidfed.com) and [Explorer](https://explore.oidfed.com)
 - [Learn OpenID Federation](https://learn.oidfed.com)
 - [Security policy](https://github.com/Dahkenangnon/oidfed/blob/main/SECURITY.md) and [Contributing](https://github.com/Dahkenangnon/oidfed/blob/main/CONTRIBUTING.md)
+- [Discuss your federation integration](mailto:dah.kenangnon@gmail.com)

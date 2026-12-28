@@ -110,10 +110,9 @@ test("Entity Inspector provides browser access help in the topbar only", async (
 	await expect(page.getByRole("dialog")).toContainText("Your private key stays in this tab");
 	await page.keyboard.press("Escape");
 	await expect(privacy).toBeFocused();
-	await expect(footer.getByRole("link", { name: "dah.kenangnon@gmail.com" })).toHaveAttribute(
-		"href",
-		"mailto:dah.kenangnon@gmail.com",
-	);
+	await expect(
+		footer.getByRole("link", { name: "Discuss your federation integration" }),
+	).toHaveAttribute("href", "mailto:dah.kenangnon@gmail.com");
 	await expect(page.getByRole("link", { name: "OidFed on GitHub" })).toHaveAttribute(
 		"href",
 		"https://github.com/Dahkenangnon/oidfed",

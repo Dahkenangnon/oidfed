@@ -1,4 +1,17 @@
 {
+	"/docs": {
+		"oidfed-overview": "/docs",
+		"how-the-pieces-fit-together": "/docs/features/1.1.entity-roles"
+	},
+	"/docs/features": {
+		"feature-guides": "/docs",
+		"choose-a-topic": "/docs#guide-topics",
+		"federation-extensions": "/docs#federation-extensions",
+		"protocol-workflows": "/docs#protocol-workflows",
+		"shared-scenarios": "/docs/examples#shared-scenarios",
+		"example-entity-identifiers": "/docs/examples#example-entity-identifiers",
+		"using-the-examples": "/docs/examples#using-the-examples"
+	},
 	"/docs/api/authority/storage": {
 		"subordinaterecord": "/docs/api/core/reference/type-aliases/SubordinateRecord",
 		"subordinaterecordupdate": "/docs/api/core/reference/type-aliases/SubordinateRecordUpdate",
@@ -129,7 +142,7 @@
 	},
 	"/docs/api": {
 		"reading-a-result": "/docs/features/11.4.logging-errors#handle-an-operation-result",
-		"from-a-call-to-a-workflow": "/docs/features"
+		"from-a-call-to-a-workflow": "/docs#where-to-start"
 	},
 	"/docs/api/crypto": {
 		"contracts": "/docs/api/crypto#interfaces",
@@ -137,5 +150,104 @@
 		"register-a-custom-jws-algorithm": "/docs/features/11.7.crypto#register-a-custom-jws-algorithm",
 		"optional-backends": "/docs/features/11.7.crypto#optional-backends",
 		"standards-and-boundaries": "/docs/features/11.7.crypto#standards-and-boundaries"
+	},
+	"/docs/features/1.1.entity-roles": {
+		"full-academic-federation-example": "/docs/features/11.5.http-wiring#full-academic-federation-example"
+	},
+	"/docs/features/10.1.localized-metadata": {
+		"101-publish-and-select-localized-information": "/docs/features/10.localized-information",
+		"how-to-use-it": "/docs/features/10.localized-information#publish-a-language-tagged-name",
+		"what-your-application-owns": "/docs/features/10.localized-information#choose-language-without-changing-identity"
+	},
+	"/docs/features/10.localized-information": {
+		"10-localized-information": "/docs/features/10.localized-information",
+		"example-context": "/docs/examples#shared-scenarios",
+		"present-information-in-the-readers-language": "/docs/features/10.localized-information#choose-language-without-changing-identity",
+		"work-through-this-topic": "/docs/features/10.localized-information#publish-a-language-tagged-name"
+	},
+	"/docs/features/11.5.http-wiring": {
+		"1-create-the-trust-anchor": "/docs/features/11.5.http-wiring#full-academic-federation-example",
+		"2-create-and-enroll-the-intermediates": "/docs/features/11.5.http-wiring#full-academic-federation-example",
+		"3-add-the-ops-federation-role": "/docs/features/11.5.http-wiring#connect-the-op-to-its-client-store",
+		"4-add-the-rps-federation-role": "/docs/features/11.5.http-wiring#start-registration-at-the-rp",
+		"5-adapt-the-web-api-handler-to-express": "/docs/features/11.5.http-wiring#adapt-the-web-api-handler-to-express"
+	},
+	"/docs/features/11.7.crypto": {
+		"117-configure-cryptography-and-key-custody": "/docs/features/11.7.crypto"
+	},
+	"/docs/features/12.extended-listing": {
+		"example-context": "/docs/examples#shared-scenarios",
+		"read-a-directory-in-manageable-pages": "/docs/features/12.1.extended-listing#keep-one-query-across-its-pages",
+		"work-through-this-topic": "/docs/features/12.extended-listing#choose-a-listing",
+		"extended-listing-draft-03": "/docs/features/12.1.extended-listing#extended-listing-draft-03"
+	},
+	"/docs/features/13.1.subordinate-events": {
+		"131-record-and-read-subordinate-event-history": "/docs/features/13.subordinate-events",
+		"how-to-use-it": "/docs/features/13.subordinate-events#read-a-local-history",
+		"what-your-application-owns": "/docs/features/13.subordinate-events#lifecycle-recording-and-endpoint-responses"
+	},
+	"/docs/features/13.subordinate-events": {
+		"13-subordinate-events": "/docs/features/13.subordinate-events",
+		"example-context": "/docs/examples#shared-scenarios",
+		"turn-history-into-a-bounded-refresh-signal": "/docs/features/13.subordinate-events#use-events-to-trigger-reassessment",
+		"work-through-this-topic": "/docs/features/13.subordinate-events#read-a-local-history",
+		"subordinate-events-draft-01": "/docs/features/13.subordinate-events#lifecycle-recording-and-endpoint-responses"
+	},
+	"/docs/features/14.1.entity-collection": {
+		"141-build-and-query-an-entity-collection": "/docs/features/14.1.entity-collection",
+		"how-to-use-it": "/docs/features/14.2.collection-operations#publish-a-directory-on-a-leaf",
+		"what-your-application-owns": "/docs/features/14.2.collection-operations#refresh-and-storage",
+		"adapting-the-directory": "/docs/features/14.2.collection-operations#adapting-the-directory",
+		"refresh-a-snapshot-before-serving-searches": "/docs/features/14.2.collection-operations#refresh-and-storage",
+		"collection-entries-and-refresh-evidence": "/docs/features/14.2.collection-operations#refresh-and-storage"
+	},
+	"/docs/features/15.2.oidc-automatic-registration": {
+		"152-register-through-an-oidc-authorization-request": "/docs/features/15.2.oidc-automatic-registration",
+		"require-accreditation-before-registration": "/docs/features/15.7.registration-adapters#require-accreditation-before-registration"
+	},
+	"/docs/features/15.3.oidc-explicit-registration": {
+		"require-accreditation-before-registration": "/docs/features/15.7.registration-adapters#require-accreditation-before-registration"
+	},
+	"/docs/features/15.4.request-objects": {
+		"154-create-and-process-oidc-request-objects": "/docs/features/15.2.oidc-automatic-registration#process-the-signed-request-at-the-op",
+		"how-to-use-it": "/docs/features/15.2.oidc-automatic-registration#process-the-signed-request-at-the-op",
+		"": "/docs/features/15.2.oidc-automatic-registration#process-the-signed-request-at-the-op"
+	},
+	"/docs/features/16.2.wallet-discovery": {
+		"supplied-chains-and-offline-discovery": "/docs/features/16.13.wallet-offline#supply-a-provider-chain"
+	},
+	"/docs/features/6.5.trust-mark-publication": {
+		"65-publish-a-received-trust-mark-in-an-ec": "/docs/features/6.5.trust-mark-publication#attach-a-received-mark"
+	},
+	"/docs/features/6.8.trust-mark-retrieval": {
+		"68-retrieve-a-subjects-trust-mark": "/docs/features/6.5.trust-mark-publication#retrieve-and-publish-in-one-operation"
+	},
+	"/docs/features/8.1.chain-discovery": {
+		"81-find-candidate-trust-chains": "/docs/features/8.1.chain-discovery"
+	},
+	"/docs/features/8.2.caching": {
+		"what-your-application-owns": "/docs/features/8.2.caching#set-cache-lifetime-and-capacity",
+		"plan-for-cache-misses-and-expiry": "/docs/features/8.2.caching#set-cache-lifetime-and-capacity"
+	},
+	"/docs/features/8.3.chain-selection": {
+		"83-choose-a-validated-path-for-a-partner": "/docs/features/8.1.chain-discovery#prefer-an-anchor",
+		"": "/docs/features/8.1.chain-discovery#prefer-an-anchor"
+	},
+	"/docs/features/9.1.subordinate-updates": {
+		"91-update-a-subordinate-registration": "/docs/features/9.1.subordinate-updates",
+		"how-to-use-it": "/docs/features/9.1.subordinate-updates#update-registered-keys"
+	},
+	"/docs/features/9.2.subordinate-revocation": {
+		"92-withdraw-a-subordinate-registration": "/docs/features/9.1.subordinate-updates#withdraw-the-registration",
+		"how-to-use-it": "/docs/features/9.1.subordinate-updates#withdraw-the-registration",
+		"what-your-application-owns": "/docs/features/9.1.subordinate-updates#handle-outstanding-statements",
+		"": "/docs/features/9.1.subordinate-updates#withdraw-the-registration"
+	},
+	"/docs/features/9.3.chain-refresh": {
+		"what-your-application-owns": "/docs/features/9.3.chain-refresh#schedule-reassessment",
+		"refresh-before-the-next-dependent-action": "/docs/features/9.3.chain-refresh#schedule-reassessment"
+	},
+	"/docs/features/9.4.federation-keys": {
+		"94-choose-crypto-and-signing-custody": "/docs/features/9.4.federation-keys"
 	}
 }

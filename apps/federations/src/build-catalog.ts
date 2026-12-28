@@ -35,7 +35,7 @@ function commandBlock(command: string, label: string) {
 }
 
 function footer(landing: boolean) {
-	const credit = `<span>© ${new Date().getUTCFullYear()} Yamonwan Justin Dah-kenangnon</span><span>Federation integration help: <a href="mailto:dah.kenangnon@gmail.com">dah.kenangnon@gmail.com</a></span>`;
+	const credit = `<span>© ${new Date().getUTCFullYear()} Yamonwan Justin Dah-kenangnon</span><a href="mailto:dah.kenangnon@gmail.com">Discuss your federation integration</a>`;
 	if (!landing) return `<footer class="reader-footer">${credit}</footer>`;
 	return `<footer class="site-footer">
 		<img src="/footer-brand.webp" width="1280" height="427" alt="OidFed" loading="lazy">
