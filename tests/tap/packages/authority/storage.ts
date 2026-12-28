@@ -157,20 +157,25 @@ export default (QUnit: QUnit) => {
 					t.equal(page.items[0]!.entityId, SUB1);
 				});
 
-				test("filters by intermediate", async (t) => {
+				test("matches only explicit classifications when filtering by intermediate", async (t) => {
 					await store.register(makeSubRecord(SUB1, { isIntermediate: true }));
 					await store.register(makeSubRecord(SUB2, { isIntermediate: false }));
 					await store.register(makeSubRecord(SUB3));
-					const page = await store.list({ intermediate: true });
-					t.equal(page.items.length, 1);
-					t.equal(page.items[0]!.entityId, SUB1);
-				});
-
-				test("filters intermediate=false includes records without flag", async (t) => {
-					await store.register(makeSubRecord(SUB1, { isIntermediate: false }));
-					await store.register(makeSubRecord(SUB2));
-					const page = await store.list({ intermediate: false });
-					t.equal(page.items.length, 2);
+					const all = await store.list();
+					const intermediates = await store.list({ intermediate: true });
+					const nonIntermediates = await store.list({ intermediate: false });
+					t.deepEqual(
+						all.items.map((record) => record.entityId),
+						[SUB1, SUB2, SUB3],
+					);
+					t.deepEqual(
+						intermediates.items.map((record) => record.entityId),
+						[SUB1],
+					);
+					t.deepEqual(
+						nonIntermediates.items.map((record) => record.entityId),
+						[SUB2],
+					);
 				});
 
 				test("orders results by entityId ascending (lex)", async (t) => {

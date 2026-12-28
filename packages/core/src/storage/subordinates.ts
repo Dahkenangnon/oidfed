@@ -75,7 +75,11 @@ export interface ListFilter {
 	trustMarked?: boolean;
 	/** Match any of the supplied Trust Mark types. */
 	trustMarkType?: string | ReadonlyArray<string>;
-	/** True selects intermediates; false selects non-intermediates; omission selects both. */
+	/**
+	 * True selects known intermediates (Federation §8.2.1). OidFed defines false to select
+	 * explicitly classified non-intermediates. Omit the filter to include all classifications,
+	 * including records whose isIntermediate flag is unset.
+	 */
 	intermediate?: boolean;
 	/** Required when trustMarked is true or trustMarkType is provided. */
 	validAt?: number;

@@ -465,6 +465,7 @@ test("indexed listings match memory across sparse batches, Unicode cursors, and 
 	const otherIssuer = entityId("https://other-issuer.example");
 	const markType = "https://mark.example/example";
 	const at = 2000;
+	const unclassified = subjects[35];
 	for (const storage of [postgres, memory]) {
 		await storageTransaction(storage, async (view) => {
 			assertStorageView(view, ["subordinate:write", "trustMark:write"], "Listing test fixtures");
@@ -476,7 +477,7 @@ test("indexed listings match memory across sparse batches, Unicode cursors, and 
 					createdAt: 1000,
 					updatedAt: 1000 + index,
 					entityTypes: [intermediate ? "federation_entity" : "oauth_client"],
-					...(intermediate ? { isIntermediate: true } : {}),
+					...(subject === unclassified ? {} : { isIntermediate: intermediate }),
 				});
 				const mark = {
 					subject,
@@ -506,16 +507,27 @@ test("indexed listings match memory across sparse batches, Unicode cursors, and 
 		await postgres.subordinate.list(marks, { cursor: bmp, limit: 1 }),
 		await memory.subordinate.list(marks, { cursor: bmp, limit: 1 }),
 	);
-	assert.deepEqual(
-		await postgres.subordinate.list(
+	for (const storage of [postgres, memory]) {
+		const paging = { updatedAfter: 1030, updatedBefore: 1040 };
+		const all = await storage.subordinate.list({}, paging);
+		const intermediates = await storage.subordinate.list({ intermediate: true }, paging);
+		const nonIntermediates = await storage.subordinate.list(
 			{ entityTypes: ["oauth_client"], intermediate: false },
-			{ updatedAfter: 1030, updatedBefore: 1040 },
-		),
-		await memory.subordinate.list(
-			{ entityTypes: ["oauth_client"], intermediate: false },
-			{ updatedAfter: 1030, updatedBefore: 1040 },
-		),
-	);
+			paging,
+		);
+		assert.deepEqual(
+			all.items.map((record) => record.entityId),
+			subjects.slice(30, 41),
+		);
+		assert.deepEqual(
+			intermediates.items.map((record) => record.entityId),
+			[30, 32, 34, 36, 38, 40].map((index) => subjects[index]),
+		);
+		assert.deepEqual(
+			nonIntermediates.items.map((record) => record.entityId),
+			[31, 33, 37, 39].map((index) => subjects[index]),
+		);
+	}
 	assert.deepEqual(await postgres.subordinate.list(), await memory.subordinate.list());
 
 	const markPage = await postgres.trustMark.listSubjects(markType, at, { limit: 1 });
