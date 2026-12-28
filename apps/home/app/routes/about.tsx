@@ -87,7 +87,7 @@ function Hero() {
 				<a href={`${DOCS}/api`} className="site-button">
 					Browse the API
 				</a>
-				<a href={REPOSITORY} className="site-button site-button-outline">
+				<a target="_blank" rel="noopener noreferrer" href={REPOSITORY} className="site-button site-button-outline">
 					View on GitHub
 				</a>
 			</div>

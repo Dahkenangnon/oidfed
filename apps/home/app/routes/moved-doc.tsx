@@ -33,11 +33,13 @@ export default function MovedDocument() {
 	useEffect(() => {
 		const hash = window.location.hash.slice(1);
 		const target = Object.hasOwn(fragments, hash) ? fragments[hash] : undefined;
-		window.location.replace(target ?? destination + window.location.search + window.location.hash);
+		const url = new URL(target ?? destination + window.location.hash, window.location.origin);
+		url.search = window.location.search;
+		window.location.replace(url.href);
 	}, [destination, fragments]);
 	return (
 		<main className="mx-auto max-w-3xl p-8">
-			<a className="site-link" href={destination}>
+			<a className="site-link" href={fragments[""] ?? destination}>
 				{destinationLabels[destination] ?? "Continue to the current documentation"}
 			</a>
 		</main>

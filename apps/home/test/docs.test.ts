@@ -5,10 +5,12 @@ import { test } from "node:test";
 import {
 	documentation,
 	guideCatalog,
+	documentationSearchIndex,
 	packagePages,
 	renderDocumentation,
 	renderMarkdown,
 } from "../app/lib/docs.server";
+import { searchDocs } from "../app/lib/docs-search";
 
 test("the documentation routes cover all package indexes and TypeScript helpers", () => {
 	const retired = new URL("../../../docs/api/", import.meta.url);
@@ -45,7 +47,7 @@ test("older bookmarks resolve to a current export or workflow", () => {
 
 test("markdown generates local routes, stable anchors, and GitHub links for other source files", () => {
 	const page = renderMarkdown(
-		"features/README.md",
+		"features/1.federation-participants.md",
 		[
 			"# Core",
 			"",
@@ -101,7 +103,7 @@ test("the sidebar includes every numbered feature guide in numeric order", () =>
 	const marks = guideCatalog.find(({ path }) => path === "/docs/features/6.trust-marks");
 	assert.ok(marks);
 	assert.match(marks.guides[1]?.path ?? "", /\/6\.2\./);
-	assert.match(marks.guides[9]?.path ?? "", /\/6\.10\./);
+	assert.match(marks.guides[8]?.path ?? "", /\/6\.10\./);
 });
 
 test("the sidebar groups generated API pages by package and public subpath", () => {
@@ -170,20 +172,71 @@ test("Mermaid diagrams provide escaped source before the browser renderer loads"
 	assert.doesNotMatch(page.html, /A < B/);
 });
 
-test("the documentation overview introduces hosts and roles and links to the starting guides", () => {
+test("the introduction links directly to first-run tasks and supporting references", () => {
 	const page = renderDocumentation("/docs");
 	assert.ok(page);
-	assert.deepEqual(page.headings.map(({ id }) => id), ["how-the-pieces-fit-together", "where-to-start"]);
+	assert.ok(page.headings.some(({ id }) => id === "where-to-start"));
 	assert.ok(page.description.length >= 70 && page.description.length <= 160, page.description);
 	for (const href of [
-		"/docs/features/1.1.entity-roles",
-		"/docs/features/3.trust-chains",
-		"/docs/features/15.oidc-and-oauth",
-		"/docs/features/16.wallet",
-		"/docs/features",
+		"/docs/quickstart",
+		"/docs/concepts",
+		"/docs/packages",
+		"/docs/features/3.1.chain-validation#verify-without-running-a-host",
+		"/docs/features/15.2.oidc-automatic-registration",
+		"/docs/features/16.5.wallet-attestation-verification",
+		"/docs/examples",
 		"/docs/api",
 		"/docs/features/11.9.migration-v3",
 	]) {
 		assert.match(page.html, new RegExp(`href="${href}"`));
 	}
+});
+
+test("feature index bookmarks lead to the introduction or the original example section", () => {
+	const path = "/docs/features";
+	assert.equal(movedPages.get(path), "/docs");
+	assert.ok(!documentation.has(path));
+	const targets = bookmarkTargets(path, documentation, "../../docs");
+	assert.equal(targets["choose-a-topic"], "/docs#guide-topics");
+	for (const id of ["shared-scenarios", "example-entity-identifiers", "using-the-examples"]) {
+		assert.equal(targets[id], `/docs/examples#${id}`);
+	}
+	assert.ok(renderDocumentation("/docs/features/16.wallet")?.html.includes('href="/docs/examples#shared-scenarios"'));
+});
+
+test("a retired guide opens its new section and keeps shared heading names in context", () => {
+	const oldPath = "/docs/features/9.2.subordinate-revocation";
+	const newPath = "/docs/features/9.1.subordinate-updates";
+	assert.equal(movedPages.get(oldPath), newPath);
+	assert.equal(documentation.has(oldPath), false);
+	const fragments = movedFragments(oldPath);
+	assert.equal(fragments[""], newPath + "#withdraw-the-registration");
+	assert.equal(fragments["what-your-application-owns"], newPath + "#handle-outstanding-statements");
+	assert.equal(movedFragments("/docs/features/1.1.entity-roles")["full-academic-federation-example"],
+		"/docs/features/11.5.http-wiring#full-academic-federation-example");
+});
+
+test("search prioritizes API symbols and links to rendered guide sections", () => {
+	const entries = documentationSearchIndex();
+	const [symbol] = searchDocs(entries, "discoverEntity");
+	assert.equal(symbol?.path, "/docs/api/core/reference/functions/discoverEntity");
+	const [section] = searchDocs(entries, "verify without running a host");
+	assert.equal(section?.path, "/docs/features/3.1.chain-validation#verify-without-running-a-host");
+	assert.ok(searchDocs(entries, "public key").length > 0);
+	assert.deepEqual(searchDocs(entries, "xyz-no-such-guide"), []);
+	assert.deepEqual(searchDocs(entries, "  "), []);
+});
+
+test("rendered HTTPS links open a new tab only for external destinations", () => {
+	const page = renderMarkdown("README.md", [
+		"[Spec](https://openid.net/specs/), [Explorer](https://explore.oidfed.com), [source](../CONTRIBUTING.md).",
+		"[Guide](https://oidfed.com/docs/concepts), [section](#overview), [home](https://oidfed.com/), [email](mailto:docs@example.com).",
+	].join("\n\n"));
+	const links = [...page.html.matchAll(/<a\b[^>]*>/g)].map(([link]) => link);
+	assert.equal(links.length, 7);
+	for (const link of links.slice(0, 3)) {
+		assert.match(link, /target="_blank"/);
+		assert.match(link, /rel="noopener noreferrer"/);
+	}
+	for (const link of links.slice(3)) assert.doesNotMatch(link, /target=/);
 });

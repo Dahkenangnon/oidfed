@@ -13,19 +13,25 @@ test("a Wallet actor and its operations are reachable on the prerendered site", 
 	assert.match(page, /packages\/wallet\/src\/instances\.ts/);
 });
 
-test("both documentation sidebars expose topics directly and end with the v3 migration", async () => {
+test("both documentation sidebars include getting started, topic groups and API links", async () => {
 	const route = "docs/features/11.10.react-native";
 	const page = await readFile(new URL(route + "/index.html", site), "utf8");
 	const sidebars = [...page.matchAll(/<nav aria-label="Documentation"[^>]*>(.*?)<\/nav>/gs)];
 	assert.equal(sidebars.length, 2);
 	for (const [, nav] of sidebars) {
-		const topics = nav.match(/<section aria-label="Guide topics">(.*?)<\/section>/s)?.[1];
+		assert.match(nav, /href="\/docs"[^>]*>Introduction<\/a>/);
+		assert.doesNotMatch(nav, /href="\/docs\/features"/);
+		const topics = nav.match(/<section aria-label="Core">(.*?)<\/section>/s)?.[1];
 		assert.ok(topics);
 		assert.match(topics, /<ul><li[^>]*><a[^>]*href="\/docs\/features\/1\.federation-participants"/);
 		assert.ok(topics.includes(`href="/${route}"`));
 		assert.equal(nav.split(`href="/${route}"`).length - 1, 1);
 		const links = [...nav.matchAll(/href="([^"]+)"/g)].map((match) => match[1]);
-		assert.equal(links.at(-1), "/docs/features/11.9.migration-v3");
+		for (const href of ["/docs/quickstart", "/docs/packages", "/docs/concepts", "/docs/examples", "/docs/features/11.9.migration-v3"]) {
+			assert.ok(nav.match(/<section aria-label="Getting started">(.*?)<\/section>/s)?.[1].includes(`href="${href}"`));
+		}
+		assert.match(nav, /aria-label="Federation extensions"/);
+		assert.match(nav, /aria-label="Protocol workflows"/);
 		assert.equal(new Set(links).size, links.length);
 	}
 });
@@ -37,6 +43,11 @@ test("existing bookmarks keep their fragments and the sitemap lists current refe
 	assert.ok(roles.includes('id="choose-your-actor"'));
 	assert.ok(roles.includes('href="/' + actor + '"'));
 	const sitemap = await readFile(new URL("sitemap.xml", site), "utf8");
+	const guideIndex = await readFile(new URL("docs/features/index.html", site), "utf8");
+	assert.match(guideIndex, /rel="canonical" href="https:\/\/oidfed.com\/docs"/);
+	assert.ok(guideIndex.includes('href="/docs">Continue to the current documentation'));
+	assert.ok(sitemap.includes("/docs/examples</loc>"));
+	assert.ok(!sitemap.includes("/docs/features</loc>"));
 	assert.ok(sitemap.includes(`/${actor}</loc>`));
 	assert.ok(!sitemap.includes("/docs/api/wallet/wallet</loc>"));
 });

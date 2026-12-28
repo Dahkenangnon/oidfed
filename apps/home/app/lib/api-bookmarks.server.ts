@@ -13,7 +13,18 @@ const topics: Record<string, string> = {
 export const movedPages = new Map<string, string>([
 	["/home2", "/"],
 	["/trust-journal", "/ecosystem"],
+	["/docs/features", "/docs"],
 ]);
+for (const [oldGuide, guide] of Object.entries({
+	"10.1.localized-metadata": "10.localized-information",
+	"6.8.trust-mark-retrieval": "6.5.trust-mark-publication",
+	"9.2.subordinate-revocation": "9.1.subordinate-updates",
+	"13.1.subordinate-events": "13.subordinate-events",
+	"15.4.request-objects": "15.2.oidc-automatic-registration",
+	"8.3.chain-selection": "8.1.chain-discovery",
+})) {
+	movedPages.set("/docs/features/" + oldGuide, "/docs/features/" + guide);
+}
 for (const [pkg, names] of Object.entries(topics)) {
 	for (const topic of names.split(" "))
 		movedPages.set(`/docs/api/${pkg}/${topic}`, `/docs/api/${pkg}`);
@@ -41,7 +52,7 @@ const packageFragments = new Map<string, Fragments>();
 export function bookmarkTargets(path: string, docs: Map<string, string>, root: string): Fragments {
 	const match = /^\/docs\/api\/(\w+)\/(\w+)$/.exec(path);
 	const [, pkg, topic] = match ?? [];
-	if (!pkg || !topic || !topics[pkg]?.split(" ").includes(topic)) return {};
+	if (!pkg || !topic || !topics[pkg]?.split(" ").includes(topic)) return movedFragments(path);
 	let result = packageFragments.get(pkg);
 	if (!result) {
 		result = {};

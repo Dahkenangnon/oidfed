@@ -4,7 +4,8 @@ import GithubSlugger from "github-slugger";
 import MarkdownIt, { type Token } from "markdown-it";
 import type { DecorationItem } from "shiki/core";
 import { highlightCode } from "./highlight.server";
-import { DOCS, REPOSITORY } from "./links";
+import type { SearchEntry } from "./docs-search";
+import { DOCS, externalLinkProps, REPOSITORY } from "./links";
 
 const docsRoot = resolve("../../docs");
 
@@ -51,11 +52,12 @@ markdown.renderer.rules.api_signature = (tokens, index) => {
 			href = String(child.attrGet("href") ?? "");
 		} else if (child.type === "link_close") {
 			if (href && code.length > linkStart) {
+				const { target, rel } = externalLinkProps(href);
 				links.push({
 					start: linkStart,
 					end: code.length,
 					tagName: "a",
-					properties: { href },
+					properties: target && rel ? { href, target, rel: rel.split(" ") } : { href },
 					alwaysWrap: true,
 				});
 			}
@@ -175,8 +177,11 @@ export function renderDocumentation(path: string) {
 export function parseDocumentationMarkdown(source: string, contents: string) {
 	const slugger = new GithubSlugger();
 	const snippet = source.endsWith(".ts");
+	const intro = source === "examples/software-crypto.ts"
+		? "Copy this helper into your project to generate temporary keys and build a Web Crypto keyring for the examples. For deployment, use [persistent key custody](../features/11.7.crypto.md).\n\n"
+		: "";
 	const tokens = markdown.parse(
-		snippet ? `# ${posix.basename(source)}\n\n\`\`\`ts\n${contents}\n\`\`\`\n` : contents,
+		snippet ? `# ${posix.basename(source)}\n\n${intro}\`\`\`ts\n${contents}\n\`\`\`\n` : contents,
 		{},
 	);
 	const headings = tokens.flatMap((token, index) => {
@@ -219,7 +224,17 @@ export function renderMarkdown(source: string, contents: string) {
 		for (const child of token.children ?? []) {
 			const attr = child.type === "link_open" ? "href" : child.type === "image" ? "src" : null;
 			const href = attr && child.attrGet(attr);
-			if (attr && typeof href === "string" && href) child.attrSet(attr, resolveLink(href, source));
+			if (attr && typeof href === "string" && href) {
+				const resolved = resolveLink(href, source);
+				child.attrSet(attr, resolved);
+				if (attr === "href") {
+					const { target, rel } = externalLinkProps(resolved);
+					if (target && rel) {
+						child.attrSet("target", target);
+						child.attrSet("rel", rel);
+					}
+				}
+			}
 		}
 	}
 
@@ -245,3 +260,24 @@ markdown.renderer.rules.html_block = (tokens, index) => {
 	if (content === "</details>") return "</details>\n";
 	return `<p>${escape(content)}</p>\n`;
 };
+
+/** Index rendered heading targets and visible prose without loading the syntax highlighter per page. */
+export function documentationSearchIndex() {
+	const entries: SearchEntry[] = [];
+	for (const [path, source] of documentation) {
+		const { tokens, headings } = parseDocumentationMarkdown(source, readFileSync(join(docsRoot, source), "utf8"));
+		const title = headings.findLast(({ level }) => level === 1)?.label ?? path;
+		let current: SearchEntry = { path, title, heading: "", text: "" };
+		entries.push(current);
+		for (const [index, token] of tokens.entries()) {
+			if (token.type === "heading_open" && token.tag !== "h1") {
+				current = { path: path + "#" + token.attrGet("id"), title,
+					heading: tokens[index + 1]?.children?.map(({ content }) => content).join("") ?? "", text: "" };
+				entries.push(current);
+			} else if (token.type === "inline" && tokens[index - 1]?.type !== "heading_open") {
+				current.text += " " + (token.children ?? []).map(({ content }) => content).join("");
+			}
+		}
+	}
+	return entries;
+}

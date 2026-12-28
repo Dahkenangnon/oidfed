@@ -3,6 +3,7 @@ import { index, layout, type RouteConfig, route } from "@react-router/dev/routes
 import { movedPages } from "./lib/api-bookmarks.server";
 
 export default [
+	route("docs-search.json", "routes/docs-search-index.ts"),
 	route("sitemap.xml", "routes/sitemap.ts"),
 	layout("routes/layout.tsx", [
 		index("routes/home.tsx"),

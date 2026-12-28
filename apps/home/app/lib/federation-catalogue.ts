@@ -83,7 +83,7 @@ export const catalogue: { title: string; publications: Publication[] }[] = [
 			{
 				title: "OpenID Federation for Wallet Architectures 1.0",
 				publisher: "OpenID Foundation",
-				status: "Draft 06",
+				status: "Draft 06 · under review for first Implementer’s Draft",
 				href: "https://openid.net/specs/openid-federation-wallet-1_0-06.html",
 				use: "Establishes trust among wallet providers, credential issuers, verifiers, and their instances.",
 				implemented: "Draft 06 (experimental)",
@@ -115,11 +115,14 @@ export const catalogue: { title: string; publications: Publication[] }[] = [
 				use: "Defines an administration API for the records used to publish statements, keys, and Trust Marks.",
 			},
 			{
-				title: "OAuth Identity Assertion Trust Framework",
+				title: "OAuth Trust Framework for JWT Authorization Grants",
 				publisher: "K. McGuinness",
-				status: "Active individual draft · 00",
+				status: "Active individual draft · 01",
 				href: "https://datatracker.ietf.org/doc/draft-mcguinness-oauth-id-assertion-framework/",
-				use: "Defines a method for trusting assertion issuers through approved anchors and required Trust Marks.",
+				use: "Describes how an authorization server publishes and applies its policy for trusting JWT grant issuers. A companion draft defines the OpenID Federation trust method.",
+				companions: [
+					{ label: "OpenID Federation trust method (editor’s draft)", href: "https://github.com/mcguinness/draft-mcguinness-oauth-id-assertion-framework/blob/main/draft-mcguinness-oauth-id-assertion-federation.md" },
+				],
 			},
 			{
 				title: "Credential Presentation to OIDC Claims Bridge",
@@ -169,6 +172,7 @@ export const catalogue: { title: string; publications: Publication[] }[] = [
 				use: "Defines admission and Trust Mark requirements. Companion documents describe the authorities and the metadata participants publish.",
 				companions: [
 					{ label: "Federation structure", href: "https://docs.swedenconnect.se/federation/oidf-structure.html" },
+					{ label: "Sweden Connect technical framework", href: "https://docs.swedenconnect.se/technical-framework/index.html" },
 					{ label: "Participant metadata requirements", href: "https://docs.swedenconnect.se/federation/oidc-metadata-requirements.html" },
 				],
 			},

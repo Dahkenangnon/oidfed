@@ -250,3 +250,11 @@ In the review summary, explain what changes for the caller and list the checks y
 Document public contracts at their TypeScript declarations. Describe defaults, units, failure behavior and the evidence a successful call establishes. Put runnable examples in a fenced TypeScript block under `@example`. Use a feature guide for multi-step workflows, then link the guide and its primary API to each other.
 
 Run `pnpm docs:api` to regenerate all six package references. The home app generates these pages before development, tests and production builds. Release verification checks documented exports and examples against the packed packages. Generated Markdown in `docs/.api-reference/` is disposable. Every page under `/docs/api`, including the index, comes from TypeDoc. Put actor selection, migration notes and deployment recipes in `docs/features/`.
+
+## Writing documentation examples
+
+For a standalone task, use role-based identifiers such as `https://anchor.example` and include only the entities needed to explain the operation. When the relationship between named participants matters, keep their names and explain their roles beside the example.
+
+In copyable TypeScript examples, import public APIs and declare host-supplied inputs such as `keys`, `anchors`, `signer`, and `storage` as parameters. Mark examples that compile on their own with `<!-- oidfed-example -->` so the packed-package check can verify them. Memory adapters and generated keys demonstrate one-process behavior. Deployments supply durable state and suitable key custody.
+
+Inline code identifies API names, claim names, literal values, and normative keywords such as `MUST` or `SHOULD`. **Bold** highlights example participants and important concepts. Specification references remain next to the behavior they support; code formatting alone does not indicate a verbatim quotation.

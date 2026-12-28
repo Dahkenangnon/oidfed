@@ -230,31 +230,31 @@ for (const load of [name => import(name), name => require(name)]) {
 `;
 
 function markedExamples() {
-	return ["docs/features", "docs/.api-reference"].flatMap((directory) =>
-		readdirSync(join(root, directory), { recursive: true })
-			.filter((file) => file.endsWith(".md"))
-			.sort()
-			.flatMap((file) => {
-				const source = `${directory}/${file}`;
-				const contents = readFileSync(join(root, source), "utf8");
-				const markdown = directory === "docs/.api-reference"
-					? contents.replace(/^(#{2,5} Example[^\n]*\n\n)(```(?:ts|typescript)\n)/gm, "$1<!-- oidfed-example -->\n$2")
-					: contents;
-				const examples = [
-					...markdown.matchAll(/^<!-- oidfed-example -->\n```(?:ts|typescript)\n([\s\S]*?)^```$/gm),
-				];
-				assert.equal(
-					examples.length,
-					[...markdown.matchAll(/^<!-- oidfed-example -->$/gm)].length,
-					`Each example marker in ${source} must precede a TypeScript block`,
-				);
-				return examples.map((match) => ({
-					source,
-					line: markdown.slice(0, match.index).split("\n").length + 2,
-					code: match[1],
-				}));
-			}),
-	);
+	const directories = ["docs/features", "docs/.api-reference"];
+	const sources = [
+		...readdirSync(join(root, "docs")).filter((file) => file.endsWith(".md")).map((file) => `docs/${file}`),
+		...directories.flatMap((directory) => readdirSync(join(root, directory), { recursive: true })
+			.filter((file) => file.endsWith(".md")).map((file) => `${directory}/${file}`)),
+	];
+	return sources.sort().flatMap((source) => {
+		const contents = readFileSync(join(root, source), "utf8");
+		const markdown = source.startsWith("docs/.api-reference/")
+			? contents.replace(/^(#{2,5} Example[^\n]*\n\n)(```(?:ts|typescript)\n)/gm, "$1<!-- oidfed-example -->\n$2")
+			: contents;
+		const examples = [
+			...markdown.matchAll(/^<!-- oidfed-example -->\n```(?:ts|typescript)\n([\s\S]*?)^```$/gm),
+		];
+		assert.equal(
+			examples.length,
+			[...markdown.matchAll(/^<!-- oidfed-example -->$/gm)].length,
+			`Each example marker in ${source} must precede a TypeScript block`,
+		);
+		return examples.map((match) => ({
+			source,
+			line: markdown.slice(0, match.index).split("\n").length + 2,
+			code: match[1],
+		}));
+	});
 }
 
 /** Follow public declaration aliases through barrel files and renamed types. */
@@ -387,6 +387,50 @@ void collection.publish({
 			`Generated reference must cover the packed exports of ${specifier.text}`);
 	}
 	assertCoreTypeOwnership(consumer, program, ownershipFiles);
+	const quickstart = examples.find(({ source }) => source === "docs/quickstart.md");
+	assert(quickstart, "Missing runnable Quickstart");
+	const runtimeExample = (code) => ts.transpileModule(code, {
+		compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
+	}).outputText;
+	for (const [source, name] of [
+		["docs/features/1.1.entity-roles.md", "campusPortal"],
+		["docs/features/3.1.chain-validation.md", "verifyParticipant"],
+		["docs/features/11.5.http-wiring.md", "createAcademicFederation"],
+		["docs/features/15.2.oidc-automatic-registration.md", "beginUmeaOpLogin"],
+		["docs/features/15.2.oidc-automatic-registration.md", "acceptLigoWikiRequest"],
+		["docs/features/8.1.chain-discovery.md", "discoverUmeaOp"],
+		["docs/features/8.1.chain-discovery.md", "preferCampus"],
+		["docs/features/8.1.chain-discovery.md", "requireCampus"],
+		["docs/features/9.1.subordinate-updates.md", "updateUmeaOpKeys"],
+		["docs/features/9.1.subordinate-updates.md", "withdrawUmeaOp"],
+		["docs/features/13.subordinate-events.md", "umeaOpHistory"],
+		["docs/features/13.subordinate-events.md", "readSubordinateHistory"],
+		["docs/features/10.localized-information.md", "localizedLibrary"],
+		["docs/features/14.1.entity-collection.md", "findDrivingLicenceIssuers"],
+		["docs/features/14.2.collection-operations.md", "createLicenceDirectory"],
+		["docs/features/6.5.trust-mark-publication.md", "retrieveVerifierMark"],
+		["docs/features/6.5.trust-mark-publication.md", "publishCarRental"],
+		["docs/features/6.5.trust-mark-publication.md", "removeExpiredPublication"],
+	]) {
+		const example = examples.find((entry) => entry.source === source && entry.code.includes(`function ${name}(`));
+		assert(example, `Missing ${name} example in ${source}`);
+		writeFileSync(join(consumer, `${name}.mjs`), runtimeExample(example.code));
+	}
+	const readme = readFileSync(join(root, "README.md"), "utf8");
+	const rp = [...readme.matchAll(/^`{3}ts\n([\s\S]*?)^`{3}$/gm)]
+		.find(([, code]) => code.includes("export async function createRelyingParty("));
+	assert(rp, "Missing README RP example");
+	writeFileSync(join(consumer, "readme-rp.mjs"), runtimeExample(rp[1]));
+	writeFileSync(join(consumer, "software-crypto.mjs"), runtimeExample(readFileSync(join(root, "docs/examples/software-crypto.ts"), "utf8")));
+	const checks = readFileSync(join(root, "tests/scripts/fixtures/docs-quickstart.mjs"), "utf8");
+	writeFileSync(join(consumer, "quickstart.mjs"), runtimeExample(quickstart.code) + "\n" + checks);
+	const output = JSON.parse(run(process.execPath, ["quickstart.mjs"], consumer));
+	assert.equal(output.metadata.federation_entity.organization_name, "Example Library");
+	assert(output.expiresAt > Date.now() / 1000);
+
+	copyFileSync(join(root, "tests/scripts/fixtures/docs-federation-guides.mjs"), join(consumer, "docs-federation-guides.mjs"));
+	run(process.execPath, ["docs-federation-guides.mjs"], consumer);
+
 	const comparison = examples.find(
 		({ source, code }) =>
 			source === "docs/features/9.6.anchor-key-consistency.md" &&

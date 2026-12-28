@@ -110,6 +110,11 @@ const cases = {
 		assert.equal(result.issuer.authorizationServers[0].entityId, f.ids.issuer);
 		assert.equal(result.provider.entityId, providerId);
 	},
+	async discoverOfflineVerifier() {
+		const result = await example(engine, f.anchors, f.chains.get(f.ids.verifier), f.entityConfigurations);
+		assert.equal(checked(result).entityId, f.ids.verifier);
+		assert.equal(f.requests.length, 0);
+	},
 	async discoverOfflineProvider() {
 		const result = await example(
 			engine,

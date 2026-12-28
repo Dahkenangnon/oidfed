@@ -46,7 +46,7 @@ test("the default participant goes from role selection through publication to ro
 	);
 	const firstStep = page.slice(page.indexOf('<section id="quickstart"'), page.indexOf('<section id="hierarchy"'));
 	assert.match(firstStep, /Suppose a group of universities[\s\S]*?<select[\s\S]*?Your campus portal/);
-	assert.ok(page.includes('href="/#quickstart"'));
+	assert.ok(page.includes('href="/docs/quickstart"'));
 	const monitoring = page.slice(page.indexOf('<section id="monitor"'));
 	assert.ok(page.indexOf('<section id="monitor"') > page.indexOf('<section id="rollover"'));
 	assert.match(monitoring, /href="https:\/\/explore\.oidfed\.com\/chain"/);

@@ -4,7 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useMatch } from "react-router";
 import footerLogo from "../../../shared/assets/logos/footer-dark.webp";
 import { ThemeToggle } from "../components/theme-toggle";
-import { DOCS, EXPLORER, FEDERATIONS, LEARN, REPOSITORY } from "../lib/links";
+import { DOCS, externalLinkProps, EXPLORER, FEDERATIONS, LEARN, REPOSITORY } from "../lib/links";
 
 const primaryLinks: { label: string; href: `/${string}` }[] = [
 	{ label: "Docs", href: DOCS },
@@ -111,13 +111,15 @@ function SiteHeader({ home }: { home: boolean }) {
 
 					<div className="flex shrink-0 items-center gap-2">
 						<Link
-							to="/#quickstart"
+							to="/docs/quickstart"
 							className="site-button hidden min-h-9 px-4 lg:inline-flex"
 						>
 							Get started
 						</Link>
 						<a
 							href={REPOSITORY}
+							target="_blank"
+							rel="noopener noreferrer"
 							aria-label="OidFed on GitHub"
 							className="grid size-9 place-items-center rounded-md text-foreground hover:bg-muted"
 						>
@@ -148,7 +150,7 @@ function SiteHeader({ home }: { home: boolean }) {
 					className={`flex-col gap-1 border-t border-border py-3 lg:hidden ${shell} ${open ? "flex" : "hidden"}`}
 				>
 					<PrimaryLinks mobile />
-					<Link to="/#quickstart" className="site-button mt-2 w-full">
+					<Link to="/docs/quickstart" className="site-button mt-2 w-full">
 						Get started
 					</Link>
 				</nav>
@@ -195,7 +197,7 @@ function SiteFooter() {
 					<ul className="grid grid-cols-2 gap-x-4 text-center text-sm text-muted-foreground sm:flex sm:flex-wrap sm:justify-center sm:gap-x-5 lg:justify-between">
 						{footerLinks.map(({ label, href }) => (
 							<li key={href}>
-								<Link to={href} className="inline-block py-1 hover:text-foreground hover:underline">
+								<Link to={href} {...externalLinkProps(href)} className="inline-block py-1 hover:text-foreground hover:underline">
 									{label}
 								</Link>
 							</li>
