@@ -116,3 +116,4 @@ Use the Leaf's `handleRequest()` to serve federation requests, and call the role
 - [Demo federations](https://fed.oidfed.com) and [Explorer](https://explore.oidfed.com)
 - [Learn OpenID Federation](https://learn.oidfed.com)
 - [Security policy](https://github.com/Dahkenangnon/oidfed/blob/main/SECURITY.md) and [Contributing](https://github.com/Dahkenangnon/oidfed/blob/main/CONTRIBUTING.md)
+- [Discuss your federation integration](mailto:dah.kenangnon@gmail.com)

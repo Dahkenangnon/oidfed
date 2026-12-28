@@ -1,4 +1,3 @@
-import { Badge } from "@oidfed/ui";
 import { ArrowRight, Globe, Package, Terminal } from "lucide-react";
 import { RowHeader, SectionIntro, SectionTitle } from "../components/section-ui";
 import { ResourceHeading } from "../components/resource-heading";
@@ -31,36 +30,33 @@ const architecture = [
 	{
 		Icon: Package,
 		title: "Libraries",
-		kind: "packages",
 		description:
 			"Authority and Leaf provide federation hosts. Attach roles from OIDC or Wallet to the host. The libraries share core contracts and use standard Web APIs.",
 		items: [
-			{ name: "@oidfed/crypto", note: "engines · signers · keyrings" },
-			{ name: "@oidfed/core", note: "primitives · chain · policy" },
-			{ name: "@oidfed/authority", note: "Trust Anchor and Intermediate hosts" },
-			{ name: "@oidfed/leaf", note: "Leaf host" },
+			{ name: "@oidfed/crypto", note: "JWS signing and verification" },
+			{ name: "@oidfed/core", note: "Federation protocol primitives" },
+			{ name: "@oidfed/authority", note: "Trust Anchors and Intermediates" },
+			{ name: "@oidfed/leaf", note: "Federation leaf host" },
 			{ name: "@oidfed/oidc", note: "OIDC and OAuth roles" },
-			{ name: "@oidfed/wallet", note: "provider · issuer · verifier roles" },
+			{ name: "@oidfed/wallet", note: "Wallet roles and attestations" },
 		],
 	},
 	{
 		Icon: Globe,
 		title: "Apps",
-		kind: "apps",
 		description:
 			"Home page, an interactive 15-lesson course, and a visual federation topology explorer.",
 		items: [
-			{ name: "@oidfed/home", note: "oidfed.com" },
-			{ name: "@oidfed/learn", note: "learn.oidfed.com" },
-			{ name: "@oidfed/explorer", note: "explore.oidfed.com" },
+			{ name: "@oidfed/home", note: "SDK guides and reference" },
+			{ name: "@oidfed/learn", note: "Interactive federation course" },
+			{ name: "@oidfed/explorer", note: "Federation inspection and verification" },
 		],
 	},
 	{
 		Icon: Terminal,
 		title: "Tools",
-		kind: "tools",
 		description: "Inspect, validate, and debug federation deployments with 17 commands.",
-		items: [{ name: "@oidfed/cli", note: "npm i -g @oidfed/cli" }],
+		items: [{ name: "@oidfed/cli", note: "Federation command-line tools" }],
 	},
 ];
 
@@ -143,17 +139,14 @@ function Architecture() {
 										{section.items.map((item) => (
 											<li
 												key={item.name}
-												className="grid grid-cols-[1fr_auto] items-center gap-4 p-4 text-[13.5px] sm:grid-cols-[minmax(200px,1fr)_2fr_auto] sm:gap-6"
+												className="grid grid-cols-[auto_1fr] items-center gap-4 p-4 text-[13.5px] sm:grid-cols-[minmax(200px,1fr)_2fr] sm:gap-6"
 											>
 												<span className="font-mono font-semibold tracking-tight text-foreground">
 													{item.name}
 												</span>
-												<span className="hidden font-mono text-[12px] text-muted-foreground/80 sm:inline">
+												<span className="text-right text-[12px] text-muted-foreground sm:text-left">
 													{item.note}
 												</span>
-												<Badge variant="secondary" className="ml-auto font-mono text-[10px]">
-													{section.kind}
-												</Badge>
 											</li>
 										))}
 									</ul>

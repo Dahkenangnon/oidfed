@@ -114,7 +114,6 @@ export const handleRequest = (request: Request) =>
   entityId: participantId,
   jwks: approvedFederationKeys,
   entityTypes: [role.type],
-  isIntermediate: false,
 });`,
 	inspect: `const result = await discoverEntity(
   participantId, trustAnchors, { engine },
